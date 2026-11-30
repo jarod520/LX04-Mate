@@ -14,6 +14,8 @@ try {
     if ($LASTEXITCODE) { throw 'Could not initialize Web build directory' }
     git -C $stage apply "$PSScriptRoot/lx04-web-vad.patch"
     if ($LASTEXITCODE) { throw 'LX04 Web patch does not apply' }
+    git -C $stage apply "$PSScriptRoot/lx04-web-kws.patch"
+    if ($LASTEXITCODE) { throw 'LX04 Web KWS patch does not apply' }
     Push-Location "$stage/web"
     try {
         npm ci
