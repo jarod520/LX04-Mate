@@ -46,6 +46,19 @@ Core 管理端口为 `127.0.0.1:31889`，网关端口为 `127.0.0.1:31891`。使
 
 版本回滚按 `matectl stop`、`matectl activate 旧版本号`、`matectl start` 顺序操作。版本共用 `/data/adb/lx04-mate/data` 和 `gateway-state`，遇到跨 Core 数据结构版本的升级，先独立备份这两个目录。停用时依次执行 `matectl disable-boot` 和 `matectl stop`。
 
+## 上游 Web 控制台
+
+用锁定依赖构建上游控制台。将生成的 `dist` 目录作为 `-WebDist` 传给安装脚本，可与 Silero、播放增益及 AEC 选项一同打包。
+
+```powershell
+Push-Location upstream/home-mate/web
+npm ci
+npm run build
+Pop-Location
+```
+
+带控制台的发行版启动后，执行 `adb -s <ADB序列号> forward tcp:31889 tcp:31889`，在电脑浏览器打开 `http://127.0.0.1:31889/`。控制台静态资源和配置接口由 LX04 上的同一个 Core 提供。使用完毕后执行 `adb -s <ADB序列号> forward --remove tcp:31889`。
+
 ## 现场语音验收
 
 对已发布的 Silero 版先运行 `-Preflight`。它检查本机唤醒、端点推理、媒体音量和上游 ASR、LLM、TTS 配置状态。输出只包含缺少配置的服务名。通过上游管理界面配置公网服务后，去掉 `-Preflight` 开始限时验收。看到 `READY` 再说唤醒词和问题。

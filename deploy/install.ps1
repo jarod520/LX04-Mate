@@ -6,6 +6,7 @@ param(
     [Parameter(Mandatory)][string]$Gateway,
     [Parameter(Mandatory)][string]$KwsDir,
     [string]$SileroModel,
+    [string]$WebDist,
     [switch]$ExperimentalPlaybackGain,
     [ValidateSet(1, 8, 16, 32, 64)][int]$ExperimentalAecGain
 )
@@ -24,16 +25,30 @@ if ($SileroModel) {
         throw 'Silero model SHA-256 does not match the supported model'
     }
 }
+if ($WebDist) {
+    $WebDist = (Resolve-Path -LiteralPath $WebDist).Path
+    if (!(Test-Path -LiteralPath "$WebDist/index.html" -PathType Leaf) -or
+        !(Test-Path -LiteralPath "$WebDist/assets" -PathType Container)) {
+        throw 'WebDist must contain the built console index.html and assets directory'
+    }
+}
 $root = '/data/adb/lx04-mate'
 $stage = "$root/incoming/$Release"
 Invoke-MateAdb shell '[ "$(id -u)" = 0 ] && [ "$(getprop ro.product.model)" = LX04 ]'
 Invoke-MateAdb shell "umask 077; mkdir -p '$root/releases' '$root/incoming' && test ! -e '$root/releases/$Release' && mkdir '$stage'"
 try {
-    if ($SileroModel) {
+    if ($SileroModel -or $WebDist) {
         Invoke-MateAdb push $Core "$stage/hm-core.bin"
-        Invoke-MateAdb push $SileroModel "$stage/silero_vad.onnx"
-        Invoke-MateAdb push "$PSScriptRoot/core-silero.sh" "$stage/hm-core"
-        Invoke-MateAdb shell "/system/bin/sh -n '$stage/hm-core' && chmod 700 '$stage/hm-core.bin' && chmod 600 '$stage/silero_vad.onnx' && '$stage/hm-core.bin' --version | grep -q '(vad silero)'"
+        Invoke-MateAdb push "$PSScriptRoot/core-options.sh" "$stage/hm-core"
+        Invoke-MateAdb shell "/system/bin/sh -n '$stage/hm-core' && chmod 700 '$stage/hm-core.bin'"
+        if ($SileroModel) {
+            Invoke-MateAdb push $SileroModel "$stage/silero_vad.onnx"
+            Invoke-MateAdb shell "chmod 600 '$stage/silero_vad.onnx' && '$stage/hm-core.bin' --version | grep -q '(vad silero)'"
+        }
+        if ($WebDist) {
+            Invoke-MateAdb push $WebDist "$stage/web"
+            Invoke-MateAdb shell "test -s '$stage/web/index.html' && test -d '$stage/web/assets'"
+        }
     } else {
         Invoke-MateAdb push $Core "$stage/hm-core"
     }
