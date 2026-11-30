@@ -31,7 +31,7 @@ git submodule update --init
 
 ## 设备安装与版本回滚
 
-使用 root ADB 安装三个 ARMv7 构建产物。`Core` 使用固定上游提交构建的 `hm-core`，`Gateway` 使用本仓库构建的 `lx04-mate-gateway`，`KwsDir` 使用 KWS 构建脚本输出的目录。安装脚本校验部署文件并发布到 `/data/adb/lx04-mate/releases/`。下方命令使用通过现场验收的候选配置。先按「上游 Web 控制台」构建网页，再安装和启动。使用 `core/build.ps1` 的产物时，通过 `-SileroModel` 传入脚本输出的 `silero_vad.onnx`。安装脚本校验模型 SHA-256 和 Core 的 Silero 构建标记。模型随版本目录一起切换。已有的精简版仍沿用原安装方式。添加 `-ExperimentalPlaybackGain` 可为该发行版启用已完成现场听感测试的数字增益，固定系统媒体音量继续由用户控制。 添加 `-ExperimentalAecGain 32` 可为独立候选发行版启用 LX04 双麦 AEC。播放增益和 AEC 可分别选用，切换发行版时对应选项随发行版一起切换。
+使用 root ADB 安装三个 ARMv7 构建产物。`Core` 使用固定上游提交构建的 `hm-core`，`Gateway` 使用本仓库构建的 `lx04-mate-gateway`，`KwsDir` 使用 KWS 构建脚本输出的目录。安装脚本校验部署文件并发布到 `/data/adb/lx04-mate/releases/`。下方命令使用供现场验收的候选配置。先按「上游 Web 控制台」构建网页，再安装和启动。使用 `core/build.ps1` 的产物时，通过 `-SileroModel` 传入脚本输出的 `silero_vad.onnx`。安装脚本校验模型 SHA-256 和 Core 的 Silero 构建标记。模型随版本目录一起切换。已有的精简版仍沿用原安装方式。添加 `-ExperimentalPlaybackGain` 可为该发行版启用已完成现场听感测试的数字增益，固定系统媒体音量继续由用户控制。 添加 `-ExperimentalAecGain 32` 可为独立候选发行版启用 LX04 双麦 AEC。播放增益和 AEC 可分别选用，切换发行版时对应选项随发行版一起切换。
 
 ```powershell
 ./deploy/install.ps1 -AdbPath C:/Android/platform-tools/adb.exe -Device <ADB序列号> `
@@ -68,7 +68,7 @@ Core 管理端口为 `127.0.0.1:31889`，网关端口为 `127.0.0.1:31891`。使
     -Release dev-1 -Preflight -RequireWeb
 ```
 
-`-RequireWeb` 检查控制台首页及入口 JavaScript，未打包 Web 的发行版可省略此参数。`-Preflight` 读取云服务配置状态，完整云对话另用现场验收验证。
+`-RequireWeb` 检查控制台首页及入口 JavaScript，未打包 Web 的发行版可省略此参数。`-Preflight` 读取云服务配置和目标设备实际生效的追问设置。使用 `-RequireFollowUp` 时，若追问关闭或次数为零，脚本会在 `READY` 前退出并恢复试验前的版本，按下文「连续对话」启用后再测。
 
 验收过程中记录唤醒、起声、静音收尾、识别和播放事件。窗口结束后停止测试实例、恢复原先选定的版本、移除本次 ADB 转发，并复查扬声器媒体音量和 XiaoNexus 进程。
 

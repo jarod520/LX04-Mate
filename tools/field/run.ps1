@@ -106,10 +106,17 @@ try {
         endpoint = $speaker.mic.vad.endpoint.kind
         frames = $speaker.mic.vad.endpoint.stats.frames
         speaker_volume = $initialAudio.speaker
+        follow_window_enabled = $speaker.follow_window_enabled
+        follow_window_ms = $speaker.follow_window_ms
+        followup_credits = $speaker.followup_credits
         missing_cloud_configuration = $missing
     } | ConvertTo-Json -Compress
     if ($Preflight) { return }
     if (!$WakeOnly -and $missing.Count) { throw "Missing cloud configuration: $($missing -join ', ')" }
+    if ($RequireFollowUp -and ($speaker.follow_window_enabled -ne $true -or
+        ($null -ne $speaker.followup_credits -and $speaker.followup_credits -le 0))) {
+        throw 'LX04 follow-up mode is disabled or has no follow-up credits. Enable it before testing.'
+    }
     $before = @((Invoke-RestMethod "$base/voice/log" -TimeoutSec 3).events | Sort-Object seq)
     $lastEvent = $before | Select-Object -Last 1
     $seen = [Collections.Generic.HashSet[long]]::new()
