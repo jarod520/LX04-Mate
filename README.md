@@ -104,3 +104,7 @@ Invoke-RestMethod $mode | Select-Object follow_window_enabled,follow_window_ms
 ```
 
 默认窗口为 9 秒。等 Home Mate 播报结束，在窗口内直接追问。LX04 当前是半双工，播报期间的语音打断另行验收。
+
+## LX04 OTA 发布
+
+LX04 设备端 OTA 使用 `jarod520/LX04-Mate` 的 GitHub Releases，并在发布时对 LX04 发行包签名。通用上游改动可以合入本项目，经过 LX04 构建和验收后随本仓库发行包交付。OTA 适配应验证发布源、签名、机型与 ABI，再按现有版本目录布局暂存和切换。启动健康检查失败时恢复原发行版。签名 OTA 接通前，继续使用本页的 ADB 发布和回滚流程。
