@@ -172,6 +172,7 @@ try {
                     finished_seq = $receipt.seq
                     played_ms = $receipt.played_ms
                     consumed_ms = $receipt.consumed_ms
+                    progress_basis = $receipt.progress_basis
                 }
             }
         })
@@ -202,7 +203,7 @@ try {
     [pscustomobject]@{ audio_counters = $audioRows } | ConvertTo-Json -Compress
     if ($WakeOnly) { return }
     $events | Sort-Object seq | Where-Object { $_.kind -in 'keyword_source','keyword_wake','asr_wake_admitted','mic_ignored_unwoken','participation_decision','mic_segment_closed','mic_transcript_source','request_started','tts_streamed','play_finished' } |
-        Select-Object seq,ts_ms,kind,decision,outcome,reason,provenance,rms_dbfs,kws_tier,wake_dur_ms,max_gap_ms,l2_passed,duration_ms,close_reason,play,play_id,chunks,played_ms,consumed_ms | ConvertTo-Json -Compress
+        Select-Object seq,ts_ms,kind,decision,outcome,reason,provenance,rms_dbfs,kws_tier,wake_dur_ms,max_gap_ms,l2_passed,duration_ms,close_reason,play,play_id,chunks,played_ms,consumed_ms,progress_basis | ConvertTo-Json -Compress
     [pscustomobject]@{
         streamed_answer = $answers | Select-Object -First 1
         streamed_answers = $answers
