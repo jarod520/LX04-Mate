@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory)][string]$Device,
-    [Parameter(Mandatory)][ValidateSet('input','input3','output','duplex','duplex3','alignment','aec')][string]$Mode,
+    [Parameter(Mandatory)][ValidateSet('input','input3','output','duplex','duplex3','alignment','aec','near','coexist')][string]$Mode,
     [string]$AdbPath = 'adb'
 )
 $ErrorActionPreference = 'Stop'

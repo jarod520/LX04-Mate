@@ -88,14 +88,15 @@ static int64_t monotonic_ns(void) {
 }
 
 int main(int argc, char **argv) {
-    if (argc != 2 || (strcmp(argv[1], "input") && strcmp(argv[1], "input3") && strcmp(argv[1], "output") && strcmp(argv[1], "input-align") && strcmp(argv[1], "output-noise") && strcmp(argv[1], "input-aec") && strcmp(argv[1], "output-aec"))) return 2;
+    if (argc != 2 || (strcmp(argv[1], "input") && strcmp(argv[1], "input3") && strcmp(argv[1], "output") && strcmp(argv[1], "input-align") && strcmp(argv[1], "output-noise") && strcmp(argv[1], "input-aec") && strcmp(argv[1], "output-aec") && strcmp(argv[1], "input-coexist"))) return 2;
     const int input = strncmp(argv[1], "input", 5) == 0;
     const int align = !strcmp(argv[1], "input-align");
     const int aec_input = !strcmp(argv[1], "input-aec");
     const int aec_output = !strcmp(argv[1], "output-aec");
     const int use_noise = !strcmp(argv[1], "output-noise") || aec_output;
+    const int coexist = !strcmp(argv[1], "input-coexist");
     if (use_noise) prepare_noise(aec_output ? 4000 : 850);
-    const int wanted_channels = (!strcmp(argv[1], "input3") || align || aec_input) ? 3 : 2;
+    const int wanted_channels = (!strcmp(argv[1], "input3") || align || aec_input || coexist) ? 3 : 2;
     const int rate = input ? 16000 : 48000;
     AAudioStreamBuilder *builder = NULL;
     AAudioStream *stream = NULL;
@@ -125,7 +126,7 @@ int main(int argc, char **argv) {
     result = AAudioStream_requestStart(stream);
     printf("start result=%s (%d)\n", AAudio_convertResultToText(result), result);
     if (result != AAUDIO_OK) goto done;
-    const int target = rate * (input ? (aec_input ? 12 : 3) : (aec_output ? 10 : 2));
+    const int target = rate * (input ? (coexist ? 30 : aec_input ? 12 : 3) : (aec_output ? 10 : 2));
     const int block = rate / 50;
     const int ramp = rate / 40;
     int16_t samples[960 * 3];
@@ -165,10 +166,12 @@ int main(int argc, char **argv) {
                     nonzero[ch] += value != 0;
                     if (abs > peak[ch]) peak[ch] = abs;
                     energy[ch] += (uint64_t)(value * value);
-                    tone_sin[ch] += value * sin(angle);
-                    tone_cos[ch] += value * cos(angle);
+                    if (!coexist) {
+                        tone_sin[ch] += value * sin(angle);
+                        tone_cos[ch] += value * cos(angle);
+                    }
                 }
-                if (!align && !aec_input && (sample_index + 1) % (rate / 5) == 0) {
+                if (!align && !aec_input && !coexist && (sample_index + 1) % (rate / 5) == 0) {
                     const int window = sample_index / (rate / 5);
                     printf("tone window_ms=%d amplitude=%.2f,%.2f,%.2f\n", window * 200,
                            10.0 * hypot(tone_sin[0], tone_cos[0]) / rate,

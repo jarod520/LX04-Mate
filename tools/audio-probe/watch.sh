@@ -23,13 +23,17 @@ if [ "$mode" = duplex ] || [ "$mode" = duplex3 ] || [ "$mode" = alignment ] || [
     sleep 0.8
     /system/bin/timeout 16 ./audio-probe "$output_mode" >probe.log 2>&1 &
 else
-    /system/bin/timeout 7 ./audio-probe "$mode" >probe.log 2>&1 &
+    case "$mode" in
+        near)       /system/bin/timeout 16 ./audio-probe input-aec >probe.log 2>&1 & ;;
+        coexist)    /system/bin/timeout 35 ./audio-probe input-coexist >probe.log 2>&1 & ;;
+        *)          /system/bin/timeout 7 ./audio-probe "$mode" >probe.log 2>&1 & ;;
+    esac
 fi
 runner_pid=$!
 sleep 0.5
 printf 'DURING\n'
 snapshot
-if [ "$mode" = input ] || [ "$mode" = input3 ]; then
+if [ "$mode" = input ] || [ "$mode" = input3 ] || [ "$mode" = near ] || [ "$mode" = coexist ]; then
     dumpsys media.audio_flinger | grep -E 'Sample rate|Audio source|Input device|Active Tracks|Silenced' | head -25
 else
     for f in /proc/asound/card0/pcm*p/sub0/hw_params; do

@@ -15,4 +15,4 @@ git submodule update --init
 ./tools/audio-probe/run.ps1 -AdbPath 'C:/Android/platform-tools/adb.exe' -Device '<ADB序列号>' -Mode aec
 ```
 
-`alignment` 复测参考领先量。`output` 和 `duplex3` 分别复测扬声器路由和三声道同时收播。探针依赖的上游 Core 和网关源码通过子模块固定提交。两份上游源码及第三方组件的许可和署名随各自仓库提供。
+`near` 运行约 12 秒的近讲采样，`coexist` 在现场验证小爱和 XiaoNexus 时保持 30 秒共享采集。`alignment` 复测参考领先量。`output` 和 `duplex3` 分别复测扬声器路由和三声道同时收播。探针依赖的上游 Core 和网关源码通过子模块固定提交。两份上游源码及第三方组件的许可和署名随各自仓库提供。
