@@ -3,9 +3,10 @@ param(
     [Parameter(Mandatory)][string]$Device,
     [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]*$')][string]$Release,
     [ValidateRange(10, 300)][int]$Seconds = 90,
-    [switch]$Preflight, [switch]$StopAfterAnswer
+    [switch]$Preflight, [switch]$StopAfterAnswer, [switch]$WakeOnly
 )
 $ErrorActionPreference = 'Stop'
+if ($WakeOnly -and $StopAfterAnswer) { throw 'WakeOnly cannot be combined with StopAfterAnswer' }
 $ctl = '/data/adb/lx04-mate/matectl'
 function Invoke-Lx04Adb {
     & $AdbPath -s $Device @args
@@ -63,8 +64,16 @@ try {
         missing_cloud_configuration = $missing
     } | ConvertTo-Json -Compress
     if ($Preflight) { return }
-    if ($missing.Count) { throw "Missing cloud configuration: $($missing -join ', ')" }
-    Write-Output "READY $Seconds seconds. Say 你好高达, pause briefly, then ask a complete question."
+    if (!$WakeOnly -and $missing.Count) { throw "Missing cloud configuration: $($missing -join ', ')" }
+    if ($WakeOnly) {
+        $wakeEvents = @('keyword_source','keyword_wake','kws_bare_wake_confirmed','asr_wake_admitted','mic_ignored_unwoken')
+        $seenEvents = [Collections.Generic.HashSet[string]]::new()
+        $before = (Invoke-RestMethod "$base/voice/log" -TimeoutSec 3).events
+        foreach ($event in $before) { $null = $seenEvents.Add("$($event.core_epoch)/$($event.seq)") }
+        Write-Output "READY $Seconds seconds. Say only the wake word when prompted."
+    } else {
+        Write-Output "READY $Seconds seconds. Say 你好高达, pause briefly, then ask a complete question."
+    }
     $elapsed = [Diagnostics.Stopwatch]::StartNew()
     $previous = $null
     $answer = $null
@@ -84,6 +93,16 @@ try {
         if ($sample -ne $previous) { Write-Output $sample; $previous = $sample }
         $events = @((Invoke-RestMethod "$base/voice/log" -TimeoutSec 3).events |
             Where-Object device -eq 'lx04-mate' | Sort-Object seq)
+        if ($WakeOnly) {
+            foreach ($event in $events) {
+                if ($event.kind -in $wakeEvents -and $seenEvents.Add("$($event.core_epoch)/$($event.seq)")) {
+                    $event | Select-Object seq,ts_ms,kind,provenance,rms_dbfs,kws_tier,wake_dur_ms,max_gap_ms,l2_passed,self_heard |
+                        ConvertTo-Json -Depth 4 -Compress
+                }
+            }
+            Start-Sleep -Seconds 1
+            continue
+        }
         foreach ($streamed in ($events | Where-Object { $_.kind -eq 'tts_streamed' -and $_.chunks -gt 0 -and $_.play })) {
             $receipt = $events | Where-Object {
                 $_.kind -eq 'play_finished' -and $_.play_id -ceq $streamed.play -and ($_.played_ms -gt 0 -or $_.consumed_ms -gt 0)
@@ -101,6 +120,7 @@ try {
         if ($StopAfterAnswer -and $answer) { break }
         Start-Sleep -Seconds 1
     }
+    if ($WakeOnly) { return }
     $events | Where-Object { $_.kind -in 'keyword_source','keyword_wake','asr_wake_admitted','mic_ignored_unwoken','participation_decision','mic_segment_closed','mic_transcript_source','request_started','tts_streamed','play_finished' } |
         Select-Object seq,ts_ms,kind,outcome,reason,provenance,rms_dbfs,kws_tier,wake_dur_ms,max_gap_ms,l2_passed,duration_ms,close_reason,play,play_id,chunks,played_ms,consumed_ms | ConvertTo-Json -Compress
     [pscustomobject]@{ streamed_answer = $answer } | ConvertTo-Json -Compress

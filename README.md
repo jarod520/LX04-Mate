@@ -70,6 +70,15 @@ Pop-Location
 
 验收过程中记录唤醒、起声、静音收尾、识别和播放事件。窗口结束后停止测试实例、恢复原先选定的版本、移除本次 ADB 转发，并复查扬声器媒体音量和 XiaoNexus 进程。
 
+### 按角度复测唤醒
+
+```powershell
+./tools/field/run.ps1 -AdbPath $adb -Device $device `
+    -Release field-aec32-web -Seconds 180 -WakeOnly
+```
+
+看到 `READY` 后，在同一距离、相近音量下分轮只说「你好高达」。每轮等设备回到 `idle` 再开始。建议先做正面，再做侧面，逐次记下角度和开口时间。最后单独记录一段原厂小爱的回答。脚本实时输出与唤醒有关的事件。`keyword_source` 记录本地关键词来源，`asr_wake_admitted` 记录云端兜底，`keyword_wake` 和 `kws_bare_wake_confirmed` 可用于确认本地唤醒进入对话。口播正文不会输出到测试终端。
+
 ## 连续对话
 
 上游连续对话窗口默认关闭。需要一次唤醒后继续追问时，通过上游设置启用 `follow_window_enabled`。可复用管理端口的临时 ADB 转发，从 PowerShell 调用上游接口。
