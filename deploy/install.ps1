@@ -7,6 +7,7 @@ param(
     [Parameter(Mandatory)][string]$KwsDir,
     [string]$SileroModel,
     [string]$WebDist,
+    [string]$PowerKeyWatcher,
     [switch]$ExperimentalPlaybackGain,
     [ValidateSet(1, 8, 16, 32, 64)][int]$ExperimentalAecGain
 )
@@ -32,6 +33,7 @@ if ($WebDist) {
         throw 'WebDist must contain the built console index.html and assets directory'
     }
 }
+if ($PowerKeyWatcher) { $PowerKeyWatcher = (Resolve-Path -LiteralPath $PowerKeyWatcher).Path }
 $root = '/data/adb/lx04-mate'
 $stage = "$root/incoming/$Release"
 Invoke-MateAdb shell '[ "$(id -u)" = 0 ] && [ "$(getprop ro.product.model)" = LX04 ]'
@@ -64,6 +66,10 @@ try {
         Invoke-MateAdb shell "/system/bin/sh -n '$stage/lx04-mate-gateway' && chmod 700 '$stage/lx04-mate-gateway.bin'"
     } else {
         Invoke-MateAdb push $Gateway "$stage/lx04-mate-gateway"
+    }
+    if ($PowerKeyWatcher) {
+        Invoke-MateAdb push $PowerKeyWatcher "$stage/lx04-power-key"
+        Invoke-MateAdb shell "chmod 700 '$stage/lx04-power-key' && '$stage/lx04-power-key' --self-test"
     }
     Invoke-MateAdb push $KwsDir "$stage/kws"
     Invoke-MateAdb push "$PSScriptRoot/matectl.sh" "$stage/matectl"

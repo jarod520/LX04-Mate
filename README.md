@@ -82,6 +82,16 @@ Pop-Location
 
 看到 `READY` 后，在同一距离、相近音量下分轮只说「你好高达」。每轮等设备回到 `idle` 再开始。建议先做正面，再做侧面，逐次记下角度和开口时间。最后单独记录一段原厂小爱的回答。脚本实时输出与唤醒有关的事件。`keyword_source` 记录本地关键词来源，`asr_wake_admitted` 记录云端兜底，`keyword_wake` 和 `kws_bare_wake_confirmed` 可用于确认本地唤醒进入对话。口播正文不会输出到测试终端。
 
+## 中间键双击启停试验
+
+使用 `./tools/power-key/build.ps1 -NdkPath <NDK路径>` 构建 ARMv7 原生监听器。安装发行版时通过 `-PowerKeyWatcher build/power-key/lx04-power-key` 将监听器随版部署。先选定该发行版，再临时开启按键测试窗口。
+
+```powershell
+adb -s $device shell -tt 'timeout -k 2 60 /data/adb/lx04-mate/releases/field-power-key/lx04-power-key'
+```
+
+中间键两次按住时间各为 300 ms 以内，两次之间松开到按下的间隔为 350 ms 以内，第二次松开时执行 `matectl start` 或 `matectl stop`。Android 同时照常接收按键，长按由原厂处理。监听器在 Mate 主程序之外运行，Mate 停止后仍可在测试窗口内通过下一次双击启动。监听器退出后，Mate 保持最后一次切换的状态。加上 `--observe` 可仅打印手势识别结果。当前发行版需要显式运行监听器，开机常驻待端到端验收后接入。
+
 ## 连续对话
 
 上游连续对话窗口默认关闭。需要一次唤醒后继续追问时，通过上游设置启用 `follow_window_enabled`。可复用管理端口的临时 ADB 转发，从 PowerShell 调用上游接口。
