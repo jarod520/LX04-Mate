@@ -1,0 +1,47 @@
+diff --git a/crates/gateway/src/firmware/loudness/mod.rs b/crates/gateway/src/firmware/loudness/mod.rs
+--- a/crates/gateway/src/firmware/loudness/mod.rs
++++ b/crates/gateway/src/firmware/loudness/mod.rs
+@@ -215,6 +215,9 @@ impl Loudness {
+         mbcl: Option<bool>,
+         bands: &[CustomBand],
+     ) -> Loudness {
++        // LX04 leaves the board loudness ladder off. An explicit custom EQ
++        // still uses the upstream peaking filters and output limiter.
++        let enabled = enabled || curve == Some(Curve::Custom);
+         let (curve, mbcl) = resolve_chain(curve, mbcl);
+         let mut l = Self::new_with_chain(enabled, curve, mbcl);
+         if curve == Curve::EchoMuse {
+@@ -715,6 +718,33 @@ mod tests {
+         assert!(!rui.mbcl_enabled());
+     }
+ 
++    #[test]
++    fn lx04_explicit_custom_eq_works_without_board_loudness() {
++        let input = sine_blocks(1000.0, 0.5);
++        for curve in [None, Some(Curve::Rui)] {
++            let mut baseline = Loudness::from_config(false, curve, None, &[]);
++            let mut out = input.clone();
++            baseline.process(&mut out);
++            assert_eq!(out, input);
++            assert_eq!(baseline.pending(), 0);
++        }
++
++        let mut custom = Loudness::from_config(
++            false,
++            Some(Curve::Custom),
++            None,
++            &[CustomBand {
++                freq: 1000.0,
++                gain_db: -6.0,
++                q: 1.0,
++            }],
++        );
++        let mut out = input.clone();
++        custom.process(&mut out);
++        let delta = rms_db(&out[1600..]) - rms_db(&input[1600..]);
++        assert!((delta + 6.0).abs() < 0.5, "1 kHz cut measured {delta:.2} dB");
++    }
++
+     /// M6c follow-on: a user curve is just the listed peaking bands — the
+     /// tone the console editor will let people set. A +6 dB band at 1 kHz
+     /// must raise a 1 kHz tone by about 6 dB at every volume level (no
