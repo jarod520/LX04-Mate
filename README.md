@@ -31,16 +31,17 @@ git submodule update --init
 
 ## 设备安装与版本回滚
 
-使用 root ADB 安装三个 ARMv7 构建产物。`Core` 使用固定上游提交构建的 `hm-core`，`Gateway` 使用本仓库构建的 `lx04-mate-gateway`，`KwsDir` 使用 KWS 构建脚本输出的目录。安装脚本校验部署文件并发布到 `/data/adb/lx04-mate/releases/`。安装完成后用 `activate` 选定版本，用 `start` 开始运行。
+使用 root ADB 安装三个 ARMv7 构建产物。`Core` 使用固定上游提交构建的 `hm-core`，`Gateway` 使用本仓库构建的 `lx04-mate-gateway`，`KwsDir` 使用 KWS 构建脚本输出的目录。安装脚本校验部署文件并发布到 `/data/adb/lx04-mate/releases/`。安装完成后用 `activate` 选定版本，用 `start` 开始运行。使用 `core/build.ps1` 的产物时，通过 `-SileroModel` 传入脚本输出的 `silero_vad.onnx`。安装脚本校验模型 SHA-256 和 Core 的 Silero 构建标记。模型随版本目录一起切换。已有的精简版仍沿用原安装方式。
 
 ```powershell
 ./deploy/install.ps1 -AdbPath C:/Android/platform-tools/adb.exe -Device <ADB序列号> `
-    -Release dev-1 -Core <hm-core路径> -Gateway <lx04-mate-gateway路径> -KwsDir <KWS目录>
+    -Release dev-1 -Core <hm-core路径> -Gateway <lx04-mate-gateway路径> -KwsDir <KWS目录> `
+    -SileroModel <silero_vad.onnx路径>
 adb -s <ADB序列号> shell /data/adb/lx04-mate/matectl activate dev-1
 adb -s <ADB序列号> shell /data/adb/lx04-mate/matectl start
 adb -s <ADB序列号> shell /data/adb/lx04-mate/matectl status
 ```
 
-Core 管理端口为 `127.0.0.1:31889`，网关端口为 `127.0.0.1:31891`。使用临时 `adb forward` 配置上游公网 API。如需开机自启动，执行 `matectl enable-boot` 安装 LX04 Mate 的 Magisk 启动脚本。设备日志位于 `/data/adb/lx04-mate/core.log` 和 `/data/adb/lx04-mate/gateway.log`。就绪检查包括 Core 的 `/api/v0/status` 返回 HTTP 200，以及网关日志中的握手与 `sidecar ready`。
+Core 管理端口为 `127.0.0.1:31889`，网关端口为 `127.0.0.1:31891`。使用临时 `adb forward` 配置上游公网 API。如需开机自启动，执行 `matectl enable-boot` 安装 LX04 Mate 的 Magisk 启动脚本。设备日志位于 `/data/adb/lx04-mate/core.log` 和 `/data/adb/lx04-mate/gateway.log`。就绪检查包括 Core 的 `/api/v0/status` 返回 HTTP 200，以及网关日志中的握手与 `sidecar ready`。Silero 版还应在 `/api/v0/mode` 的 `devices[].mic.vad.endpoint` 显示 `kind: silero`，并随采集递增推理帧数。
 
 版本回滚按 `matectl stop`、`matectl activate 旧版本号`、`matectl start` 顺序操作。版本共用 `/data/adb/lx04-mate/data` 和 `gateway-state`，遇到跨 Core 数据结构版本的升级，先独立备份这两个目录。停用时依次执行 `matectl disable-boot` 和 `matectl stop`。

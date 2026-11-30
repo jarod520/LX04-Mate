@@ -4,7 +4,8 @@ param(
     [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]*$')][string]$Release,
     [Parameter(Mandatory)][string]$Core,
     [Parameter(Mandatory)][string]$Gateway,
-    [Parameter(Mandatory)][string]$KwsDir
+    [Parameter(Mandatory)][string]$KwsDir,
+    [string]$SileroModel
 )
 $ErrorActionPreference = 'Stop'
 function Invoke-MateAdb {
@@ -14,12 +15,26 @@ function Invoke-MateAdb {
 $Core = (Resolve-Path -LiteralPath $Core).Path
 $Gateway = (Resolve-Path -LiteralPath $Gateway).Path
 $KwsDir = (Resolve-Path -LiteralPath $KwsDir).Path
+if ($SileroModel) {
+    $SileroModel = (Resolve-Path -LiteralPath $SileroModel).Path
+    $expectedHash = '9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6'
+    if ((Get-FileHash -LiteralPath $SileroModel -Algorithm SHA256).Hash -ne $expectedHash) {
+        throw 'Silero model SHA-256 does not match the supported model'
+    }
+}
 $root = '/data/adb/lx04-mate'
 $stage = "$root/incoming/$Release"
 Invoke-MateAdb shell '[ "$(id -u)" = 0 ] && [ "$(getprop ro.product.model)" = LX04 ]'
 Invoke-MateAdb shell "umask 077; mkdir -p '$root/releases' '$root/incoming' && test ! -e '$root/releases/$Release' && mkdir '$stage'"
 try {
-    Invoke-MateAdb push $Core "$stage/hm-core"
+    if ($SileroModel) {
+        Invoke-MateAdb push $Core "$stage/hm-core.bin"
+        Invoke-MateAdb push $SileroModel "$stage/silero_vad.onnx"
+        Invoke-MateAdb push "$PSScriptRoot/core-silero.sh" "$stage/hm-core"
+        Invoke-MateAdb shell "/system/bin/sh -n '$stage/hm-core' && chmod 700 '$stage/hm-core.bin' && chmod 600 '$stage/silero_vad.onnx' && '$stage/hm-core.bin' --version | grep -q '(vad silero)'"
+    } else {
+        Invoke-MateAdb push $Core "$stage/hm-core"
+    }
     Invoke-MateAdb push $Gateway "$stage/lx04-mate-gateway"
     Invoke-MateAdb push $KwsDir "$stage/kws"
     Invoke-MateAdb push "$PSScriptRoot/matectl.sh" "$stage/matectl"
