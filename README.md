@@ -19,7 +19,7 @@ git submodule update --init
 
 ## LX04 网关开发版
 
-`gateway` 实现 LX04 的板级音频接口，运行上游固件网关的流式播放、停止和回执逻辑。Core 继续使用固定的上游源码。启动参数为同机 Core 端口和网关的独立状态目录。
+`gateway` 实现 LX04 的板级音频接口，运行上游固件网关的流式播放、停止和回执逻辑。Core 继续使用固定的上游源码。启动参数为 `CORE_PORT STATE_DIR [KWS_DIR]`。第三个参数用于加载通过 `tools/kws/build.ps1` 构建的本地唤醒侧车。在设备上给侧车目录内的 `run.sh` 和 `hm-kws` 设置执行权限。
 
 ```powershell
 ./gateway/build.ps1 -NdkPath 'C:/Android/android-ndk-r27c' -MingwBin 'C:/llvm-mingw/bin'

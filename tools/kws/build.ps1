@@ -25,4 +25,6 @@ $modelFiles = foreach ($name in $names) { "$modelDir/$name" }
 if ($LASTEXITCODE -ne 0) { throw 'Cannot extract keyword model' }
 & $clang -O2 -Wall -Wextra $driver "-L$out" -lsherpa-onnx-c-api -o "$out/hm-kws"
 if ($LASTEXITCODE -ne 0) { throw 'Keyword spotter build failed' }
+Copy-Item -LiteralPath "$PSScriptRoot/run.sh" -Destination "$out/run.sh"
+Copy-Item -LiteralPath "$repo/upstream/home-mate-gateway-linux/deploy/dot2d/kws/kw.txt" -Destination "$out/kw.txt"
 Write-Output $out

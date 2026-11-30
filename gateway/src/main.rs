@@ -6,6 +6,7 @@ use home_mate_device_gateway::firmware::{
 };
 use std::{
     io,
+    path::PathBuf,
     sync::{Arc, Mutex},
 };
 
@@ -148,9 +149,14 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     }
     let core_port: u16 = args
         .next()
-        .ok_or("usage: lx04-mate-gateway CORE_PORT STATE_DIR | --audio-smoke")?
+        .ok_or("usage: lx04-mate-gateway CORE_PORT STATE_DIR [KWS_DIR] | --audio-smoke")?
         .parse()?;
     let state_dir = args.next().ok_or("missing STATE_DIR")?.into();
+    let kws_dir = args
+        .next()
+        .map(PathBuf::from)
+        .map(std::fs::canonicalize)
+        .transpose()?;
     if args.next().is_some() || core_port == 0 {
         return Err("invalid gateway arguments".into());
     }
@@ -167,6 +173,13 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         barge_in: false,
         ..FirmwareConfig::default()
     };
+    if let Some(dir) = kws_dir {
+        if !dir.join("run.sh").is_file() {
+            return Err("KWS_DIR must contain run.sh".into());
+        }
+        cfg.kws = true;
+        cfg.kws_dir = dir;
+    }
     cfg.profile.model = cfg.model.clone();
     cfg.profile.unit_id = cfg.device_id.clone();
     Firmware::new(cfg, Arc::new(Lx04::default())).run()
