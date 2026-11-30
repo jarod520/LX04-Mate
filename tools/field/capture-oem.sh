@@ -20,6 +20,7 @@ chmod 700 "$temp/gateway"
 HM_DATA_DIR="$temp/data" HM_DISCOVERY_DISABLE=1 HM_BIND=127.0.0.1:32089 HM_GATEWAY_BIND=127.0.0.1:32091 "$core" >"$temp/core.log" 2>&1 & cp=$!
 set -- 32091 "$temp/state" --aec-measure --aec-measure-secs "$seconds"
 if [ "${playback_gain:-0}" -eq 1 ]; then set -- "$@" --experimental-playback-gain; fi
+if [ "${experimental_barge_in:-0}" -eq 1 ]; then set -- "$@" --experimental-barge-in; fi
 "$temp/gateway" "$@" >"$temp/gateway.log" 2>&1 & gp=$!
 for attempt in $(seq 1 80); do
     if grep -q 'LX04 AAudio input 16000Hz 3ch' "$temp/gateway.log" && grep -q 'connected to core' "$temp/gateway.log"; then

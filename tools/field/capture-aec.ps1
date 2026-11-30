@@ -6,9 +6,11 @@ param(
     [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]*$')][string]$CoreRelease,
     [Parameter(Mandatory)][string]$OutputDirectory,
     [ValidateSet(1, 8, 16, 32, 64)][int]$Gain = 1,
-    [switch]$DoubleTalk
+    [switch]$DoubleTalk,
+    [switch]$ExperimentalBargeIn
 )
 $ErrorActionPreference = 'Stop'
+if ($ExperimentalBargeIn -and !$DoubleTalk) { throw 'ExperimentalBargeIn requires DoubleTalk' }
 function Invoke-Lx04Adb {
     & $AdbPath -s $Device @args
     if ($LASTEXITCODE -ne 0) { throw 'LX04 ADB command failed' }
@@ -51,7 +53,7 @@ try {
     if ($port -cnotmatch '^[0-9]+$') { throw 'Unexpected ADB forward port' }
     $api = "http://127.0.0.1:$port/api/v0"
     $runner = (Get-Content -Raw -LiteralPath "$PSScriptRoot/capture-oem.sh").Replace("`r`n", "`n")
-    $remote = "temp=$temp`ncore=/data/adb/lx04-mate/releases/$CoreRelease/hm-core`nseconds=$seconds`nLX04_AEC_GAIN=$Gain`nexport LX04_AEC_GAIN`nplayback_gain=1`ncapture_snapshots=0`n" + $runner
+    $remote = "temp=$temp`ncore=/data/adb/lx04-mate/releases/$CoreRelease/hm-core`nseconds=$seconds`nLX04_AEC_GAIN=$Gain`nexport LX04_AEC_GAIN`nplayback_gain=1`nexperimental_barge_in=$([int][bool]$ExperimentalBargeIn)`ncapture_snapshots=0`n" + $runner
     $job = Start-Job -ArgumentList $AdbPath,$Device,$remote -ScriptBlock {
         param($adb, $device, $script)
         & $adb -s $device shell $script
