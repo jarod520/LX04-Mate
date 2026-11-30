@@ -56,3 +56,16 @@ Core 管理端口为 `127.0.0.1:31889`，网关端口为 `127.0.0.1:31891`。使
 ```
 
 验收过程中记录唤醒、起声、静音收尾、识别和播放事件。窗口结束后停止测试实例、恢复原先选定的版本、移除本次 ADB 转发，并复查扬声器媒体音量和 XiaoNexus 进程。
+
+## 连续对话
+
+上游连续对话窗口默认关闭。需要一次唤醒后继续追问时，通过上游设置启用 `follow_window_enabled`。可复用管理端口的临时 ADB 转发，从 PowerShell 调用上游接口。
+
+```powershell
+$mode = 'http://127.0.0.1:31889/api/v0/mode' # 假设本地转发端口为 31889
+Invoke-RestMethod $mode -Method Put -ContentType 'application/json' `
+    -Body '{"follow_window_enabled":true}'
+Invoke-RestMethod $mode | Select-Object follow_window_enabled,follow_window_ms
+```
+
+默认窗口为 9 秒。等 Home Mate 播报结束，在窗口内直接追问。LX04 当前是半双工，播报期间的语音打断另行验收。
