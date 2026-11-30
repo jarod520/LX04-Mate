@@ -45,3 +45,14 @@ adb -s <ADB序列号> shell /data/adb/lx04-mate/matectl status
 Core 管理端口为 `127.0.0.1:31889`，网关端口为 `127.0.0.1:31891`。使用临时 `adb forward` 配置上游公网 API。如需开机自启动，执行 `matectl enable-boot` 安装 LX04 Mate 的 Magisk 启动脚本。设备日志位于 `/data/adb/lx04-mate/core.log` 和 `/data/adb/lx04-mate/gateway.log`。就绪检查包括 Core 的 `/api/v0/status` 返回 HTTP 200，以及网关日志中的握手与 `sidecar ready`。Silero 版还应在 `/api/v0/mode` 的 `devices[].mic.vad.endpoint` 显示 `kind: silero`，并随采集递增推理帧数。
 
 版本回滚按 `matectl stop`、`matectl activate 旧版本号`、`matectl start` 顺序操作。版本共用 `/data/adb/lx04-mate/data` 和 `gateway-state`，遇到跨 Core 数据结构版本的升级，先独立备份这两个目录。停用时依次执行 `matectl disable-boot` 和 `matectl stop`。
+
+## 现场语音验收
+
+对已发布的 Silero 版先运行 `-Preflight`。它检查本机唤醒、端点推理、媒体音量和上游 ASR、LLM、TTS 配置状态。输出只包含缺少配置的服务名。通过上游管理界面配置公网服务后，去掉 `-Preflight` 开始限时验收。看到 `READY` 再说唤醒词和问题。
+
+```powershell
+./tools/field/run.ps1 -AdbPath C:/Android/platform-tools/adb.exe -Device <ADB序列号> `
+    -Release field-silero -Preflight
+```
+
+验收过程中记录唤醒、起声、静音收尾、识别和播放事件。窗口结束后停止测试实例、恢复原先选定的版本、移除本次 ADB 转发，并复查扬声器媒体音量和 XiaoNexus 进程。
