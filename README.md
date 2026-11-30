@@ -107,3 +107,14 @@ Invoke-RestMethod $mode | Select-Object follow_window_enabled,follow_window_ms
 ## LX04 OTA 发布
 
 LX04 设备端 OTA 使用 `jarod520/LX04-Mate` 的 GitHub Releases，并在发布时对 LX04 发行包签名。通用上游改动可以合入本项目，经过 LX04 构建和验收后随本仓库发行包交付。OTA 适配应验证发布源、签名、机型与 ABI，再按现有版本目录布局暂存和切换。启动健康检查失败时恢复原发行版。签名 OTA 接通前，继续使用本页的 ADB 发布和回滚流程。
+
+`deploy/ota` 提供签名清单生成和校验工具。清单包含 LX04 机型、Android ARMv7 ABI、单调递增的发布序号、GitHub 标签及压缩包大小和 SHA-256。工具从已签名的标签推导本仓库的发行包地址。以下命令适用于离线签名和测试公钥验签。
+
+```powershell
+cargo build --locked --manifest-path deploy/ota/Cargo.toml --target-dir build/ota
+./build/ota/debug/lx04-ota pubkey <签名种子文件>
+./build/ota/debug/lx04-ota sign <签名种子文件> <标签> <发布序号> lx04-mate.tar.gz manifest.json manifest.sig
+./build/ota/debug/lx04-ota verify <公钥文件> <已安装序号> manifest.json manifest.sig lx04-mate.tar.gz
+```
+
+签名种子存放在仓库之外。正式 OTA 接入时，更新器需要从受保护的本机配置获取固定公钥和已安装序号。GitHub 下载、包暂存、健康检查及自动回滚尚待接通。
