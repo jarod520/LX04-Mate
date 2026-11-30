@@ -3,7 +3,7 @@ param(
     [Parameter(Mandatory)][string]$Device,
     [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]*$')][string]$Release,
     [ValidateRange(10, 300)][int]$Seconds = 90,
-    [switch]$Preflight, [switch]$StopAfterAnswer, [switch]$WakeOnly
+    [switch]$Preflight, [switch]$StopAfterAnswer, [switch]$WakeOnly, [switch]$RequireWeb
 )
 $ErrorActionPreference = 'Stop'
 if ($WakeOnly -and $StopAfterAnswer) { throw 'WakeOnly cannot be combined with StopAfterAnswer' }
@@ -34,7 +34,8 @@ $volume = Get-MediaVolume
 $pids = Get-XiaoNexusPids
 $port = (Invoke-Lx04Adb forward tcp:0 tcp:31889).Trim()
 if ($port -notmatch '^\d+$') { throw 'Cannot establish ADB forwarding' }
-$base = "http://127.0.0.1:$port/api/v0"
+$origin = "http://127.0.0.1:$port"
+$base = "$origin/api/v0"
 $selected = $false
 try {
     Invoke-Lx04Adb shell "$ctl activate $Release"
@@ -53,6 +54,18 @@ try {
         Start-Sleep -Seconds 1
     }
     if (!$ready) { throw 'KWS or shared capture with Silero did not become ready' }
+    if ($RequireWeb) {
+        $page = Invoke-WebRequest "$origin/" -UseBasicParsing -TimeoutSec 5
+        if ($page.Content -notmatch 'src="(/assets/index-[A-Za-z0-9_-]+\.js)"') {
+            throw 'Core did not serve the Web console entry page'
+        }
+        $entryPath = $Matches[1]
+        $entry = Invoke-WebRequest "$origin$entryPath" -UseBasicParsing -TimeoutSec 5
+        if ($entry.RawContentLength -le 0 -or $entry.Headers['Content-Type'] -notmatch '(?:javascript|ecmascript)') {
+            throw 'Core did not serve the Web console JavaScript entry'
+        }
+        [pscustomobject]@{ web_index = $page.StatusCode; web_entry = $entry.StatusCode } | ConvertTo-Json -Compress
+    }
     $services = Invoke-RestMethod "$base/config/services" -TimeoutSec 3
     $missing = @(@('asr', 'llm', 'tts') | Where-Object { !$services.$_.configured -or !$services.$_.api_key_set })
     [pscustomobject]@{
