@@ -2,3 +2,4 @@
 *.sh text eol=lf
 *.ps1 text eol=lf
 gateway/android-ioctl.patch text eol=lf whitespace=-blank-at-eol
+gateway/lx04-aec.patch text eol=lf whitespace=-blank-at-eol

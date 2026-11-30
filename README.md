@@ -19,10 +19,12 @@ git submodule update --init
 
 ## LX04 网关开发版
 
-`gateway` 实现 LX04 的板级音频接口，运行上游固件网关的流式播放、停止和回执逻辑。Core 继续使用固定的上游源码。启动参数为 `CORE_PORT STATE_DIR [KWS_DIR]`。第三个参数用于加载通过 `tools/kws/build.ps1` 构建的本地唤醒侧车。在设备上给侧车目录内的 `run.sh` 和 `hm-kws` 设置执行权限。
+`gateway` 实现 LX04 的板级音频接口，运行上游固件网关的流式播放、停止和回执逻辑。Core 继续使用固定的上游源码。启动参数为 `CORE_PORT STATE_DIR [KWS_DIR] [--aec | --aec-measure]`。第三个参数用于加载通过 `tools/kws/build.ps1` 构建的本地唤醒侧车。在设备上给侧车目录内的 `run.sh` 和 `hm-kws` 设置执行权限。
 
 ```powershell
 ./gateway/build.ps1 -NdkPath 'C:/Android/android-ndk-r27c' -MingwBin 'C:/llvm-mingw/bin'
 ```
 
-构建脚本使用 ARMv7 Android API 27，在临时副本应用 Android `ioctl` ABI 补丁。准备设备测试时，先用 `--audio-smoke` 检查输出开流、停播和自然结束。系统媒体音量由 Android 管理。
+构建脚本使用 ARMv7 Android API 27，在临时副本应用 Android `ioctl` ABI 与 LX04 双麦回声消除补丁。准备设备测试时，先用 `--audio-smoke` 检查输出开流、停播和自然结束。系统媒体音量由 Android 管理。
+
+`--aec` 启用 LX04 双麦回声消除。`--aec-measure` 同时把前 24 秒的两麦均值、处理结果和参考分别写为 `STATE_DIR/aec-measure/{pre,post,ref}.pcm`，格式均为 16 kHz 单声道 S16LE。默认关闭 AEC，待近讲和双讲定标。

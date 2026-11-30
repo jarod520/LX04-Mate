@@ -1,0 +1,175 @@
+diff --git a/crates/gateway/src/firmware/aec/mod.rs b/crates/gateway/src/firmware/aec/mod.rs
+index f68f11e..601add8 100644
+--- a/crates/gateway/src/firmware/aec/mod.rs
++++ b/crates/gateway/src/firmware/aec/mod.rs
+@@ -57,7 +57,7 @@ pub const TAIL: usize = 2560;
+ /// one fused mono block out. Stateful across blocks (filters + ring).
+ pub struct Pipeline {
+     cancellers: Vec<speex::Canceller>,
+-    fuse: fusion::ArrayMixer,
++    fuse: Option<fusion::ArrayMixer>,
+     ref_cleaner: Arc<dealias::Dealias>,
+     direct_clean_ref: bool,
+     // Scratch, allocated once.
+@@ -69,6 +69,21 @@ impl Pipeline {
+     /// overrides for the tail→CPU measurement table — one binary, many
+     /// points). Must be a positive multiple of FRAME.
+     pub fn new(tail: usize) -> (Pipeline, Arc<dealias::Dealias>) {
++        Self::with_geometry(tail, MIC_CHANNELS, SPEEX_RATE, Some(fusion::ArrayMixer::new()))
++    }
++
++    pub(super) fn lx04(tail: usize) -> Pipeline {
++        let (mut pipeline, _) = Self::with_geometry(tail, 2, SAMPLE_RATE, None);
++        pipeline.set_direct_clean_ref(true);
++        pipeline
++    }
++
++    fn with_geometry(
++        tail: usize,
++        channels: usize,
++        rate: usize,
++        fuse: Option<fusion::ArrayMixer>,
++    ) -> (Pipeline, Arc<dealias::Dealias>) {
+         assert!(
+             tail > 0 && tail.is_multiple_of(FRAME),
+             "tail must be a positive multiple of FRAME"
+@@ -76,13 +91,13 @@ impl Pipeline {
+         let ref_cleaner = Arc::new(dealias::Dealias::new());
+         (
+             Pipeline {
+-                cancellers: (0..MIC_CHANNELS)
+-                    .map(|_| speex::Canceller::new(FRAME, tail, SPEEX_RATE))
++                cancellers: (0..channels)
++                    .map(|_| speex::Canceller::new(FRAME, tail, rate))
+                     .collect(),
+-                fuse: fusion::ArrayMixer::new(),
++                fuse,
+                 ref_cleaner: ref_cleaner.clone(),
+                 direct_clean_ref: false,
+-                mic_frames: (0..MIC_CHANNELS).map(|_| vec![0i16; FRAME]).collect(),
++                mic_frames: (0..channels).map(|_| vec![0i16; FRAME]).collect(),
+             },
+             ref_cleaner,
+         )
+@@ -111,7 +126,12 @@ impl Pipeline {
+ 
+     /// An incomplete/overrun capture block broke the microphone timeline.
+     /// Keep DAC history, but require a new verified reference match.
+-    pub fn invalidate_capture_alignment(&self) {
++    pub fn invalidate_capture_alignment(&mut self) {
++        if self.fuse.is_none() {
++            for canceller in &mut self.cancellers {
++                canceller.reset();
++            }
++        }
+         self.ref_cleaner.on_dac_drop();
+     }
+ 
+@@ -153,21 +173,30 @@ impl Pipeline {
+             };
+             ref_all.extend_from_slice(&cleaned);
+             // Per-mic cancellation on this sub-frame.
+-            for m in 0..MIC_CHANNELS {
++            for m in 0..self.cancellers.len() {
+                 for (i, s) in block[f * FRAME..(f + 1) * FRAME].iter().enumerate() {
+                     self.mic_frames[m][i] = s[m];
+                 }
+                 self.cancellers[m].process(&mut self.mic_frames[m], &cleaned);
+             }
+-            // Fuse the seven CLEANED channels.
+-            let chans: Vec<&[i16]> = self.mic_frames.iter().map(|v| v.as_slice()).collect();
+             let out_slice = &mut out[f * FRAME..(f + 1) * FRAME];
+-            self.fuse.process(&chans, out_slice);
++            if let Some(fuse) = self.fuse.as_mut() {
++                let chans: Vec<&[i16]> = self.mic_frames.iter().map(|v| v.as_slice()).collect();
++                fuse.process(&chans, out_slice);
++            } else {
++                for (out, (left, right)) in out_slice.iter_mut().zip(self.mic_frames[0].iter().zip(&self.mic_frames[1])) {
++                    *out = mean_pair(*left, *right);
++                }
++            }
+         }
+         (ref_all, lock_all)
+     }
+ }
+ 
++pub(super) fn mean_pair(left: i16, right: i16) -> i16 {
++    ((i32::from(left) + i32::from(right)) / 2) as i16
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+diff --git a/crates/gateway/src/firmware/capture.rs b/crates/gateway/src/firmware/capture.rs
+index 45ef970..f4b1f30 100644
+--- a/crates/gateway/src/firmware/capture.rs
++++ b/crates/gateway/src/firmware/capture.rs
+@@ -164,7 +164,9 @@ pub(super) fn capture_thread(
+     // signal for the ERLE dual-track (acceptance doc §0).
+     let mut decoded: Vec<[i16; 9]> = Vec::with_capacity(UPLINK_FRAMES as usize);
+     let mut fused = vec![0i16; UPLINK_FRAMES as usize];
+-    let mut pre_aec = pipeline.is_some().then(aec::fusion::ArrayMixer::new);
++    let lx04 = cfg.model == "LX04";
++    let mut pre_aec = (pipeline.is_some() && !lx04).then(aec::fusion::ArrayMixer::new);
++    let mut aec_max_us = 0;
+     let mut pre_out = vec![0i16; UPLINK_FRAMES as usize];
+     let mut measure_files: Option<MeasureTracks> = if cfg.aec_measure && cfg.aec {
+         MeasureTracks::open(&cfg.state_dir, cfg.aec_measure_secs)
+@@ -231,7 +233,7 @@ pub(super) fn capture_thread(
+                 .lock()
+                 .unwrap_or_else(|e| e.into_inner())
+                 .update_echo_health(false, playing, kws::mono_ms());
+-            if let Some(pipe) = pipeline.as_ref() {
++            if let Some(pipe) = pipeline.as_mut() {
+                 pipe.invalidate_capture_alignment();
+             }
+             if let Some(d) = sleep_dur {
+@@ -326,7 +328,11 @@ pub(super) fn capture_thread(
+                     m.append_bytes(&bytes);
+                 }
+             }
++            let aec_start = std::time::Instant::now();
+             let (cleaned_ref, ref_lock_all) = pipe.process(&decoded, &mut fused);
++            if lx04 && cfg.aec_measure {
++                aec_max_us = aec_max_us.max(aec_start.elapsed().as_micros());
++            }
+             block_ref_locked = ref_lock_all;
+             if !ref_lock_all {
+                 degraded_ref_blocks += 1;
+@@ -367,7 +373,18 @@ pub(super) fn capture_thread(
+                     }
+                     barge_ctx = Some((pre_mic, cleaned_ref.clone(), ref_lock_all));
+                 }
+-                if let (Some(pre), Some(m)) = (pre_aec.as_mut(), measure_files.as_mut()) {
++                if lx04 {
++                    if let Some(m) = measure_files.as_mut() {
++                        for (out, row) in pre_out.iter_mut().zip(&decoded) {
++                            *out = aec::mean_pair(row[0], row[1]);
++                        }
++                        m.append(&pre_out, &fused, &cleaned_ref);
++                        if m.written >= m.cap {
++                            fwlog!("[aec] LX04 max 80ms block processing time: {aec_max_us} us");
++                            measure_files = None;
++                        }
++                    }
++                } else if let (Some(pre), Some(m)) = (pre_aec.as_mut(), measure_files.as_mut()) {
+                     let chans: Vec<Vec<i16>> = (0..aec::MIC_CHANNELS)
+                         .map(|c| decoded.iter().map(|s| s[c]).collect())
+                         .collect();
+diff --git a/crates/gateway/src/firmware/role.rs b/crates/gateway/src/firmware/role.rs
+index ce7df32..990f9f3 100644
+--- a/crates/gateway/src/firmware/role.rs
++++ b/crates/gateway/src/firmware/role.rs
+@@ -623,7 +623,11 @@ impl Firmware {
+         shared.lock().unwrap_or_else(|e| e.into_inner()).play_tx = Some(play_tx.clone());
+         let (events_tx, mut events_rx) = mpsc::unbounded_channel::<PlayEvent>();
+         let (btn_tx, mut btn_rx) = mpsc::unbounded_channel::<ButtonEvent>();
+-        let (pipeline, ref_feed) = if cfg.aec {
++        let (pipeline, ref_feed) = if cfg.aec && cfg.model == "LX04" {
++            let pipeline = aec::Pipeline::lx04(cfg.aec_tail);
++            fwlog!("[aec] LX04: two cancellers at {:?} Hz, frame={}, tail={}, shared capture reference", pipeline.sampling_rates(), aec::FRAME, cfg.aec_tail);
++            (Some(pipeline), None)
++        } else if cfg.aec {
+             #[cfg_attr(not(feature = "board-lx06"), allow(unused_mut))]
+             let (mut p, r) = aec::Pipeline::new(cfg.aec_tail);
+             #[cfg(feature = "board-lx06")]

@@ -61,7 +61,8 @@ impl Hardware for Lx04 {
             out.fill(0);
             // The upstream non-AEC downmix shifts by four. Preserve the measured S16 levels.
             for (slot, value) in [0, 1, 8].into_iter().zip(row) {
-                let packed = (i32::from(*value) << 4).to_le_bytes();
+                let shift = if slot == 8 { 8 } else { 4 };
+                let packed = (i32::from(*value) << shift).to_le_bytes();
                 out[slot * 3..slot * 3 + 3].copy_from_slice(&packed[..3]);
             }
         }
@@ -149,16 +150,27 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     }
     let core_port: u16 = args
         .next()
-        .ok_or("usage: lx04-mate-gateway CORE_PORT STATE_DIR [KWS_DIR] | --audio-smoke")?
+        .ok_or("usage: lx04-mate-gateway CORE_PORT STATE_DIR [KWS_DIR] [--aec | --aec-measure] | --audio-smoke")?
         .parse()?;
     let state_dir = args.next().ok_or("missing STATE_DIR")?.into();
-    let kws_dir = args
-        .next()
-        .map(PathBuf::from)
-        .map(std::fs::canonicalize)
-        .transpose()?;
-    if args.next().is_some() || core_port == 0 {
-        return Err("invalid gateway arguments".into());
+    let mut kws_dir = None;
+    let mut aec = false;
+    let mut aec_measure = false;
+    for arg in args {
+        match arg.as_str() {
+            "--aec" if !aec => aec = true,
+            "--aec-measure" if !aec => {
+                aec = true;
+                aec_measure = true;
+            }
+            _ if !arg.starts_with('-') && kws_dir.is_none() => {
+                kws_dir = Some(std::fs::canonicalize(PathBuf::from(arg))?);
+            }
+            _ => return Err("invalid gateway arguments".into()),
+        }
+    }
+    if core_port == 0 {
+        return Err("invalid Core port".into());
     }
     let mut cfg = FirmwareConfig {
         core_addr: format!("127.0.0.1:{core_port}"),
@@ -171,6 +183,9 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         boot_health: false,
         mic_channels: vec![0, 1],
         barge_in: false,
+        aec,
+        aec_measure,
+        aec_measure_secs: 24,
         ..FirmwareConfig::default()
     };
     if let Some(dir) = kws_dir {
