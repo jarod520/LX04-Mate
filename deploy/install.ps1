@@ -6,7 +6,8 @@ param(
     [Parameter(Mandatory)][string]$Gateway,
     [Parameter(Mandatory)][string]$KwsDir,
     [string]$SileroModel,
-    [switch]$ExperimentalPlaybackGain
+    [switch]$ExperimentalPlaybackGain,
+    [ValidateSet(1, 8, 16, 32, 64)][int]$ExperimentalAecGain
 )
 $ErrorActionPreference = 'Stop'
 function Invoke-MateAdb {
@@ -36,9 +37,15 @@ try {
     } else {
         Invoke-MateAdb push $Core "$stage/hm-core"
     }
-    if ($ExperimentalPlaybackGain) {
+    if ($ExperimentalPlaybackGain -or $ExperimentalAecGain) {
         Invoke-MateAdb push $Gateway "$stage/lx04-mate-gateway.bin"
-        Invoke-MateAdb push "$PSScriptRoot/gateway-playback-gain.sh" "$stage/lx04-mate-gateway"
+        Invoke-MateAdb push "$PSScriptRoot/gateway-options.sh" "$stage/lx04-mate-gateway"
+        if ($ExperimentalPlaybackGain) {
+            Invoke-MateAdb shell "touch '$stage/gateway-playback-gain' && chmod 600 '$stage/gateway-playback-gain'"
+        }
+        if ($ExperimentalAecGain) {
+            Invoke-MateAdb shell "printf '%s\n' '$ExperimentalAecGain' > '$stage/gateway-aec-gain' && chmod 600 '$stage/gateway-aec-gain'"
+        }
         Invoke-MateAdb shell "/system/bin/sh -n '$stage/lx04-mate-gateway' && chmod 700 '$stage/lx04-mate-gateway.bin'"
     } else {
         Invoke-MateAdb push $Gateway "$stage/lx04-mate-gateway"

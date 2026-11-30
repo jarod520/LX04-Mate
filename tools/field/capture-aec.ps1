@@ -21,7 +21,7 @@ $gateway = (Resolve-Path -LiteralPath $GatewayPath).Path
 $fixture = (Resolve-Path -LiteralPath $FixturePath).Path
 if (Test-Path -LiteralPath $OutputDirectory) { throw 'Choose a new output directory' }
 $output = (New-Item -ItemType Directory -Path $OutputDirectory).FullName
-$seconds = if ($DoubleTalk) { 75 } else { 40 }
+$seconds = if ($DoubleTalk) { 100 } else { 55 }
 $temp = (Invoke-Lx04Adb shell 'mktemp -d /data/local/tmp/lx04-aec-field.XXXXXX').Trim()
 if ($temp -cnotmatch '^/data/local/tmp/lx04-aec-field\.[A-Za-z0-9]+$') {
     throw 'Unexpected device temporary directory'
@@ -35,7 +35,7 @@ function Write-Marker([string]$Label) {
 function Invoke-Fixture([string]$Label) {
     Write-Marker $Label
     $reply = Invoke-RestMethod "$api/diagnostics/tests/play_asset" -Method Post -ContentType 'application/json' `
-        -Body '{"asset":"fixture.wav","device":"lx04-mate"}' -TimeoutSec 16
+        -Body '{"asset":"fixture.wav","device":"lx04-mate"}' -TimeoutSec 25
     $reply | Select-Object ok,stage,duration_ms | ConvertTo-Json -Compress |
         Tee-Object -FilePath $timeline -Append
     if (!$reply.ok -or $reply.stage -ne 'device_confirmed') { throw 'Playback was not confirmed by LX04' }
