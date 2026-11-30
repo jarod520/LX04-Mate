@@ -81,6 +81,15 @@ Core 管理端口为 `127.0.0.1:31889`，网关端口为 `127.0.0.1:31891`。使
 
 看到 `READY` 后，在同一距离、相近音量下分轮只说「你好高达」。每轮等设备回到 `idle` 再开始。建议先做正面，再做侧面，逐次记下角度和开口时间。最后单独记录一段原厂小爱的回答。脚本实时输出与唤醒有关的事件。`keyword_source` 记录本地关键词来源，`asr_wake_admitted` 记录云端兜底，`keyword_wake` 和 `kws_bare_wake_confirmed` 可用于确认本地唤醒进入对话。口播正文不会输出到测试终端。
 
+三档对照使用隔离实例和实机回读参数。每次收到 `READY` 后，在提示的方向只说一次「你好高达」。正面和侧面使用同一距离，远讲记录距离。每档的电视和小爱播报对照使用同样的片段和窗口时长。
+
+```powershell
+./tools/field/kws-compare.ps1 -AdbPath $adb -Device $device `
+    -Release field-eq-silero-web -Preset Standard -Condition Front -Trials 5 -WindowSeconds 8
+```
+
+`-Preset` 可选 `Low`、`Standard`、`High`。`-Condition` 可选 `Front`、`Side`、`Far`、`Quiet`、`TV`、`XiaoAi`。脚本关闭测试实例的唤醒应答，逐窗输出实际时长、本地唤醒、二级复核失败候选与 ASR 兜底事件计数。隔离实例无云服务凭据，这次流程用于本地唤醒标定。
+
 ## 中间键双击启停试验
 
 使用 `./tools/power-key/build.ps1 -NdkPath <NDK路径>` 构建 ARMv7 原生监听器。安装发行版时通过 `-PowerKeyWatcher build/power-key/lx04-power-key` 将监听器随版部署。先选定该发行版，再临时开启按键测试窗口。
