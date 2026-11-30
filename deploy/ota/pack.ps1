@@ -27,6 +27,17 @@ foreach ($name in $items) {
         if ($member.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Linked bundle item $($member.Name)" }
     }
 }
+$index = [IO.File]::ReadAllText((Join-Path $Bundle 'web/index.html'))
+$assetReferences = [regex]::Matches($index, '(?i)\b(?:src|href)\s*=\s*["''](?<path>/assets/[A-Za-z0-9._/-]+)["'']')
+$hasScript = $false
+foreach ($reference in $assetReferences) {
+    $relative = $reference.Groups['path'].Value.TrimStart('/')
+    if ($relative.Split('/') -match '^(?:\.|\.\.|)$') { throw "Invalid Web asset reference $relative" }
+    $asset = Get-Item -Force -LiteralPath (Join-Path $Bundle "web/$relative") -ErrorAction SilentlyContinue
+    if (!$asset -or $asset.PSIsContainer -or $asset.Length -eq 0) { throw "Missing or empty Web asset $relative" }
+    if ($relative.EndsWith('.js', [StringComparison]::OrdinalIgnoreCase)) { $hasScript = $true }
+}
+if (!$hasScript) { throw 'Web index must reference its built JavaScript entry in /assets' }
 $out = (New-Item -ItemType Directory -Path $OutputDirectory).FullName
 $archive = Join-Path $out 'lx04-mate.tar.gz'
 tar --format=ustar -czf $archive -C $Bundle @items
