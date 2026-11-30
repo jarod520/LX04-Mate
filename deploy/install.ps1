@@ -37,6 +37,26 @@ if ($PowerKeyWatcher) { $PowerKeyWatcher = (Resolve-Path -LiteralPath $PowerKeyW
 $root = '/data/adb/lx04-mate'
 $stage = "$root/incoming/$Release"
 Invoke-MateAdb shell '[ "$(id -u)" = 0 ] && [ "$(getprop ro.product.model)" = LX04 ]'
+$payload = @($Core, $Gateway, $KwsDir, $SileroModel, $WebDist, $PowerKeyWatcher,
+    "$PSScriptRoot/core-options.sh", "$PSScriptRoot/gateway-options.sh", "$PSScriptRoot/matectl.sh", "$PSScriptRoot/boot.sh")
+$requiredKiB = 0L
+foreach ($path in $payload | Where-Object { $_ }) {
+    $item = Get-Item -LiteralPath $path
+    if ($item.PSIsContainer) {
+        $requiredKiB += 4
+        foreach ($entry in (Get-ChildItem -LiteralPath $path -Recurse -Force)) {
+            $requiredKiB += if ($entry.PSIsContainer) { 4 } else { 4 * [long][Math]::Ceiling($entry.Length / 4096) }
+        }
+    } else {
+        $requiredKiB += 4 * [long][Math]::Ceiling($item.Length / 4096)
+    }
+}
+$usage = Invoke-MateAdb shell 'df -k /data' | Select-Object -Last 1
+if ($usage -notmatch '^\S+\s+\d+\s+\d+\s+(\d+)\s+\d+%\s+\S+\s*$') { throw 'Could not determine free space on /data' }
+$availableKiB = [long]$Matches[1]
+if ($availableKiB -lt $requiredKiB) {
+    throw "Insufficient space on /data for $Release (available $availableKiB KiB, payload estimate $requiredKiB KiB)"
+}
 Invoke-MateAdb shell "umask 077; mkdir -p '$root/releases' '$root/incoming' && test ! -e '$root/releases/$Release' && mkdir '$stage'"
 try {
     if ($SileroModel -or $WebDist) {
