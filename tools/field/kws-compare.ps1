@@ -48,9 +48,14 @@ trap 'kill `${core:-} `${gateway:-} 2>/dev/null || :; wait || :' EXIT
 bundle=/data/adb/lx04-mate/releases/$Release
 dir=$directory
 test -s "`$bundle/silero_vad.onnx"
+mkdir "`$dir/kws"
+for file in hm-kws run.sh libonnxruntime.so libsherpa-onnx-c-api.so model; do
+    ln -s "`$bundle/kws/`$file" "`$dir/kws/`$file"
+done
+cp "`$bundle/kws/kw.txt" "`$dir/kws/kw.txt"
 HM_DISCOVERY_DISABLE=1 HM_DATA_DIR="`$dir/data" HM_BIND=127.0.0.1:32489 HM_GATEWAY_BIND=127.0.0.1:32491 "`$bundle/hm-core" >"`$dir/core.log" 2>&1 &
 core=`$!
-"`$bundle/lx04-mate-gateway" 32491 "`$dir/state" "`$bundle/kws" >"`$dir/gateway.log" 2>&1 &
+"`$bundle/lx04-mate-gateway" 32491 "`$dir/state" "`$dir/kws" >"`$dir/gateway.log" 2>&1 &
 gateway=`$!
 for i in `$(seq 1 $seconds); do
     [ ! -e "`$dir/done" ] || exit 0
