@@ -3,7 +3,7 @@ param(
     [Parameter(Mandatory)][string]$Device,
     [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]*$')][string]$Release,
     [ValidateRange(10, 300)][int]$Seconds = 90,
-    [switch]$Preflight
+    [switch]$Preflight, [switch]$StopAfterAnswer
 )
 $ErrorActionPreference = 'Stop'
 $ctl = '/data/adb/lx04-mate/matectl'
@@ -67,6 +67,8 @@ try {
     Write-Output "READY $Seconds seconds. Say 你好高达, pause briefly, then ask a complete question."
     $elapsed = [Diagnostics.Stopwatch]::StartNew()
     $previous = $null
+    $answer = $null
+    $events = @()
     while ($elapsed.Elapsed.TotalSeconds -lt $Seconds) {
         $mode = Invoke-RestMethod "$base/mode" -TimeoutSec 3
         $speaker = $mode.devices | Where-Object device -eq 'lx04-mate'
@@ -80,11 +82,29 @@ try {
             asr_failed = $counters.asr_failed
         } | ConvertTo-Json -Compress
         if ($sample -ne $previous) { Write-Output $sample; $previous = $sample }
+        $events = @((Invoke-RestMethod "$base/voice/log" -TimeoutSec 3).events |
+            Where-Object device -eq 'lx04-mate' | Sort-Object seq)
+        foreach ($streamed in ($events | Where-Object { $_.kind -eq 'tts_streamed' -and $_.chunks -gt 0 -and $_.play })) {
+            $receipt = $events | Where-Object {
+                $_.kind -eq 'play_finished' -and $_.play_id -ceq $streamed.play -and ($_.played_ms -gt 0 -or $_.consumed_ms -gt 0)
+            } | Select-Object -First 1
+            if ($receipt) {
+                $answer = [pscustomobject]@{
+                    play_id = $streamed.play
+                    chunks = $streamed.chunks
+                    played_ms = $receipt.played_ms
+                    consumed_ms = $receipt.consumed_ms
+                }
+                break
+            }
+        }
+        if ($StopAfterAnswer -and $answer) { break }
         Start-Sleep -Seconds 1
     }
-    (Invoke-RestMethod "$base/voice/log" -TimeoutSec 3).events |
-        Where-Object { $_.device -eq 'lx04-mate' -and $_.kind -in 'mic_speech_started','mic_segment_closed','mic_transcript_source','request_started','play_finished' } |
-        Select-Object seq, kind, outcome, duration_ms, close_reason | Sort-Object seq | ConvertTo-Json -Compress
+    $events | Where-Object { $_.kind -in 'keyword_wake','mic_segment_closed','mic_transcript_source','request_started','tts_streamed','play_finished' } |
+        Select-Object seq,kind,outcome,duration_ms,close_reason,play,play_id,chunks,played_ms,consumed_ms | ConvertTo-Json -Compress
+    [pscustomobject]@{ streamed_answer = $answer } | ConvertTo-Json -Compress
+    if ($StopAfterAnswer -and !$answer) { throw 'No streamed answer with a matching device completion within the field window' }
 } finally {
     try {
         if ($selected) { Invoke-Lx04Adb shell "$ctl stop && $ctl activate $oldRelease && $ctl status" }
