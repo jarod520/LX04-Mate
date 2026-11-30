@@ -75,7 +75,7 @@ try {
         $counters = $speaker.mic.counters
         $sample = [pscustomobject]@{
             activity = $speaker.activity
-            kws_hits = $speaker.kws.detections
+            kws_reported_hits = $speaker.kws.detections
             speech_started = $counters.speech_started
             quiet_closes = $counters.close_quiet
             asr_inflight = $counters.asr_inflight
@@ -101,8 +101,8 @@ try {
         if ($StopAfterAnswer -and $answer) { break }
         Start-Sleep -Seconds 1
     }
-    $events | Where-Object { $_.kind -in 'keyword_wake','mic_segment_closed','mic_transcript_source','request_started','tts_streamed','play_finished' } |
-        Select-Object seq,kind,outcome,duration_ms,close_reason,play,play_id,chunks,played_ms,consumed_ms | ConvertTo-Json -Compress
+    $events | Where-Object { $_.kind -in 'keyword_source','keyword_wake','asr_wake_admitted','mic_ignored_unwoken','participation_decision','mic_segment_closed','mic_transcript_source','request_started','tts_streamed','play_finished' } |
+        Select-Object seq,ts_ms,kind,outcome,reason,provenance,rms_dbfs,kws_tier,wake_dur_ms,max_gap_ms,l2_passed,duration_ms,close_reason,play,play_id,chunks,played_ms,consumed_ms | ConvertTo-Json -Compress
     [pscustomobject]@{ streamed_answer = $answer } | ConvertTo-Json -Compress
     if ($StopAfterAnswer -and !$answer) { throw 'No streamed answer with a matching device completion within the field window' }
 } finally {
