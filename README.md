@@ -27,7 +27,7 @@ git submodule update --init
 
 构建脚本使用 ARMv7 Android API 27，在临时副本应用 Android `ioctl` ABI 与 LX04 双麦回声消除补丁。准备设备测试时，先用 `--audio-smoke` 检查输出开流、停播和自然结束。系统媒体音量由 Android 管理。
 
-`--aec` 启用 LX04 双麦回声消除。`--aec-measure` 同时把前 24 秒的两麦均值、处理结果和参考分别写为 `STATE_DIR/aec-measure/{pre,post,ref}.pcm`，格式均为 16 kHz 单声道 S16LE。默认关闭 AEC，待近讲和双讲定标。
+`--aec` 启用 LX04 双麦回声消除。`--aec-measure` 同时把前 24 秒的两麦均值、处理结果和参考分别写为 `STATE_DIR/aec-measure/{pre,post,ref}.pcm`，格式均为 16 kHz 单声道 S16LE。默认关闭 AEC，待近讲和双讲定标。 实验环境变量 `LX04_AEC_GAIN` 可设为 `1`、`8`、`16`、`32` 或 `64`，缺省为 `1`。它只影响网关的 AEC 内部计算。
 
 ## 设备安装与版本回滚
 

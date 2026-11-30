@@ -1,8 +1,8 @@
 diff --git a/crates/gateway/src/firmware/aec/mod.rs b/crates/gateway/src/firmware/aec/mod.rs
-index f68f11e..601add8 100644
+index f68f11e..f42e143 100644
 --- a/crates/gateway/src/firmware/aec/mod.rs
 +++ b/crates/gateway/src/firmware/aec/mod.rs
-@@ -57,7 +57,7 @@ pub const TAIL: usize = 2560;
+@@ -57,9 +57,11 @@ pub const TAIL: usize = 2560;
  /// one fused mono block out. Stateful across blocks (filters + ring).
  pub struct Pipeline {
      cancellers: Vec<speex::Canceller>,
@@ -10,17 +10,22 @@ index f68f11e..601add8 100644
 +    fuse: Option<fusion::ArrayMixer>,
      ref_cleaner: Arc<dealias::Dealias>,
      direct_clean_ref: bool,
++    lx04_gain: i32,
++    lx04_overload: bool,
      // Scratch, allocated once.
-@@ -69,6 +69,21 @@ impl Pipeline {
+     mic_frames: Vec<Vec<i16>>, // [7][FRAME] per sub-frame, reused per sub
+ }
+@@ -69,6 +71,22 @@ impl Pipeline {
      /// overrides for the tail→CPU measurement table — one binary, many
      /// points). Must be a positive multiple of FRAME.
      pub fn new(tail: usize) -> (Pipeline, Arc<dealias::Dealias>) {
 +        Self::with_geometry(tail, MIC_CHANNELS, SPEEX_RATE, Some(fusion::ArrayMixer::new()))
 +    }
 +
-+    pub(super) fn lx04(tail: usize) -> Pipeline {
++    pub(super) fn lx04(tail: usize, gain: i32) -> Pipeline {
 +        let (mut pipeline, _) = Self::with_geometry(tail, 2, SAMPLE_RATE, None);
 +        pipeline.set_direct_clean_ref(true);
++        pipeline.lx04_gain = gain;
 +        pipeline
 +    }
 +
@@ -33,7 +38,7 @@ index f68f11e..601add8 100644
          assert!(
              tail > 0 && tail.is_multiple_of(FRAME),
              "tail must be a positive multiple of FRAME"
-@@ -76,13 +91,13 @@ impl Pipeline {
+@@ -76,13 +94,15 @@ impl Pipeline {
          let ref_cleaner = Arc::new(dealias::Dealias::new());
          (
              Pipeline {
@@ -47,11 +52,13 @@ index f68f11e..601add8 100644
                  ref_cleaner: ref_cleaner.clone(),
                  direct_clean_ref: false,
 -                mic_frames: (0..MIC_CHANNELS).map(|_| vec![0i16; FRAME]).collect(),
++                lx04_gain: 1,
++                lx04_overload: false,
 +                mic_frames: (0..channels).map(|_| vec![0i16; FRAME]).collect(),
              },
              ref_cleaner,
          )
-@@ -111,7 +126,12 @@ impl Pipeline {
+@@ -111,7 +131,12 @@ impl Pipeline {
  
      /// An incomplete/overrun capture block broke the microphone timeline.
      /// Keep DAC history, but require a new verified reference match.
@@ -65,16 +72,50 @@ index f68f11e..601add8 100644
          self.ref_cleaner.on_dac_drop();
      }
  
-@@ -153,21 +173,30 @@ impl Pipeline {
+@@ -152,22 +177,60 @@ impl Pipeline {
+                 cleaned_ref.samples
              };
              ref_all.extend_from_slice(&cleaned);
-             // Per-mic cancellation on this sub-frame.
+-            // Per-mic cancellation on this sub-frame.
 -            for m in 0..MIC_CHANNELS {
-+            for m in 0..self.cancellers.len() {
-                 for (i, s) in block[f * FRAME..(f + 1) * FRAME].iter().enumerate() {
-                     self.mic_frames[m][i] = s[m];
+-                for (i, s) in block[f * FRAME..(f + 1) * FRAME].iter().enumerate() {
+-                    self.mic_frames[m][i] = s[m];
++            let input = &block[f * FRAME..(f + 1) * FRAME];
++            let gain = self.lx04_gain;
++            let overload = gain > 1 && input.iter().zip(&cleaned).any(|(row, reference)| {
++                [row[0], row[1], *reference]
++                    .into_iter()
++                    .any(|value| i32::from(value).abs() * gain > 30_000)
++            });
++            if overload && !self.lx04_overload {
++                for canceller in &mut self.cancellers {
++                    canceller.reset();
++                }
++            }
++            self.lx04_overload = overload;
++            let mut scaled_reference = [0i16; FRAME];
++            let reference = if gain > 1 && !overload {
++                for (out, &sample) in scaled_reference.iter_mut().zip(&cleaned) {
++                    *out = (i32::from(sample) * gain) as i16;
++                }
++                &scaled_reference[..]
++            } else {
++                &cleaned[..]
++            };
++            for (mic, (canceller, samples)) in self.cancellers.iter_mut().zip(&mut self.mic_frames).enumerate() {
++                for (out, row) in samples.iter_mut().zip(input) {
++                    *out = if overload { row[mic] } else { (i32::from(row[mic]) * gain) as i16 };
++                }
++                if !overload {
++                    canceller.process(samples, reference);
++                    if gain > 1 {
++                        for sample in samples {
++                            let value = i32::from(*sample);
++                            *sample = ((value + value.signum() * (gain / 2)) / gain) as i16;
++                        }
++                    }
                  }
-                 self.cancellers[m].process(&mut self.mic_frames[m], &cleaned);
+-                self.cancellers[m].process(&mut self.mic_frames[m], &cleaned);
              }
 -            // Fuse the seven CLEANED channels.
 -            let chans: Vec<&[i16]> = self.mic_frames.iter().map(|v| v.as_slice()).collect();
@@ -157,17 +198,21 @@ index 45ef970..f4b1f30 100644
                          .map(|c| decoded.iter().map(|s| s[c]).collect())
                          .collect();
 diff --git a/crates/gateway/src/firmware/role.rs b/crates/gateway/src/firmware/role.rs
-index ce7df32..990f9f3 100644
+index ce7df32..6acdd84 100644
 --- a/crates/gateway/src/firmware/role.rs
 +++ b/crates/gateway/src/firmware/role.rs
-@@ -623,7 +623,11 @@ impl Firmware {
+@@ -623,7 +623,15 @@ impl Firmware {
          shared.lock().unwrap_or_else(|e| e.into_inner()).play_tx = Some(play_tx.clone());
          let (events_tx, mut events_rx) = mpsc::unbounded_channel::<PlayEvent>();
          let (btn_tx, mut btn_rx) = mpsc::unbounded_channel::<ButtonEvent>();
 -        let (pipeline, ref_feed) = if cfg.aec {
 +        let (pipeline, ref_feed) = if cfg.aec && cfg.model == "LX04" {
-+            let pipeline = aec::Pipeline::lx04(cfg.aec_tail);
-+            fwlog!("[aec] LX04: two cancellers at {:?} Hz, frame={}, tail={}, shared capture reference", pipeline.sampling_rates(), aec::FRAME, cfg.aec_tail);
++            let gain = std::env::var("LX04_AEC_GAIN").ok()
++                .and_then(|value| value.parse::<i32>().ok())
++                .filter(|gain| matches!(gain, 1 | 8 | 16 | 32 | 64))
++                .unwrap_or(1);
++            let pipeline = aec::Pipeline::lx04(cfg.aec_tail, gain);
++            fwlog!("[aec] LX04: two cancellers at {:?} Hz, frame={}, tail={}, gain={gain}, shared capture reference", pipeline.sampling_rates(), aec::FRAME, cfg.aec_tail);
 +            (Some(pipeline), None)
 +        } else if cfg.aec {
              #[cfg_attr(not(feature = "board-lx06"), allow(unused_mut))]
