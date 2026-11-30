@@ -1,6 +1,6 @@
 # LX04 Mate
 
-Home Mate 的 LX04 单机移植。目标平台为 Android 8.1 / API 27 / ARMv7。Home Mate Core、音频网关与设备端处理都运行在音箱内。部署免 APK、免自建服务器。语音识别、对话与合成沿用上游源码和公网服务配置。整机验收包含存量小爱和 XiaoNexus 功能。
+Home Mate 的 LX04 单机移植。目标平台为 Android 8.1 / API 27 / ARMv7。Home Mate Core、音频网关与设备端处理都运行在音箱内。部署免 APK、免自建服务器。语音识别、对话与合成沿用上游源码和公网服务配置。整机共存验收覆盖原厂小爱唤醒和正常回答。
 
 当前可复现 Core 构建基线、原生 AAudio 探针以及两麦与一路回声参考的测量。生产网关进入条件和实测数据见 [移植与验收清单](docs/移植与验收清单.md)。[开发目标与交接](docs/开发目标与交接.md) 记录接手后的验证顺序。
 
@@ -15,4 +15,4 @@ git submodule update --init
 ./tools/audio-probe/run.ps1 -AdbPath 'C:/Android/platform-tools/adb.exe' -Device '<ADB序列号>' -Mode aec
 ```
 
-`near` 运行约 12 秒的近讲采样，`coexist` 在现场验证小爱和 XiaoNexus 时保持 30 秒共享采集。`alignment` 复测参考领先量。`output` 和 `duplex3` 分别复测扬声器路由和三声道同时收播。探针依赖的上游 Core 和网关源码通过子模块固定提交。两份上游源码及第三方组件的许可和署名随各自仓库提供。
+`near` 运行约 12 秒的近讲采样，`coexist` 在现场验证小爱时保持 30 秒共享采集。`cue` 在当前系统音量下播放约 2 秒的 440 Hz 测试音并同时采集三声道，用于和 `duplex3` 的低幅测试音对照。`alignment` 复测参考领先量。`output` 和 `duplex3` 分别复测扬声器路由和三声道同时收播。探针依赖的上游 Core 和网关源码通过子模块固定提交。两份上游源码及第三方组件的许可和署名随各自仓库提供。

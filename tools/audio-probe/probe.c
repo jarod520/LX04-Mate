@@ -88,7 +88,8 @@ static int64_t monotonic_ns(void) {
 }
 
 int main(int argc, char **argv) {
-    if (argc != 2 || (strcmp(argv[1], "input") && strcmp(argv[1], "input3") && strcmp(argv[1], "output") && strcmp(argv[1], "input-align") && strcmp(argv[1], "output-noise") && strcmp(argv[1], "input-aec") && strcmp(argv[1], "output-aec") && strcmp(argv[1], "input-coexist"))) return 2;
+    if (argc != 2 || (strcmp(argv[1], "input") && strcmp(argv[1], "input3") && strcmp(argv[1], "output") && strcmp(argv[1], "input-align") && strcmp(argv[1], "output-noise") && strcmp(argv[1], "input-aec") && strcmp(argv[1], "output-aec") && strcmp(argv[1], "input-coexist") && strcmp(argv[1], "cue"))) return 2;
+    const double tone_peak = !strcmp(argv[1], "cue") ? 8192.0 : 850.0;
     const int input = strncmp(argv[1], "input", 5) == 0;
     const int align = !strcmp(argv[1], "input-align");
     const int aec_input = !strcmp(argv[1], "input-aec");
@@ -144,7 +145,7 @@ int main(int argc, char **argv) {
                 int n = frames + i;
                 double gain = n < ramp ? (double)n / ramp : 1.0;
                 if (target - n < ramp) gain = (double)(target - n) / ramp;
-                const double sample = use_noise ? noise[(n / 3) % 4093] : 850.0 * sin(6.283185307179586 * 440.0 * n / rate);
+                const double sample = use_noise ? noise[(n / 3) % 4093] : tone_peak * sin(6.283185307179586 * 440.0 * n / rate);
                 const int16_t s = (int16_t)(gain * sample);
                 samples[2 * i] = samples[2 * i + 1] = s;
             }

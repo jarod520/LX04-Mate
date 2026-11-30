@@ -12,10 +12,11 @@ snapshot() {
 printf 'BEFORE\n'
 snapshot
 ps -A | grep xiaonexus || true
-if [ "$mode" = duplex ] || [ "$mode" = duplex3 ] || [ "$mode" = alignment ] || [ "$mode" = aec ]; then
+if [ "$mode" = duplex ] || [ "$mode" = duplex3 ] || [ "$mode" = alignment ] || [ "$mode" = aec ] || [ "$mode" = cue ]; then
     input_mode=input
     output_mode=output
     if [ "$mode" = duplex3 ]; then input_mode=input3; fi
+    if [ "$mode" = cue ]; then input_mode=input3; output_mode=cue; fi
     if [ "$mode" = alignment ]; then input_mode=input-align; output_mode=output-noise; fi
     if [ "$mode" = aec ]; then input_mode=input-aec; output_mode=output-aec; fi
     /system/bin/timeout 17 ./audio-probe "$input_mode" >input.log 2>&1 &
@@ -42,12 +43,15 @@ else
         printf '%s\n' "$f"
         cat "$f"
     done
-    dumpsys media.audio_flinger | grep -E 'Output thread|Output device|Standby:|HAL format|Channel mask' | head -25
+    dumpsys media.audio_flinger | grep -E -A 3 'Output thread|Output device|Stream volumes in dB|Tracks of which' | sed -n '1,48p'
+    if [ "$mode" = cue ]; then
+        dumpsys audio | grep -A 2 -E 'Audio Focus stack entries|ducked players piids|muted player piids'
+    fi
 fi
 rc=0
 wait "$runner_pid" || rc=$?
 cat probe.log
-if [ "$mode" = duplex ] || [ "$mode" = duplex3 ] || [ "$mode" = alignment ] || [ "$mode" = aec ]; then
+if [ "$mode" = duplex ] || [ "$mode" = duplex3 ] || [ "$mode" = alignment ] || [ "$mode" = aec ] || [ "$mode" = cue ]; then
     wait "$input_pid" || rc=$?
     cat input.log
 fi
