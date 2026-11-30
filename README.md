@@ -47,6 +47,8 @@ Core 管理端口为 `127.0.0.1:31889`，网关端口为 `127.0.0.1:31891`。使
 
 版本回滚按 `matectl stop`、`matectl activate 旧版本号`、`matectl start` 顺序操作。版本共用 `/data/adb/lx04-mate/data` 和 `gateway-state`，遇到跨 Core 数据结构版本的升级，先独立备份这两个目录。停用时依次执行 `matectl disable-boot` 和 `matectl stop`。
 
+需要可恢复地卸下整套 Mate 时，先停用自启并停止服务。确认 `/data/adb/service.d/lx04-mate.sh` 已移除后，可将 `/data/adb/lx04-mate` 改名为同一分区下的保留目录。恢复时将目录改回原名，用 `matectl status` 检查版本，再按原设置决定是否启动和启用自启。保留目录含云 API 凭据和对话数据，应保留原目录权限。该流程已在开发机验证，目录恢复后版本、停止状态和 XiaoNexus 四个 PID 与操作前一致。
+
 ## 上游 Web 控制台
 
 从锁定的上游提交构建 LX04 控制台。将命令输出的 `dist` 路径作为 `-WebDist` 传给安装脚本，可与 Silero、播放增益及 AEC 选项一同打包。
