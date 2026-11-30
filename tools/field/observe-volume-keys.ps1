@@ -19,29 +19,32 @@ $keyDevices = @{}
 $inputName = ''
 foreach ($line in (Invoke-Lx04Adb shell cat /proc/bus/input/devices)) {
     if ($line -cmatch '^N: Name="([^"]+)"$') { $inputName = $Matches[1] }
-    if ($line -cmatch '^H: Handlers=.*\b(event[0-9]+)\b' -and $inputName -cin @('mtk-kpd', 'mtk-pmic-keys')) {
+    if ($line -cmatch '^H: Handlers=.*\b(event[0-9]+)\b' -and $inputName -cin @('mtk-kpd', 'mtk-pmic-keys', 'fts_ts')) {
         $keyDevices[$inputName] = "/dev/input/$($Matches[1])"
     }
 }
-if ($keyDevices.Count -ne 2) { throw 'LX04 keypad or PMIC keys were not found' }
+if ($keyDevices.Count -ne 3) { throw 'LX04 keypad, PMIC keys or FTS node was not found' }
 $before = Read-SpeakerVolume
-$command = @'
-set -o pipefail
-observe() {
-    (timeout -k 1 @SECONDS@ getevent -ltq "$2" || case $? in 124|142) true ;; *) false ;; esac) |
-        sed -n "/EV_KEY.*KEY_VOLUME\(UP\|DOWN\)/s/^/$1 /p"
+$keys = @{ '0072' = 'KEY_VOLUMEDOWN'; '0073' = 'KEY_VOLUMEUP'; '0074' = 'KEY_POWER' }
+$actions = @{ '00000000' = 'UP'; '00000001' = 'DOWN'; '00000002' = 'REPEAT' }
+$jobs = @()
+try {
+    foreach ($name in $keyDevices.Keys) {
+        $jobs += Start-Job -ArgumentList $AdbPath, $Device, $Seconds, $name, $keyDevices[$name] -ScriptBlock {
+            param($adb, $serial, $duration, $name, $node)
+            & $adb -s $serial shell -tt "timeout -k 1 $duration getevent -t -q $node" | ForEach-Object {
+                if ($_ -match '^\s*\[\s*\d+\.\d+\]') { "$name $_" }
+            }
+            if ($LASTEXITCODE -notin @(0, 124, 142)) { throw "getevent failed for $name with exit code $LASTEXITCODE" }
+        }
+    }
+    Write-Output "READY key capture window: $Seconds seconds"
+    $jobs | Receive-Job -Wait | ForEach-Object {
+        if ($_ -match '^(mtk-kpd|mtk-pmic-keys|fts_ts)\s+(\[\s*\d+\.\d+\])\s+0001\s+(007[234])\s+(0000000[012])\s*$') {
+            '{0} {1} {2} {3}' -f $Matches[1], $Matches[2], $keys[$Matches[3]], $actions[$Matches[4]]
+        }
+    }
+} finally {
+    if ($jobs.Count) { $jobs | Remove-Job -Force }
 }
-observe mtk-kpd @KEYPAD@ &
-keypad=$!
-observe mtk-pmic-keys @PMIC@ &
-pmic=$!
-wait "$keypad"
-keypad_status=$?
-wait "$pmic"
-pmic_status=$?
-[ "$keypad_status" -eq 0 ] && [ "$pmic_status" -eq 0 ]
-'@
-$command = $command.Replace('@SECONDS@', [string]$Seconds).Replace('@KEYPAD@', $keyDevices['mtk-kpd']).Replace('@PMIC@', $keyDevices['mtk-pmic-keys'])
-Write-Output "READY volume-key capture window: $Seconds seconds"
-Invoke-Lx04Adb shell $command
 [pscustomobject]@{ speaker_volume_before = $before; speaker_volume_after = (Read-SpeakerVolume) } | ConvertTo-Json -Compress
