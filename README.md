@@ -106,7 +106,7 @@ Invoke-RestMethod $mode | Select-Object follow_window_enabled,follow_window_ms
 
 ## LX04 OTA 发布
 
-LX04 设备端 OTA 使用 `jarod520/LX04-Mate` 的 GitHub Releases，并在发布时对 LX04 发行包签名。通用上游改动可以合入本项目，经过 LX04 构建和验收后随本仓库发行包交付。OTA 适配应验证发布源、签名、机型与 ABI，再按现有版本目录布局暂存和切换。启动健康检查失败时恢复原发行版。签名 OTA 接通前，继续使用本页的 ADB 发布和回滚流程。
+LX04 设备端 OTA 使用 `jarod520/LX04-Mate` 的 GitHub Releases，并在发布时对 LX04 发行包签名。通用上游改动可以合入本项目，经过 LX04 构建和验收后随本仓库发行包交付。OTA 适配应验证发布源、签名、机型与 ABI，再按现有版本目录布局暂存和切换。启动健康检查失败时恢复原发行版。正式签名公钥和 GitHub 发行资产就绪前，继续使用本页的 ADB 发布和回滚流程。
 
 `deploy/ota` 提供签名清单生成和校验工具。清单包含 LX04 机型、Android ARMv7 ABI、单调递增的发布序号、GitHub 标签及压缩包大小和 SHA-256。工具从已签名的标签推导本仓库的发行包地址。以下命令适用于离线签名和测试公钥验签。
 
@@ -117,4 +117,4 @@ cargo build --locked --manifest-path deploy/ota/Cargo.toml --target-dir build/ot
 ./build/ota/debug/lx04-ota verify <公钥文件> <已安装序号> manifest.json manifest.sig lx04-mate.tar.gz
 ```
 
-签名种子存放在仓库之外。正式 OTA 接入时，更新器需要从受保护的本机配置获取固定公钥和已安装序号。原生更新工具可通过 `lx04-ota fetch <公钥文件> <已安装序号> <标签> <新暂存目录>` 从本仓库下载。请将暂存目录放在 Mate 的私有目录下。工具先验证 `manifest.json` 和 `manifest.sig`，再下载 `lx04-mate.tar.gz`，校验后保留三份文件供安装复验。`lx04-ota stage <公钥文件> <已安装序号> <下载目录> <incoming目录>` 会复验并仅在完整解包后生成 `ota-<发布序号>`。打包时将发行版文件置于归档根目录，使用常规 tar 条目和 gzip 压缩。启动健康检查和自动回滚仍待接通。
+签名种子存放在仓库之外。正式 OTA 接入时，更新器需要从受保护的本机配置获取固定公钥和已安装序号。原生更新工具可通过 `lx04-ota fetch <公钥文件> <已安装序号> <标签> <新暂存目录>` 从本仓库下载。请将暂存目录放在 Mate 的私有目录下。工具先验证 `manifest.json` 和 `manifest.sig`，再下载 `lx04-mate.tar.gz`，校验后保留三份文件供安装复验。`lx04-ota stage <公钥文件> <已安装序号> <下载目录> <incoming目录>` 会复验并仅在完整解包后生成 `ota-<发布序号>`。打包时将发行版文件置于归档根目录，使用常规 tar 条目和 gzip 压缩。设备端切换入口是 `matectl ota-apply <下载目录>`。它使用 Mate 私有目录下的 `lx04-ota`、`ota.pub` 和已提交的序号重新验证下载包。切换时保存旧版本和 Mate 配置，等待 Core 通过本地 HTTP 检查、网关握手及 KWS 就绪。候选启动失败会恢复旧版本和配置。启动时发现未完成的切换也会先恢复。原版处于停止状态时，候选版通过检查后回到停止状态。

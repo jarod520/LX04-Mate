@@ -152,6 +152,21 @@ fn run(args: &[String]) -> Result<(), String> {
             let path = download::fetch(key, floor, tag, Path::new(destination))?;
             println!("{}", path.display());
         }
+        [cmd] if cmd == "health" => {
+            let client = reqwest::blocking::Client::builder()
+                .no_proxy()
+                .redirect(reqwest::redirect::Policy::none())
+                .timeout(std::time::Duration::from_secs(2))
+                .build()
+                .map_err(|e| e.to_string())?;
+            let response = client
+                .get("http://127.0.0.1:31889/api/v0/status")
+                .send()
+                .map_err(|e| e.to_string())?;
+            if response.status() != reqwest::StatusCode::OK {
+                return Err(format!("Core health returned HTTP {}", response.status()));
+            }
+        }
         [cmd, key, floor, source, incoming] if cmd == "stage" => {
             let release = stage::stage(key, floor, Path::new(source), Path::new(incoming))?;
             println!("{release}");
@@ -162,7 +177,7 @@ fn run(args: &[String]) -> Result<(), String> {
                 "sign SEED TAG SERIAL ARCHIVE MANIFEST SIGNATURE | ",
                 "verify PUBKEY INSTALLED_SERIAL MANIFEST SIGNATURE ARCHIVE | ",
                 "fetch PUBKEY INSTALLED_SERIAL TAG NEW_DIRECTORY | ",
-                "stage PUBKEY INSTALLED_SERIAL DOWNLOAD_DIRECTORY INCOMING_DIRECTORY"
+                "stage PUBKEY INSTALLED_SERIAL DOWNLOAD_DIRECTORY INCOMING_DIRECTORY | health"
             )
             .into())
         }

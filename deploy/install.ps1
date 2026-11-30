@@ -101,12 +101,28 @@ root=@ROOT@
 stage=@STAGE@
 /system/bin/sh -n "$stage/matectl"
 /system/bin/sh -n "$stage/boot.sh"
+install_manager() {
+    flock -x 9
+    if [ -e "$root/matectl" ]; then
+        if cmp -s "$stage/matectl" "$root/matectl"; then return 0; fi
+        [ ! -e "$root/ota.pending" ] || { echo 'OTA recovery required' >&2; exit 1; }
+        installed=$(sha256sum "$root/matectl")
+        [ "${installed%% *}" = 3e794796b49a0c1b9cfe1bf1220fa68a92a8436acddd7ec381feb56165357eeb ] || {
+            echo 'Installed matectl differs from the supported legacy manager' >&2; exit 1;
+        }
+    fi
+    chmod 700 "$stage/matectl"
+    mv "$stage/matectl" "$root/matectl"
+}
 publish() {
 flock -x 7
-for file in matectl boot.sh; do
-    if [ -e "$root/$file" ]; then cmp -s "$stage/$file" "$root/$file" || { echo "Installed $file differs" >&2; exit 1; }
-    else chmod 700 "$stage/$file"; mv "$stage/$file" "$root/$file"; fi
-done
+if [ -e "$root/boot.sh" ]; then
+    cmp -s "$stage/boot.sh" "$root/boot.sh" || { echo 'Installed boot.sh differs' >&2; exit 1; }
+else
+    chmod 700 "$stage/boot.sh"
+    mv "$stage/boot.sh" "$root/boot.sh"
+fi
+install_manager 9>"$root/manage.lock"
 rm -f "$stage/matectl" "$stage/boot.sh"
 "$root/matectl" publish @RELEASE@
 }
