@@ -179,14 +179,20 @@ try {
         if ($RequireFollowUp -and $answers.Count -ge 2) {
             $first = $answers[0]
             $second = $answers[1]
+            $firstRequest = $events | Where-Object {
+                $_.kind -eq 'request_started' -and $_.seq -lt $first.streamed_seq
+            } | Sort-Object seq | Select-Object -Last 1
+            $firstWake = $events | Where-Object {
+                $_.kind -in 'keyword_wake','asr_wake_admitted' -and $_.seq -lt $firstRequest.seq
+            } | Sort-Object seq | Select-Object -Last 1
             $between = @($events | Where-Object { $_.seq -gt $first.finished_seq -and $_.seq -lt $second.streamed_seq })
             $admission = $between | Where-Object {
                 $_.kind -eq 'participation_decision' -and $_.decision -eq 'admit' -and $_.reason -eq 'follow_window'
             } | Select-Object -First 1
             $request = $between | Where-Object { $_.kind -eq 'request_started' -and $_.seq -gt $admission.seq } | Select-Object -First 1
             $rewake = $between | Where-Object { $_.kind -in 'keyword_wake','asr_wake_admitted' } | Select-Object -First 1
-            if ($admission -and $request -and !$rewake -and $first.play_id -cne $second.play_id) {
-                $followUp = [pscustomobject]@{ admitted_seq = $admission.seq; request_seq = $request.seq; play_id = $second.play_id }
+            if ($firstWake.kind -eq 'keyword_wake' -and $admission -and $request -and !$rewake -and $first.play_id -cne $second.play_id) {
+                $followUp = [pscustomobject]@{ local_wake_seq = $firstWake.seq; first_request_seq = $firstRequest.seq; admitted_seq = $admission.seq; request_seq = $request.seq; play_id = $second.play_id }
                 break
             }
         }
@@ -202,7 +208,7 @@ try {
         streamed_answers = $answers
         follow_up = $followUp
     } | ConvertTo-Json -Depth 4 -Compress
-    if ($RequireFollowUp -and !$followUp) { throw 'No follow-window request with a second matching playback completion within the field window' }
+    if ($RequireFollowUp -and !$followUp) { throw 'No local wake and follow-window request with two matching playback completions within the field window' }
     if ($StopAfterAnswer -and !$answers.Count) { throw 'No streamed answer with a matching device completion within the field window' }
 } finally {
     try {
