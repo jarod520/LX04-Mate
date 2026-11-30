@@ -1,0 +1,18 @@
+# LX04 Mate
+
+Home Mate 的 LX04 单机移植。目标平台为 Android 8.1 / API 27 / ARMv7。Home Mate Core、音频网关与设备端处理都运行在音箱内。部署免 APK、免自建服务器。语音识别、对话与合成沿用上游源码和公网服务配置。整机验收包含存量小爱和 XiaoNexus 功能。
+
+当前可复现 Core 构建基线、原生 AAudio 探针以及两麦与一路回声参考的测量。生产网关进入条件和实测数据见 [移植与验收清单](docs/移植与验收清单.md)。[开发目标与交接](docs/开发目标与交接.md) 记录接手后的验证顺序。
+
+## 复现音频验证
+
+在 Windows PowerShell 中，先安装 Android NDK r27c 和 Android Platform Tools。选择具备 root ADB 的 LX04。在设备安静且可以播放测试音时执行 `aec`。`input3` 只采集，`aec` 会播放约 10 秒测试音。探针输出统计数据，运行后清理其设备临时目录。
+
+```powershell
+git submodule update --init
+./tools/audio-probe/build.ps1 -NdkPath 'C:/Android/android-ndk-r27c'
+./tools/audio-probe/run.ps1 -AdbPath 'C:/Android/platform-tools/adb.exe' -Device '<ADB序列号>' -Mode input3
+./tools/audio-probe/run.ps1 -AdbPath 'C:/Android/platform-tools/adb.exe' -Device '<ADB序列号>' -Mode aec
+```
+
+`alignment` 复测参考领先量。`output` 和 `duplex3` 分别复测扬声器路由和三声道同时收播。探针依赖的上游 Core 和网关源码通过子模块固定提交。两份上游源码及第三方组件的许可和署名随各自仓库提供。

@@ -1,0 +1,6 @@
+[submodule "upstream/home-mate"]
+	path = upstream/home-mate
+	url = https://github.com/yes999zc/home-mate.git
+[submodule "upstream/home-mate-gateway-linux"]
+	path = upstream/home-mate-gateway-linux
+	url = https://github.com/yes999zc/home-mate-gateway-linux.git
