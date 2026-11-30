@@ -160,18 +160,26 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     }
     let core_port: u16 = args
         .next()
-        .ok_or("usage: lx04-mate-gateway CORE_PORT STATE_DIR [KWS_DIR] [--aec | --aec-measure] | --audio-smoke")?
+        .ok_or("usage: lx04-mate-gateway CORE_PORT STATE_DIR [KWS_DIR] [--aec | --aec-measure [--aec-measure-secs SECONDS]] | --audio-smoke")?
         .parse()?;
     let state_dir = args.next().ok_or("missing STATE_DIR")?.into();
     let mut kws_dir = None;
     let mut aec = false;
     let mut aec_measure = false;
-    for arg in args {
+    let mut aec_measure_secs = None;
+    while let Some(arg) = args.next() {
         match arg.as_str() {
             "--aec" if !aec => aec = true,
             "--aec-measure" if !aec => {
                 aec = true;
                 aec_measure = true;
+            }
+            "--aec-measure-secs" if aec_measure && aec_measure_secs.is_none() => {
+                let seconds = args.next().ok_or("missing AEC measurement duration")?.parse::<u64>()?;
+                if !(1..=120).contains(&seconds) {
+                    return Err("AEC measurement duration must be 1–120 seconds".into());
+                }
+                aec_measure_secs = Some(seconds);
             }
             _ if !arg.starts_with('-') && kws_dir.is_none() => {
                 kws_dir = Some(std::fs::canonicalize(PathBuf::from(arg))?);
@@ -195,7 +203,7 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         barge_in: false,
         aec,
         aec_measure,
-        aec_measure_secs: 24,
+        aec_measure_secs: aec_measure_secs.unwrap_or(24),
         ..FirmwareConfig::default()
     };
     if let Some(dir) = kws_dir {
