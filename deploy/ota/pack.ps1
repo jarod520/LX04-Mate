@@ -1,0 +1,27 @@
+param(
+    [Parameter(Mandatory)][string]$Bundle,
+    [Parameter(Mandatory)][string]$OutputDirectory
+)
+$ErrorActionPreference = 'Stop'
+$Bundle = (Resolve-Path -LiteralPath $Bundle).Path
+if (Test-Path -LiteralPath $OutputDirectory) { throw 'OutputDirectory already exists' }
+$required = @('hm-core', 'hm-core.bin', 'lx04-mate-gateway', 'lx04-mate-gateway.bin',
+    'silero_vad.onnx', 'web', 'kws')
+$optional = @('lx04-power-key', 'gateway-playback-gain', 'gateway-aec-gain')
+foreach ($name in $required) {
+    if (!(Test-Path -LiteralPath (Join-Path $Bundle $name))) { throw "Missing bundle item $name" }
+}
+$items = $required + @($optional | Where-Object { Test-Path -LiteralPath (Join-Path $Bundle $_) })
+foreach ($name in $items) {
+    $path = Join-Path $Bundle $name
+    $members = @(Get-Item -Force -LiteralPath $path)
+    if ($members[0].PSIsContainer) { $members += @(Get-ChildItem -Force -Recurse -LiteralPath $path) }
+    foreach ($member in $members) {
+        if ($member.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Linked bundle item $($member.Name)" }
+    }
+}
+$out = (New-Item -ItemType Directory -Path $OutputDirectory).FullName
+$archive = Join-Path $out 'lx04-mate.tar.gz'
+tar --format=ustar -czf $archive -C $Bundle @items
+if ($LASTEXITCODE -ne 0) { throw 'Could not create LX04 release archive' }
+Write-Output $archive

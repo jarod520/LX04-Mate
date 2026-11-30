@@ -160,19 +160,40 @@ wait_for_ota_health() {
     return 1
 }
 
-apply_ota() {
-    local source=$1 previous candidate floor receipt was_running=0 backup=$root/ota.backup
-    [ -n "$source" ] || fail 'download directory required'
+ota_prerequisites() {
     require_no_ota
     [ -x "$root/lx04-ota" ] && [ -s "$root/ota.pub" ] || fail 'OTA tool or trusted key missing'
+}
+
+ota_floor() {
+    local receipt serial
+    if [ ! -f "$root/ota.installed" ]; then printf '0\n'; return; fi
+    receipt=$(cat "$root/ota.installed") || return 1
+    serial=${receipt#ota-}
+    case "$serial" in ''|"$receipt"|*[!0-9]*) fail 'invalid OTA receipt';; esac
+    printf '%s\n' "$serial"
+}
+
+update_ota() (
+    tag=$1
+    [ -n "$tag" ] || fail 'OTA release tag required'
+    ota_prerequisites
+    floor=$(ota_floor)
+    # The management lock serializes downloads and clears interrupted attempts.
+    rm -rf "$root/ota.download"
+    trap 'rm -rf "$root/ota.download"' EXIT
+    "$root/lx04-ota" fetch "$root/ota.pub" "$floor" "$tag" "$root/ota.download" >/dev/null
+    apply_ota "$root/ota.download"
+)
+
+apply_ota() {
+    local source=$1 previous candidate floor was_running=0 backup=$root/ota.backup
+    [ -n "$source" ] || fail 'download directory required'
+    ota_prerequisites
     previous=$(cat "$root/active")
     valid_id "$previous" || fail 'invalid active release'
     release_ready "$root/releases/$previous"
-    floor=0
-    if [ -f "$root/ota.installed" ]; then
-        receipt=$(cat "$root/ota.installed")
-        case "$receipt" in ota-*) floor=${receipt#ota-} ;; *) fail 'invalid OTA receipt';; esac
-    fi
+    floor=$(ota_floor)
     rm -rf "$root/ota.stage"
     mkdir "$root/ota.stage"
     if ! candidate=$("$root/lx04-ota" stage "$root/ota.pub" "$floor" "$source" "$root/ota.stage"); then
@@ -220,6 +241,7 @@ case "$command" in
     activate) require_no_ota; activate_release "${2:-}" ;;
     start) recover_ota; start_service ;;
     stop) stop_service ;;
+    ota-update) update_ota "${2:-}" ;;
     ota-apply) apply_ota "${2:-}" ;;
     status)
         if [ -f "$root/active" ]; then printf 'release=%s\n' "$(cat "$root/active")"; fi
@@ -240,7 +262,7 @@ case "$command" in
             rm "$hook"
         fi
         ;;
-    *) fail 'usage: matectl {publish RELEASE|activate RELEASE|start|stop|status|enable-boot|disable-boot|ota-apply DOWNLOAD_DIRECTORY}';;
+    *) fail 'usage: matectl {publish RELEASE|activate RELEASE|start|stop|status|enable-boot|disable-boot|ota-update TAG|ota-apply DOWNLOAD_DIRECTORY}';;
 esac
 }
 manage "$@" 9>"$root/manage.lock"

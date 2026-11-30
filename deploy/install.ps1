@@ -8,6 +8,8 @@ param(
     [string]$SileroModel,
     [string]$WebDist,
     [string]$PowerKeyWatcher,
+    [string]$OtaBinary,
+    [string]$OtaPublicKey,
     [switch]$ExperimentalPlaybackGain,
     [ValidateSet(1, 8, 16, 32, 64)][int]$ExperimentalAecGain
 )
@@ -34,10 +36,24 @@ if ($WebDist) {
     }
 }
 if ($PowerKeyWatcher) { $PowerKeyWatcher = (Resolve-Path -LiteralPath $PowerKeyWatcher).Path }
+if ([bool]$OtaBinary -ne [bool]$OtaPublicKey) { throw 'Supply OtaBinary and OtaPublicKey together' }
+if ($OtaBinary) {
+    $OtaBinary = (Resolve-Path -LiteralPath $OtaBinary).Path
+    $OtaPublicKey = (Resolve-Path -LiteralPath $OtaPublicKey).Path
+    $reader = [IO.BinaryReader]::new([IO.File]::OpenRead($OtaBinary))
+    try { $header = $reader.ReadBytes(20) } finally { $reader.Dispose() }
+    if ($header.Length -ne 20 -or [BitConverter]::ToString($header, 0, 6) -ne '7F-45-4C-46-01-01' -or
+        $header[18] -ne 40 -or $header[19] -ne 0) {
+        throw 'OtaBinary must be a 32-bit little-endian ARM ELF executable'
+    }
+    if ((Get-Content -LiteralPath $OtaPublicKey -Raw).Trim() -cnotmatch '^[0-9a-fA-F]{64}$') {
+        throw 'OtaPublicKey must contain a 32-byte public key in hex'
+    }
+}
 $root = '/data/adb/lx04-mate'
 $stage = "$root/incoming/$Release"
 Invoke-MateAdb shell '[ "$(id -u)" = 0 ] && [ "$(getprop ro.product.model)" = LX04 ]'
-$payload = @($Core, $Gateway, $KwsDir, $SileroModel, $WebDist, $PowerKeyWatcher,
+$payload = @($Core, $Gateway, $KwsDir, $SileroModel, $WebDist, $PowerKeyWatcher, $OtaBinary, $OtaPublicKey,
     "$PSScriptRoot/core-options.sh", "$PSScriptRoot/gateway-options.sh", "$PSScriptRoot/matectl.sh", "$PSScriptRoot/boot.sh")
 $requiredKiB = 0L
 foreach ($path in $payload | Where-Object { $_ }) {
@@ -94,6 +110,10 @@ try {
     Invoke-MateAdb push $KwsDir "$stage/kws"
     Invoke-MateAdb push "$PSScriptRoot/matectl.sh" "$stage/matectl"
     Invoke-MateAdb push "$PSScriptRoot/boot.sh" "$stage/boot.sh"
+    if ($OtaBinary) {
+        Invoke-MateAdb push $OtaBinary "$stage/lx04-ota"
+        Invoke-MateAdb push $OtaPublicKey "$stage/ota.pub"
+    }
     $install = @'
 set -eu
 umask 077
@@ -107,12 +127,29 @@ install_manager() {
         if cmp -s "$stage/matectl" "$root/matectl"; then return 0; fi
         [ ! -e "$root/ota.pending" ] || { echo 'OTA recovery required' >&2; exit 1; }
         installed=$(sha256sum "$root/matectl")
-        [ "${installed%% *}" = 3e794796b49a0c1b9cfe1bf1220fa68a92a8436acddd7ec381feb56165357eeb ] || {
-            echo 'Installed matectl differs from the supported legacy manager' >&2; exit 1;
-        }
+        case "${installed%% *}" in
+            3e794796b49a0c1b9cfe1bf1220fa68a92a8436acddd7ec381feb56165357eeb|551491eadda71703936ae3339e31fdf9819ace60ae3544bdfb25416853a20ab7) ;;
+            *) echo 'Installed matectl differs from the supported legacy manager' >&2; exit 1 ;;
+        esac
     fi
     chmod 700 "$stage/matectl"
     mv "$stage/matectl" "$root/matectl"
+}
+provision_ota() {
+    flock -x 9
+    [ -f "$stage/ota.pub" ] || return 0
+    [ ! -e "$root/ota.pending" ] || { echo 'OTA recovery required' >&2; exit 1; }
+    if [ -e "$root/ota.pub" ]; then
+        existing_key=$(cat "$root/ota.pub")
+        staged_key=$(cat "$stage/ota.pub")
+        [ "$existing_key" = "$staged_key" ] || { echo 'Installed OTA public key differs' >&2; exit 1; }
+        rm "$stage/ota.pub"
+    else
+        chmod 600 "$stage/ota.pub"
+        mv "$stage/ota.pub" "$root/ota.pub"
+    fi
+    chmod 700 "$stage/lx04-ota"
+    mv "$stage/lx04-ota" "$root/lx04-ota"
 }
 publish() {
 flock -x 7
@@ -123,6 +160,7 @@ else
     mv "$stage/boot.sh" "$root/boot.sh"
 fi
 install_manager 9>"$root/manage.lock"
+provision_ota 9>"$root/manage.lock"
 rm -f "$stage/matectl" "$stage/boot.sh"
 "$root/matectl" publish @RELEASE@
 }
