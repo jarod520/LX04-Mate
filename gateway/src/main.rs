@@ -23,8 +23,15 @@ struct Playback {
 }
 
 #[derive(Default)]
+struct Capture {
+    stream: Option<Stream>,
+    frames: u64,
+    closed_xruns: u64,
+}
+
+#[derive(Default)]
 struct Lx04 {
-    input: Mutex<Option<Stream>>,
+    input: Mutex<Capture>,
     output: Mutex<Playback>,
 }
 
@@ -35,11 +42,12 @@ impl Lx04 {
             return Ok(());
         };
         let result = finish(&mut stream);
-        output.closed_xruns += stream.xruns();
+        let xruns = stream.xruns();
+        output.closed_xruns += xruns;
         if output.samples > 0 {
             let rms = (output.energy as f64 / output.samples as f64).sqrt();
             eprintln!(
-                "LX04 AAudio output samples={} rms={rms:.2} peak={}",
+                "LX04 AAudio output samples={} rms={rms:.2} peak={} xruns={xruns}",
                 output.samples, output.peak
             );
         }
@@ -62,17 +70,33 @@ impl Hardware for Lx04 {
             return Err(io::ErrorKind::InvalidInput.into());
         }
         let mut input = self.input.lock().unwrap();
-        if input.is_none() {
-            *input = Some(Stream::open(true)?);
+        if input.stream.is_none() {
+            input.stream = Some(Stream::open(true)?);
         }
-        let count = input.as_mut().unwrap().read(&mut samples[..frames * 3]);
+        let count = input
+            .stream
+            .as_mut()
+            .unwrap()
+            .read(&mut samples[..frames * 3]);
         let count = match count {
             Ok(count) => count,
             Err(error) => {
-                *input = None;
+                let stream = input.stream.take().unwrap();
+                input.closed_xruns += stream.xruns();
+                eprintln!(
+                    "LX04 AAudio input interrupted frames={} xruns={}",
+                    input.frames, input.closed_xruns
+                );
                 return Err(error);
             }
         };
+        const REPORT_FRAMES: u64 = 160_000;
+        let previous_frames = input.frames;
+        input.frames += count as u64;
+        if input.frames / REPORT_FRAMES != previous_frames / REPORT_FRAMES {
+            let xruns = input.closed_xruns + input.stream.as_ref().unwrap().xruns();
+            eprintln!("LX04 AAudio input frames={} xruns={xruns}", input.frames);
+        }
         for (out, row) in bytes
             .chunks_exact_mut(27)
             .zip(samples[..count * 3].chunks_exact(3))
