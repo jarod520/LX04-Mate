@@ -126,7 +126,7 @@ cargo build --locked --manifest-path deploy/ota/Cargo.toml --target-dir build/ot
 ./build/ota/debug/lx04-ota verify <公钥文件> <已安装序号> manifest.json manifest.sig lx04-mate.tar.gz
 ```
 
-用 `./deploy/ota/pack.ps1 -Bundle <已验收发行版目录> -OutputDirectory <新目录>` 生成待签名归档。将 `lx04-mate.tar.gz`、`manifest.json` 和 `manifest.sig` 上传到同一 GitHub Release。签名种子存放在仓库之外。
+用 `./deploy/ota/pack.ps1 -Bundle <已验收的干净构建目录> -OutputDirectory <新目录>` 生成待签名归档。打包脚本会拒绝带有设备运行时词表备份或调参文件的目录。将 `lx04-mate.tar.gz`、`manifest.json` 和 `manifest.sig` 上传到同一 GitHub Release。签名种子存放在仓库之外。
 
 首次通过 ADB 安装时，可添加 `-OtaBinary <ARMv7 lx04-ota> -OtaPublicKey <公钥文件>` 配置设备信任。安装器接受重复配置同一公钥，并拒绝覆盖不同公钥。配置完成后，设备可独立执行更新。
 

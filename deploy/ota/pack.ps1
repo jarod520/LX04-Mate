@@ -17,6 +17,14 @@ foreach ($name in $required) {
     $file = Get-Item -Force -LiteralPath (Join-Path $Bundle $name) -ErrorAction SilentlyContinue
     if (!$file -or $file.PSIsContainer -or $file.Length -eq 0) { throw "Missing or empty bundle file $name" }
 }
+# A running gateway writes these alongside kw.txt. Sign from the build output.
+$kwsRuntimeFiles = 'kw.txt.bak', 'kw.tuning.json', 'kw.exit.json', 'kw.bundle.json'
+foreach ($name in $kwsRuntimeFiles) {
+    $path = Join-Path $Bundle "kws/$name"
+    if ((Test-Path -LiteralPath $path) -or (Test-Path -LiteralPath "$path.tmp")) {
+        throw "Bundle contains KWS runtime state ($name). Use the clean build output."
+    }
+}
 $optional = @('lx04-power-key', 'gateway-playback-gain', 'gateway-aec-gain')
 $items = $roots + @('web', 'kws') + @($optional | Where-Object { Test-Path -LiteralPath (Join-Path $Bundle $_) })
 foreach ($name in $items) {
