@@ -101,6 +101,8 @@ done
             asr_wakes=@($events | Where-Object kind -eq 'asr_wake_admitted').Count;
             events=$events.ToArray() } | ConvertTo-Json -Depth 5 -Compress
     }
+    $audioRows = @(Invoke-Device shell "grep -E '^LX04 AAudio (input (interrupted )?frames=|output samples=)' '$directory/gateway.log' || :")
+    [pscustomobject]@{ audio_counters = $audioRows } | ConvertTo-Json -Compress
 } finally {
     try {
         if ($job) {
