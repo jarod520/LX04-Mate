@@ -201,7 +201,7 @@ try {
         }
         Start-Sleep -Seconds 1
     }
-    $audioRows = @(Invoke-Lx04Adb shell "grep -E '^LX04 AAudio (input (interrupted )?frames=|output samples=)' /data/adb/lx04-mate/gateway.log || :")
+    $audioRows = @(Invoke-Lx04Adb shell "grep -E '^LX04 AAudio (input (interrupted )?frames=|output samples=|(input|output) [0-9]+Hz)|^\[aec\] LX04: two cancellers' /data/adb/lx04-mate/gateway.log || :")
     [pscustomobject]@{ audio_counters = $audioRows } | ConvertTo-Json -Compress
     if ($WakeOnly) { return }
     $events | Sort-Object seq | Where-Object { $_.kind -in 'keyword_source','keyword_wake','asr_wake_admitted','mic_ignored_unwoken','participation_decision','mic_segment_closed','mic_transcript_source','request_started','tts_streamed','play_finished' } |
