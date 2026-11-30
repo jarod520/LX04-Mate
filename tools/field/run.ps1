@@ -96,11 +96,13 @@ try {
     } | ConvertTo-Json -Compress
     if ($Preflight) { return }
     if (!$WakeOnly -and $missing.Count) { throw "Missing cloud configuration: $($missing -join ', ')" }
+    $before = @((Invoke-RestMethod "$base/voice/log" -TimeoutSec 3).events | Sort-Object seq)
+    $lastEvent = $before | Select-Object -Last 1
+    $seen = [Collections.Generic.HashSet[long]]::new()
+    foreach ($event in $before) { $null = $seen.Add([long]$event.seq) }
+    $events = [Collections.Generic.List[object]]::new()
     if ($WakeOnly) {
         $wakeEvents = @('keyword_source','keyword_wake','kws_bare_wake_confirmed','asr_wake_admitted','mic_ignored_unwoken')
-        $seenEvents = [Collections.Generic.HashSet[string]]::new()
-        $before = (Invoke-RestMethod "$base/voice/log" -TimeoutSec 3).events
-        foreach ($event in $before) { $null = $seenEvents.Add("$($event.core_epoch)/$($event.seq)") }
         Write-Output "READY $Seconds seconds. Say only the wake word when prompted."
     } else {
         Write-Output "READY $Seconds seconds. Say 你好高达, pause briefly, then ask a complete question."
@@ -110,7 +112,6 @@ try {
     $previous = $null
     $answers = @()
     $followUp = $null
-    $events = @()
     while ($elapsed.Elapsed.TotalSeconds -lt $Seconds) {
         $mode = Invoke-RestMethod "$base/mode" -TimeoutSec 3
         $speaker = $mode.devices | Where-Object device -eq 'lx04-mate'
@@ -124,19 +125,29 @@ try {
             asr_failed = $counters.asr_failed
         } | ConvertTo-Json -Compress
         if ($sample -ne $previous) { Write-Output $sample; $previous = $sample }
-        $events = @((Invoke-RestMethod "$base/voice/log" -TimeoutSec 3).events |
-            Where-Object device -eq 'lx04-mate' | Sort-Object seq)
-        if ($WakeOnly) {
-            foreach ($event in $events) {
-                if ($event.kind -in $wakeEvents -and $seenEvents.Add("$($event.core_epoch)/$($event.seq)")) {
-                    $event | Select-Object seq,ts_ms,kind,provenance,rms_dbfs,kws_tier,wake_dur_ms,max_gap_ms,l2_passed,self_heard |
-                        ConvertTo-Json -Depth 4 -Compress
-                }
+        $recent = @((Invoke-RestMethod "$base/voice/log" -TimeoutSec 3).events | Sort-Object seq)
+        if ($lastEvent -and (!$recent.Count -or $recent[-1].core_epoch -ne $lastEvent.core_epoch)) {
+            throw 'Core restarted during the field window'
+        }
+        # /voice/log exports at most 100 events. A full page must overlap the last poll.
+        if ($recent.Count -ge 100 -and (!$lastEvent -or $lastEvent.seq -notin $recent.seq)) {
+            throw 'Voice log rolled over between polls; field evidence is incomplete'
+        }
+        foreach ($event in $recent) {
+            if (!$seen.Add([long]$event.seq)) { continue }
+            if ($event.device -ne 'lx04-mate') { continue }
+            $events.Add($event)
+            if ($WakeOnly -and $event.kind -in $wakeEvents) {
+                $event | Select-Object seq,ts_ms,kind,provenance,rms_dbfs,kws_tier,wake_dur_ms,max_gap_ms,l2_passed,self_heard |
+                    ConvertTo-Json -Depth 4 -Compress
             }
+        }
+        if ($recent.Count) { $lastEvent = $recent[-1] }
+        if ($WakeOnly) {
             Start-Sleep -Seconds 1
             continue
         }
-        $answers = @(foreach ($streamed in ($events | Where-Object { $_.kind -eq 'tts_streamed' -and $_.chunks -gt 0 -and $_.play })) {
+        $answers = @(foreach ($streamed in ($events | Where-Object { $_.kind -eq 'tts_streamed' -and $_.chunks -gt 0 -and $_.play } | Sort-Object seq)) {
             $receipt = $events | Where-Object {
                 $_.kind -eq 'play_finished' -and $_.seq -gt $streamed.seq -and $_.play_id -ceq $streamed.play -and
                     ($_.played_ms -gt 0 -or $_.consumed_ms -gt 0)
@@ -172,7 +183,7 @@ try {
     $audioRows = @(Invoke-Lx04Adb shell "grep -E '^LX04 AAudio (input (interrupted )?frames=|output samples=)' /data/adb/lx04-mate/gateway.log || :")
     [pscustomobject]@{ audio_counters = $audioRows } | ConvertTo-Json -Compress
     if ($WakeOnly) { return }
-    $events | Where-Object { $_.kind -in 'keyword_source','keyword_wake','asr_wake_admitted','mic_ignored_unwoken','participation_decision','mic_segment_closed','mic_transcript_source','request_started','tts_streamed','play_finished' } |
+    $events | Sort-Object seq | Where-Object { $_.kind -in 'keyword_source','keyword_wake','asr_wake_admitted','mic_ignored_unwoken','participation_decision','mic_segment_closed','mic_transcript_source','request_started','tts_streamed','play_finished' } |
         Select-Object seq,ts_ms,kind,decision,outcome,reason,provenance,rms_dbfs,kws_tier,wake_dur_ms,max_gap_ms,l2_passed,duration_ms,close_reason,play,play_id,chunks,played_ms,consumed_ms | ConvertTo-Json -Compress
     [pscustomobject]@{
         streamed_answer = $answers | Select-Object -First 1
