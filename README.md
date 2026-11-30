@@ -28,3 +28,19 @@ git submodule update --init
 构建脚本使用 ARMv7 Android API 27，在临时副本应用 Android `ioctl` ABI 与 LX04 双麦回声消除补丁。准备设备测试时，先用 `--audio-smoke` 检查输出开流、停播和自然结束。系统媒体音量由 Android 管理。
 
 `--aec` 启用 LX04 双麦回声消除。`--aec-measure` 同时把前 24 秒的两麦均值、处理结果和参考分别写为 `STATE_DIR/aec-measure/{pre,post,ref}.pcm`，格式均为 16 kHz 单声道 S16LE。默认关闭 AEC，待近讲和双讲定标。
+
+## 设备安装与版本回滚
+
+使用 root ADB 安装三个 ARMv7 构建产物。`Core` 使用固定上游提交构建的 `hm-core`，`Gateway` 使用本仓库构建的 `lx04-mate-gateway`，`KwsDir` 使用 KWS 构建脚本输出的目录。安装脚本校验部署文件并发布到 `/data/adb/lx04-mate/releases/`。安装完成后用 `activate` 选定版本，用 `start` 开始运行。
+
+```powershell
+./deploy/install.ps1 -AdbPath C:/Android/platform-tools/adb.exe -Device <ADB序列号> `
+    -Release dev-1 -Core <hm-core路径> -Gateway <lx04-mate-gateway路径> -KwsDir <KWS目录>
+adb -s <ADB序列号> shell /data/adb/lx04-mate/matectl activate dev-1
+adb -s <ADB序列号> shell /data/adb/lx04-mate/matectl start
+adb -s <ADB序列号> shell /data/adb/lx04-mate/matectl status
+```
+
+Core 管理端口为 `127.0.0.1:31889`，网关端口为 `127.0.0.1:31891`。使用临时 `adb forward` 配置上游公网 API。如需开机自启动，执行 `matectl enable-boot` 安装 LX04 Mate 的 Magisk 启动脚本。设备日志位于 `/data/adb/lx04-mate/core.log` 和 `/data/adb/lx04-mate/gateway.log`。就绪检查包括 Core 的 `/api/v0/status` 返回 HTTP 200，以及网关日志中的握手与 `sidecar ready`。
+
+版本回滚按 `matectl stop`、`matectl activate 旧版本号`、`matectl start` 顺序操作。版本共用 `/data/adb/lx04-mate/data` 和 `gateway-state`，遇到跨 Core 数据结构版本的升级，先独立备份这两个目录。停用时依次执行 `matectl disable-boot` 和 `matectl stop`。
