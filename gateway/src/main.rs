@@ -1,4 +1,5 @@
 mod aaudio;
+mod playback_gain;
 
 use aaudio::Stream;
 use home_mate_device_gateway::firmware::{
@@ -16,6 +17,9 @@ struct Playback {
     closed_xruns: u64,
     samples: u64,
     energy: u64,
+    peak: u16,
+    gain: Option<playback_gain::PlaybackGain>,
+    adjusted: Vec<i16>,
 }
 
 #[derive(Default)]
@@ -34,10 +38,17 @@ impl Lx04 {
         output.closed_xruns += stream.xruns();
         if output.samples > 0 {
             let rms = (output.energy as f64 / output.samples as f64).sqrt();
-            eprintln!("LX04 AAudio output samples={} rms={rms:.2}", output.samples);
+            eprintln!(
+                "LX04 AAudio output samples={} rms={rms:.2} peak={}",
+                output.samples, output.peak
+            );
         }
         output.samples = 0;
         output.energy = 0;
+        output.peak = 0;
+        if output.gain.is_some() {
+            output.gain = Some(playback_gain::PlaybackGain::new());
+        }
         result.and(stream.close())
     }
 }
@@ -88,9 +99,27 @@ impl Hardware for Lx04 {
         if output.stream.is_none() {
             output.stream = Some(Stream::open(false)?);
         }
-        output.stream.as_mut().unwrap().write(samples)?;
-        output.samples += samples.len() as u64;
-        output.energy += samples.iter().map(|&v| i64::from(v).pow(2) as u64).sum::<u64>();
+        let Playback {
+            stream,
+            gain,
+            adjusted,
+            samples: count,
+            energy,
+            peak,
+            ..
+        } = &mut *output;
+        let samples = if let Some(gain) = gain {
+            gain.process(samples, adjusted);
+            adjusted.as_slice()
+        } else {
+            samples
+        };
+        stream.as_mut().unwrap().write(samples)?;
+        *count += samples.len() as u64;
+        for &sample in samples {
+            *energy += i64::from(sample).pow(2) as u64;
+            *peak = (*peak).max(sample.unsigned_abs());
+        }
         Ok(frames)
     }
 
@@ -160,22 +189,29 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     }
     let core_port: u16 = args
         .next()
-        .ok_or("usage: lx04-mate-gateway CORE_PORT STATE_DIR [KWS_DIR] [--aec | --aec-measure [--aec-measure-secs SECONDS]] | --audio-smoke")?
+        .ok_or("usage: lx04-mate-gateway CORE_PORT STATE_DIR [KWS_DIR] [--experimental-playback-gain] [--aec | --aec-measure [--aec-measure-secs SECONDS]] | --audio-smoke")?
         .parse()?;
     let state_dir = args.next().ok_or("missing STATE_DIR")?.into();
     let mut kws_dir = None;
     let mut aec = false;
     let mut aec_measure = false;
     let mut aec_measure_secs = None;
+    let mut experimental_playback_gain = false;
     while let Some(arg) = args.next() {
         match arg.as_str() {
+            "--experimental-playback-gain" if !experimental_playback_gain => {
+                experimental_playback_gain = true
+            }
             "--aec" if !aec => aec = true,
             "--aec-measure" if !aec => {
                 aec = true;
                 aec_measure = true;
             }
             "--aec-measure-secs" if aec_measure && aec_measure_secs.is_none() => {
-                let seconds = args.next().ok_or("missing AEC measurement duration")?.parse::<u64>()?;
+                let seconds = args
+                    .next()
+                    .ok_or("missing AEC measurement duration")?
+                    .parse::<u64>()?;
                 if !(1..=120).contains(&seconds) {
                     return Err("AEC measurement duration must be 1–120 seconds".into());
                 }
@@ -215,5 +251,10 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     }
     cfg.profile.model = cfg.model.clone();
     cfg.profile.unit_id = cfg.device_id.clone();
-    Firmware::new(cfg, Arc::new(Lx04::default())).run()
+    let hardware = Lx04::default();
+    if experimental_playback_gain {
+        hardware.output.lock().unwrap().gain = Some(playback_gain::PlaybackGain::new());
+        eprintln!("LX04 experimental peak-limited playback gain enabled");
+    }
+    Firmware::new(cfg, Arc::new(hardware)).run()
 }
