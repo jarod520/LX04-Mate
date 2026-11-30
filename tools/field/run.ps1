@@ -9,6 +9,9 @@ $ErrorActionPreference = 'Stop'
 if (($WakeOnly -and ($StopAfterAnswer -or $RequireFollowUp)) -or ($StopAfterAnswer -and $RequireFollowUp)) {
     throw 'Choose at most one of WakeOnly, StopAfterAnswer and RequireFollowUp'
 }
+if ($Preflight -and ($WakeOnly -or $StopAfterAnswer -or $RequireFollowUp)) {
+    throw 'Preflight cannot be combined with a timed field test'
+}
 $ctl = '/data/adb/lx04-mate/matectl'
 function Invoke-Lx04Adb {
     & $AdbPath -s $Device @args
@@ -40,8 +43,15 @@ $origin = "http://127.0.0.1:$port"
 $base = "$origin/api/v0"
 $selected = $false
 try {
-    Invoke-Lx04Adb shell "$ctl activate $Release"
-    $selected = $true
+    try {
+        Invoke-Lx04Adb shell "$ctl activate $Release"
+        $selected = $true
+    } catch {
+        # ADB can lose the command result after the device changes the active release.
+        $activationFailure = $_
+        $selected = (Invoke-Lx04Adb shell "$ctl status") -contains "release=$Release"
+        throw $activationFailure
+    }
     Invoke-Lx04Adb shell "$ctl start"
     $ready = $false
     for ($attempt = 0; $attempt -lt 45; $attempt++) {
