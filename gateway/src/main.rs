@@ -213,7 +213,7 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     }
     let core_port: u16 = args
         .next()
-        .ok_or("usage: lx04-mate-gateway CORE_PORT STATE_DIR [KWS_DIR] [--experimental-playback-gain] [--aec | --aec-measure [--aec-measure-secs SECONDS]] | --audio-smoke")?
+        .ok_or("usage: lx04-mate-gateway CORE_PORT STATE_DIR [KWS_DIR] [--experimental-playback-gain] [--experimental-barge-in] [--aec | --aec-measure [--aec-measure-secs SECONDS]] | --audio-smoke")?
         .parse()?;
     let state_dir = args.next().ok_or("missing STATE_DIR")?.into();
     let mut kws_dir = None;
@@ -221,11 +221,13 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let mut aec_measure = false;
     let mut aec_measure_secs = None;
     let mut experimental_playback_gain = false;
+    let mut experimental_barge_in = false;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--experimental-playback-gain" if !experimental_playback_gain => {
                 experimental_playback_gain = true
             }
+            "--experimental-barge-in" if !experimental_barge_in => experimental_barge_in = true,
             "--aec" if !aec => aec = true,
             "--aec-measure" if !aec => {
                 aec = true;
@@ -250,6 +252,9 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     if core_port == 0 {
         return Err("invalid Core port".into());
     }
+    if experimental_barge_in && !aec {
+        return Err("--experimental-barge-in requires --aec or --aec-measure".into());
+    }
     let mut cfg = FirmwareConfig {
         core_addr: format!("127.0.0.1:{core_port}"),
         device_id: "lx04-mate".into(),
@@ -260,7 +265,7 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         loudness: false,
         boot_health: false,
         mic_channels: vec![0, 1],
-        barge_in: false,
+        barge_in: experimental_barge_in,
         aec,
         aec_measure,
         aec_measure_secs: aec_measure_secs.unwrap_or(24),
