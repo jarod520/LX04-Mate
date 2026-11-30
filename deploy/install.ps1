@@ -34,6 +34,8 @@ if ($WebDist) {
         !(Test-Path -LiteralPath "$WebDist/assets" -PathType Container)) {
         throw 'WebDist must contain the built console index.html and assets directory'
     }
+    . "$PSScriptRoot/web-assets.ps1"
+    Assert-MateWebAssets $WebDist
 }
 if ($PowerKeyWatcher) { $PowerKeyWatcher = (Resolve-Path -LiteralPath $PowerKeyWatcher).Path }
 if ([bool]$OtaBinary -ne [bool]$OtaPublicKey) { throw 'Supply OtaBinary and OtaPublicKey together' }
