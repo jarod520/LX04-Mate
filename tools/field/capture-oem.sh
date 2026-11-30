@@ -18,7 +18,9 @@ cleanup() {
 trap cleanup EXIT
 chmod 700 "$temp/gateway"
 HM_DATA_DIR="$temp/data" HM_DISCOVERY_DISABLE=1 HM_BIND=127.0.0.1:32089 HM_GATEWAY_BIND=127.0.0.1:32091 "$core" >"$temp/core.log" 2>&1 & cp=$!
-"$temp/gateway" 32091 "$temp/state" --aec-measure --aec-measure-secs "$seconds" >"$temp/gateway.log" 2>&1 & gp=$!
+set -- 32091 "$temp/state" --aec-measure --aec-measure-secs "$seconds"
+if [ "${playback_gain:-0}" -eq 1 ]; then set -- "$@" --experimental-playback-gain; fi
+"$temp/gateway" "$@" >"$temp/gateway.log" 2>&1 & gp=$!
 for attempt in $(seq 1 80); do
     if grep -q 'LX04 AAudio input 16000Hz 3ch' "$temp/gateway.log" && grep -q 'connected to core' "$temp/gateway.log"; then
         echo CAPTURE_READY
@@ -28,7 +30,9 @@ for attempt in $(seq 1 80); do
     if [ "$attempt" -eq 80 ]; then cat "$temp/gateway.log"; exit 1; fi
     sleep 0.1
 done
-(while :; do snapshot; sleep 0.5; done) >"$temp/audio.log" 2>&1 & sp=$!
+if [ "${capture_snapshots:-1}" -eq 1 ]; then
+    (while :; do snapshot; sleep 0.5; done) >"$temp/audio.log" 2>&1 & sp=$!
+fi
 for attempt in $(seq 1 "$((seconds + 8))"); do
     if grep -q "measure capture complete (${seconds}s), files closed" "$temp/gateway.log"; then
         cat "$temp/gateway.log"
