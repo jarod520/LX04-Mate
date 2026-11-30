@@ -74,23 +74,27 @@ try {
     if (!$ready) { throw 'KWS or shared capture with Silero did not become ready' }
     if ($RequireWeb) {
         $page = Invoke-WebRequest "$origin/" -UseBasicParsing -TimeoutSec 5
-        if ($page.Content -notmatch 'src="(/assets/index-[A-Za-z0-9_-]+\.js)"') {
+        $assetReferences = [regex]::Matches($page.Content, '(?i)\b(?:src|href)\s*=\s*["''](?<path>/assets/[A-Za-z0-9._/-]+)["'']')
+        $assetPaths = @($assetReferences | ForEach-Object { $_.Groups['path'].Value } | Select-Object -Unique)
+        if (!($assetPaths -match '\.js$')) {
             throw 'Core did not serve the Web console entry page'
         }
-        $entryPath = $Matches[1]
-        $entry = Invoke-WebRequest "$origin$entryPath" -UseBasicParsing -TimeoutSec 5
-        if ($entry.RawContentLength -le 0 -or $entry.Headers['Content-Type'] -notmatch '(?:javascript|ecmascript)') {
-            throw 'Core did not serve the Web console JavaScript entry'
+        $web = [ordered]@{ web_index = $page.StatusCode; web_entry = $null; web_stylesheet = $null }
+        foreach ($assetPath in $assetPaths) {
+            if ($assetPath.TrimStart('/').Split('/') -match '^(?:\.|\.\.|)$') { throw "Invalid Web asset reference $assetPath" }
+            $asset = Invoke-WebRequest "$origin$assetPath" -UseBasicParsing -TimeoutSec 5
+            if ($asset.RawContentLength -le 0) { throw "Core served an empty Web asset: $assetPath" }
+            if ($assetPath -match '\.js$') {
+                if ($asset.Headers['Content-Type'] -notmatch '(?:javascript|ecmascript)') { throw "Invalid JavaScript content type: $assetPath" }
+                $web.web_entry = $asset.StatusCode
+            } elseif ($assetPath -match '\.css$') {
+                if ($asset.Headers['Content-Type'] -notmatch '^text/css(?:;|$)') { throw "Invalid stylesheet content type: $assetPath" }
+                $web.web_stylesheet = $asset.StatusCode
+            } elseif ($asset.Headers['Content-Type'] -match '^text/html(?:;|$)') {
+                throw "Core returned HTML for a Web asset: $assetPath"
+            }
         }
-        if ($page.Content -notmatch '<link\b[^>]*\brel="stylesheet"[^>]*\bhref="(/assets/index-[A-Za-z0-9_-]+\.css)"') {
-            throw 'Core did not serve a Web console stylesheet reference'
-        }
-        $stylesheetPath = $Matches[1]
-        $stylesheet = Invoke-WebRequest "$origin$stylesheetPath" -UseBasicParsing -TimeoutSec 5
-        if ($stylesheet.RawContentLength -le 0 -or $stylesheet.Headers['Content-Type'] -notmatch '^text/css(?:;|$)') {
-            throw 'Core did not serve the Web console stylesheet'
-        }
-        [pscustomobject]@{ web_index = $page.StatusCode; web_entry = $entry.StatusCode; web_stylesheet = $stylesheet.StatusCode } | ConvertTo-Json -Compress
+        [pscustomobject]$web | ConvertTo-Json -Compress
     }
     $services = Invoke-RestMethod "$base/config/services" -TimeoutSec 3
     $missing = @(@('asr', 'llm', 'tts') | Where-Object { !$services.$_.configured -or !$services.$_.api_key_set })
