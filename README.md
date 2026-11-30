@@ -36,7 +36,7 @@ git submodule update --init
 ```powershell
 ./deploy/install.ps1 -AdbPath C:/Android/platform-tools/adb.exe -Device <ADB序列号> `
     -Release dev-1 -Core <hm-core路径> -Gateway <lx04-mate-gateway路径> -KwsDir <KWS目录> `
-    -SileroModel <silero_vad.onnx路径> -WebDist upstream/home-mate/web/dist `
+    -SileroModel <silero_vad.onnx路径> -WebDist <LX04 Web 构建输出路径> `
     -ExperimentalPlaybackGain -ExperimentalAecGain 32
 adb -s <ADB序列号> shell /data/adb/lx04-mate/matectl activate dev-1
 adb -s <ADB序列号> shell /data/adb/lx04-mate/matectl start
@@ -49,14 +49,13 @@ Core 管理端口为 `127.0.0.1:31889`，网关端口为 `127.0.0.1:31891`。使
 
 ## 上游 Web 控制台
 
-用锁定依赖构建上游控制台。将生成的 `dist` 目录作为 `-WebDist` 传给安装脚本，可与 Silero、播放增益及 AEC 选项一同打包。
+从锁定的上游提交构建 LX04 控制台。将命令输出的 `dist` 路径作为 `-WebDist` 传给安装脚本，可与 Silero、播放增益及 AEC 选项一同打包。
 
 ```powershell
-Push-Location upstream/home-mate/web
-npm ci
-npm run build
-Pop-Location
+./core/build-web.ps1
 ```
+
+设备页在 Silero 工作时显示模型的实际概率阈值与输入增益。页面上的 dBFS 起止阈值供能量检测及部分播报打断判断使用。
 
 带控制台的发行版启动后，执行 `adb -s <ADB序列号> forward tcp:31889 tcp:31889`，在电脑浏览器打开 `http://127.0.0.1:31889/`。控制台静态资源和配置接口由 LX04 上的同一个 Core 提供。使用完毕后执行 `adb -s <ADB序列号> forward --remove tcp:31889`。
 

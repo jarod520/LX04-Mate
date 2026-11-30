@@ -1,0 +1,55 @@
+diff --git a/web/src/api/devices.ts b/web/src/api/devices.ts
+--- a/web/src/api/devices.ts
++++ b/web/src/api/devices.ts
+@@ -152,6 +152,10 @@ export interface MicTelemetry {
+   vad: {
+     start_db: number
+     end_db: number
++    endpoint?: {
++      kind: string
++      stats?: { threshold: number; gain: number } | null
++    }
+     effective_start_db?: number
+     effective_end_db?: number
+     noise_db?: number | null
+diff --git a/web/src/components/device/AudioGateCard.vue b/web/src/components/device/AudioGateCard.vue
+--- a/web/src/components/device/AudioGateCard.vue
++++ b/web/src/components/device/AudioGateCard.vue
+@@ -104,6 +104,12 @@ async function saveTrim(): Promise<void> {
+     <template v-else>
+       <section class="gate">
+         <SectionLabel :text="t('vadTitle')" />
++        <p v-if="micVad?.endpoint?.kind === 'silero'" class="gate__hint">
++          {{ t('vadSileroHint') }}
++          <span v-if="micVad.endpoint.stats" class="mono">
++            {{ t('vadSileroStats', { threshold: micVad.endpoint.stats.threshold, gain: micVad.endpoint.stats.gain }) }}
++          </span>
++        </p>
+         <p class="gate__hint">{{ t('vadHint') }}</p>
+-        <p class="gate__hint">{{ t('vadAdaptiveHint') }}</p>
++        <p v-if="micVad?.endpoint?.kind !== 'silero'" class="gate__hint">{{ t('vadAdaptiveHint') }}</p>
+         <div class="gate__row">
+diff --git a/web/src/i18n/zh/devices.ts b/web/src/i18n/zh/devices.ts
+--- a/web/src/i18n/zh/devices.ts
++++ b/web/src/i18n/zh/devices.ts
+@@ -44,6 +44,8 @@ export default {
+   audioGateTitle: '音频门控',
+   audioGateHint: 'VAD 阈值、播后盲窗与媒体 trim 都是同一个 mode 对象；改动立即生效。',
+   vadTitle: 'VAD 阈值',
++  vadSileroHint: '当前由 Silero 判断语音起止。下方 dBFS 阈值用于能量检测和部分播报打断判断。',
++  vadSileroStats: 'Silero 概率阈值 {threshold}，输入增益 ×{gain}。',
+   vadStart: '起始（dBFS）',
+   vadEnd: '结束（dBFS）',
+   vadHint: '由声学标定调整；end 必须低于 start（迟滞）。',
+diff --git a/web/src/i18n/en/devices.ts b/web/src/i18n/en/devices.ts
+--- a/web/src/i18n/en/devices.ts
++++ b/web/src/i18n/en/devices.ts
+@@ -44,6 +44,8 @@ export default {
+   audioGateTitle: 'Audio gates',
+   audioGateHint: 'VAD thresholds, post-play blind window and media trim are one mode object; edits apply live.',
+   vadTitle: 'VAD thresholds',
++  vadSileroHint: 'Silero currently detects speech onset and end. The dBFS thresholds below apply to energy detection and some playback interruption checks.',
++  vadSileroStats: 'Silero probability threshold {threshold}, input gain ×{gain}.',
+   vadStart: 'start (dBFS)',
+   vadEnd: 'end (dBFS)',
+   vadHint: 'Adjusted from acoustic calibration; end must sit below start (hysteresis).',
