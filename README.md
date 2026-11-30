@@ -16,3 +16,13 @@ git submodule update --init
 ```
 
 `near` 运行约 12 秒的近讲采样，`coexist` 在现场验证小爱时保持 30 秒共享采集。`cue` 在当前系统音量下播放约 2 秒的 440 Hz 测试音并同时采集三声道，用于和 `duplex3` 的低幅测试音对照。`alignment` 复测参考领先量。`output` 和 `duplex3` 分别复测扬声器路由和三声道同时收播。探针依赖的上游 Core 和网关源码通过子模块固定提交。两份上游源码及第三方组件的许可和署名随各自仓库提供。
+
+## LX04 网关开发版
+
+`gateway` 实现 LX04 的板级音频接口，运行上游固件网关的流式播放、停止和回执逻辑。Core 继续使用固定的上游源码。启动参数为同机 Core 端口和网关的独立状态目录。
+
+```powershell
+./gateway/build.ps1 -NdkPath 'C:/Android/android-ndk-r27c' -MingwBin 'C:/llvm-mingw/bin'
+```
+
+构建脚本使用 ARMv7 Android API 27，在临时副本应用 Android `ioctl` ABI 补丁。准备设备测试时，先用 `--audio-smoke` 检查输出开流、停播和自然结束。系统媒体音量由 Android 管理。

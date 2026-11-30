@@ -1,0 +1,7 @@
+[package]
+name = "lx04-mate-gateway"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+home-mate-device-gateway = { path = "../upstream/home-mate-gateway-linux/crates/gateway", default-features = false }

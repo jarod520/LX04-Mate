@@ -1,0 +1,173 @@
+mod aaudio;
+
+use aaudio::Stream;
+use home_mate_device_gateway::firmware::{
+    leds, ButtonEvent, Firmware, FirmwareConfig, Hardware, PLAY_PERIOD,
+};
+use std::{
+    io,
+    sync::{Arc, Mutex},
+};
+
+#[derive(Default)]
+struct Playback {
+    stream: Option<Stream>,
+    closed_xruns: u64,
+}
+
+#[derive(Default)]
+struct Lx04 {
+    input: Mutex<Option<Stream>>,
+    output: Mutex<Playback>,
+}
+
+impl Lx04 {
+    fn finish_output(&self, finish: fn(&mut Stream) -> io::Result<()>) -> io::Result<()> {
+        let mut output = self.output.lock().unwrap();
+        let Some(mut stream) = output.stream.take() else {
+            return Ok(());
+        };
+        let result = finish(&mut stream);
+        output.closed_xruns += stream.xruns();
+        result.and(stream.close())
+    }
+}
+
+impl Hardware for Lx04 {
+    fn capture_read(&self, bytes: &mut [u8], frames: u32) -> io::Result<u32> {
+        // The upstream transport accepts 9 slots. LX04 supplies only two mics and one reference.
+        let mut samples = [0i16; 1280 * 3];
+        let frames = (frames as usize).min(1280);
+        if bytes.len() < frames * 27 {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        let mut input = self.input.lock().unwrap();
+        if input.is_none() {
+            *input = Some(Stream::open(true)?);
+        }
+        let count = input.as_mut().unwrap().read(&mut samples[..frames * 3]);
+        let count = match count {
+            Ok(count) => count,
+            Err(error) => {
+                *input = None;
+                return Err(error);
+            }
+        };
+        for (out, row) in bytes
+            .chunks_exact_mut(27)
+            .zip(samples[..count * 3].chunks_exact(3))
+        {
+            out.fill(0);
+            // The upstream non-AEC downmix shifts by four. Preserve the measured S16 levels.
+            for (slot, value) in [0, 1, 8].into_iter().zip(row) {
+                let packed = (i32::from(*value) << 4).to_le_bytes();
+                out[slot * 3..slot * 3 + 3].copy_from_slice(&packed[..3]);
+            }
+        }
+        Ok(count as u32)
+    }
+
+    fn playback_write(&self, samples: &[i16], frames: u32) -> io::Result<u32> {
+        let samples = samples
+            .get(..frames as usize * 2)
+            .ok_or(io::ErrorKind::InvalidInput)?;
+        if samples.is_empty() {
+            return Ok(0);
+        }
+        let mut output = self.output.lock().unwrap();
+        if output.stream.is_none() {
+            output.stream = Some(Stream::open(false)?);
+        }
+        output.stream.as_mut().unwrap().write(samples)?;
+        Ok(frames)
+    }
+
+    fn playback_flush(&self) -> io::Result<()> {
+        self.finish_output(Stream::flush)
+    }
+    fn playback_drain(&self) -> io::Result<()> {
+        self.finish_output(Stream::drain)
+    }
+    fn playback_releases_when_idle(&self) -> bool {
+        true
+    }
+    fn playback_underruns(&self) -> u64 {
+        let output = self.output.lock().unwrap();
+        output.closed_xruns + output.stream.as_ref().map_or(0, Stream::xruns)
+    }
+    fn led_write(&self, _: &[(u8, u8, u8); leds::RING_LEDS]) -> io::Result<()> {
+        Ok(())
+    }
+    fn button_next(&self) -> io::Result<ButtonEvent> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
+    fn wake_lock(&self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+fn smoke_test() -> io::Result<()> {
+    let hw = Lx04::default();
+    let mut capture = [0; 1280 * 27];
+    let frames = hw.capture_read(&mut capture, 1280)?;
+    if frames == 0 {
+        return Err(io::Error::other("empty LX04 capture"));
+    }
+    let period = PLAY_PERIOD as usize;
+    let tone = |base: usize, duration: usize| -> Vec<i16> {
+        (base..base + period)
+            .flat_map(|i| {
+                let ramp = i.min(duration.saturating_sub(i)).min(480) as f32 / 480.0;
+                let s = ((i as f32 * std::f32::consts::TAU * 440.0 / 48_000.0).sin()
+                    * 8192.0
+                    * ramp) as i16;
+                [s, s]
+            })
+            .collect()
+    };
+    for block in 0..12 {
+        hw.playback_write(&tone(block * period, 36 * period), PLAY_PERIOD)?;
+    }
+    hw.playback_flush()?;
+    eprintln!("LX04 stop and close ok");
+    for block in 0..24 {
+        hw.playback_write(&tone(block * period, 24 * period), PLAY_PERIOD)?;
+    }
+    hw.playback_drain()?;
+    eprintln!(
+        "LX04 reopen, drain and close ok; capture_frames={frames}; output_xruns={}",
+        hw.playback_underruns()
+    );
+    Ok(())
+}
+
+fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    let mut args = std::env::args().skip(1);
+    if args.len() == 1 && args.next_back().as_deref() == Some("--audio-smoke") {
+        return Ok(smoke_test()?);
+    }
+    let core_port: u16 = args
+        .next()
+        .ok_or("usage: lx04-mate-gateway CORE_PORT STATE_DIR | --audio-smoke")?
+        .parse()?;
+    let state_dir = args.next().ok_or("missing STATE_DIR")?.into();
+    if args.next().is_some() || core_port == 0 {
+        return Err("invalid gateway arguments".into());
+    }
+    let mut cfg = FirmwareConfig {
+        core_addr: format!("127.0.0.1:{core_port}"),
+        device_id: "lx04-mate".into(),
+        model: "LX04".into(),
+        version: concat!("lx04-mate-gateway ", env!("CARGO_PKG_VERSION")).into(),
+        state_dir,
+        wifi: false,
+        loudness: false,
+        boot_health: false,
+        mic_channels: vec![0, 1],
+        barge_in: false,
+        ..FirmwareConfig::default()
+    };
+    cfg.profile.model = cfg.model.clone();
+    cfg.profile.unit_id = cfg.device_id.clone();
+    Firmware::new(cfg, Arc::new(Lx04::default())).run()
+}

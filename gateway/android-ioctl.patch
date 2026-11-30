@@ -1,0 +1,48 @@
+diff --git a/crates/gateway/src/firmware/alsa.rs b/crates/gateway/src/firmware/alsa.rs
+index 2093862..08cb30f 100644
+--- a/crates/gateway/src/firmware/alsa.rs
++++ b/crates/gateway/src/firmware/alsa.rs
+@@ -127,7 +127,7 @@ fn raw_ioctl(fd: libc::c_int, req: libc::c_ulong, arg: *mut libc::c_void) -> lib
+     let request = req as libc::c_int;
+     #[cfg(not(target_env = "musl"))]
+     let request = req;
+-    unsafe { libc::ioctl(fd, request, arg) }
++    unsafe { libc::ioctl(fd, request as _, arg) }
+ }
+ 
+ /// One ALSA PCM substream (capture or playback) held open exclusively.
+diff --git a/crates/gateway/src/firmware/buttons.rs b/crates/gateway/src/firmware/buttons.rs
+index 559c1c5..b805d6e 100644
+--- a/crates/gateway/src/firmware/buttons.rs
++++ b/crates/gateway/src/firmware/buttons.rs
+@@ -121,7 +121,7 @@ fn raw_ioctl(fd: libc::c_int, req: libc::c_ulong, arg: libc::c_int) -> libc::c_i
+     let request = req as libc::c_int;
+     #[cfg(not(target_env = "musl"))]
+     let request = req;
+-    unsafe { libc::ioctl(fd, request, arg) }
++    unsafe { libc::ioctl(fd, request as _, arg) }
+ }
+ 
+ #[cfg(target_os = "macos")]
+@@ -134,7 +134,7 @@ fn raw_ioctl_ptr(fd: libc::c_int, req: libc::c_ulong, arg: *const libc::c_int) -
+     let request = req as libc::c_int;
+     #[cfg(not(target_env = "musl"))]
+     let request = req;
+-    unsafe { libc::ioctl(fd, request, arg) }
++    unsafe { libc::ioctl(fd, request as _, arg) }
+ }
+ 
+ /// Press-state machine, pure so the click/hold split is unit-testable
+diff --git a/crates/gateway/src/firmware/mixer.rs b/crates/gateway/src/firmware/mixer.rs
+index a52929e..85cf4e0 100644
+--- a/crates/gateway/src/firmware/mixer.rs
++++ b/crates/gateway/src/firmware/mixer.rs
+@@ -58,7 +58,7 @@ fn raw_ioctl(fd: libc::c_int, req: libc::c_ulong, arg: *mut libc::c_void) -> lib
+     let request = req as libc::c_int;
+     #[cfg(not(target_env = "musl"))]
+     let request = req;
+-    unsafe { libc::ioctl(fd, request, arg) }
++    unsafe { libc::ioctl(fd, request as _, arg) }
+ }
+ 
+ pub struct Ctl {

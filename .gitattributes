@@ -1,3 +1,4 @@
 * text=auto
 *.sh text eol=lf
 *.ps1 text eol=lf
+gateway/android-ioctl.patch text eol=lf whitespace=-blank-at-eol
