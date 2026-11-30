@@ -84,12 +84,12 @@ done
         background=$Background; distance_m=if ($PSBoundParameters.ContainsKey('DistanceMeters')) { $DistanceMeters };
         speaker_volume=$baseline.speaker_volume; trials=$Trials; window_seconds=$WindowSeconds } | ConvertTo-Json -Compress
     $kinds = 'keyword_source','keyword_wake','keyword_stop','asr_wake_admitted'
-    $seen = [Collections.Generic.HashSet[string]]::new()
-    foreach ($event in (Invoke-RestMethod "$base/voice/log" -TimeoutSec 3).events) {
-        $null = $seen.Add("$($event.core_epoch)/$($event.seq)")
-    }
     $results = [Collections.Generic.List[object]]::new()
     for ($trial = 1; $trial -le $Trials; $trial++) {
+        $seen = [Collections.Generic.HashSet[long]]::new()
+        $before = @((Invoke-RestMethod "$base/voice/log" -TimeoutSec 3).events | Sort-Object seq)
+        foreach ($event in $before) { $null = $seen.Add([long]$event.seq) }
+        $lastEvent = $before | Select-Object -Last 1
         if ($positive) { Write-Output "READY $trial/$Trials $Condition. Say the wake phrase once now (background: $Background)." }
         else { Write-Output "READY $trial/$Trials $Condition. Start the control condition now." }
         $timer = [Diagnostics.Stopwatch]::StartNew()
@@ -97,24 +97,38 @@ done
         do {
             Start-Sleep -Milliseconds 500
             if ($job.State -ne 'Running') { throw 'Isolated Mate exited during a field window' }
-            foreach ($event in ((Invoke-RestMethod "$base/voice/log" -TimeoutSec 3).events | Sort-Object seq)) {
-                if ($event.device -eq 'lx04-mate' -and $event.kind -in $kinds -and $seen.Add("$($event.core_epoch)/$($event.seq)")) {
+            $recent = @((Invoke-RestMethod "$base/voice/log" -TimeoutSec 3).events | Sort-Object seq)
+            if ($lastEvent -and (!$recent.Count -or $recent[-1].core_epoch -ne $lastEvent.core_epoch)) {
+                throw "Core restarted during trial $trial"
+            }
+            if ($recent.Count -ge 100 -and (!$lastEvent -or $lastEvent.seq -notin $recent.seq)) {
+                throw "Voice log rolled over during trial $trial"
+            }
+            foreach ($event in $recent) {
+                if ($seen.Add([long]$event.seq) -and $event.device -eq 'lx04-mate' -and $event.kind -in $kinds) {
                     $events.Add(($event | Select-Object seq,ts_ms,kind,provenance,rms_dbfs,kws_tier,wake_dur_ms,max_gap_ms,l2_passed,self_heard))
                 }
             }
+            if ($recent.Count) { $lastEvent = $recent[-1] }
         } while ($timer.Elapsed.TotalSeconds -lt $WindowSeconds)
+        $localWakes = @($events | Where-Object kind -eq 'keyword_wake').Count
         $result = [pscustomobject]@{ trial=$trial; window_ms=$timer.ElapsedMilliseconds;
-            local_wakes=@($events | Where-Object kind -in 'keyword_wake','keyword_stop').Count;
+            local_wakes=$localWakes;
+            keyword_stops=@($events | Where-Object kind -eq 'keyword_stop').Count;
             l2_failed_candidates=@($events | Where-Object { $_.kind -eq 'keyword_source' -and $_.l2_passed -eq $false }).Count;
             asr_wakes=@($events | Where-Object kind -eq 'asr_wake_admitted').Count;
             events=$events.ToArray() }
         $results.Add($result)
         $result | ConvertTo-Json -Depth 5 -Compress
     }
+    $wakeWindows = @($results | Where-Object local_wakes -gt 0).Count
     [pscustomobject]@{
         condition=$Condition; background=$Background; preset=$Preset; prompted=$positive;
         windows=$results.Count; observed_ms=($results | Measure-Object window_ms -Sum).Sum;
-        windows_with_local_wake=@($results | Where-Object local_wakes -gt 0).Count;
+        windows_with_local_wake=$wakeWindows;
+        missed_prompt_windows=if ($positive) { $results.Count - $wakeWindows };
+        false_wake_windows=if (!$positive) { $wakeWindows };
+        keyword_stops=($results | Measure-Object keyword_stops -Sum).Sum;
         local_wakes=($results | Measure-Object local_wakes -Sum).Sum;
         l2_failed_candidates=($results | Measure-Object l2_failed_candidates -Sum).Sum;
         asr_wakes=($results | Measure-Object asr_wakes -Sum).Sum
