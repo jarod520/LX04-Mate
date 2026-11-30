@@ -5,13 +5,20 @@ param(
 $ErrorActionPreference = 'Stop'
 $Bundle = (Resolve-Path -LiteralPath $Bundle).Path
 if (Test-Path -LiteralPath $OutputDirectory) { throw 'OutputDirectory already exists' }
-$required = @('hm-core', 'hm-core.bin', 'lx04-mate-gateway', 'lx04-mate-gateway.bin',
-    'silero_vad.onnx', 'web', 'kws')
-$optional = @('lx04-power-key', 'gateway-playback-gain', 'gateway-aec-gain')
+$roots = @('hm-core', 'hm-core.bin', 'lx04-mate-gateway', 'lx04-mate-gateway.bin',
+    'silero_vad.onnx')
+# Match the required release files verified by the ARMv7 OTA unpacker.
+$required = $roots + @('web/index.html', 'kws/hm-kws', 'kws/run.sh', 'kws/kw.txt',
+    'kws/libonnxruntime.so', 'kws/libsherpa-onnx-c-api.so', 'kws/model/tokens.txt',
+    'kws/model/encoder-epoch-13-avg-2-chunk-16-left-64.int8.onnx',
+    'kws/model/decoder-epoch-13-avg-2-chunk-16-left-64.onnx',
+    'kws/model/joiner-epoch-13-avg-2-chunk-16-left-64.int8.onnx')
 foreach ($name in $required) {
-    if (!(Test-Path -LiteralPath (Join-Path $Bundle $name))) { throw "Missing bundle item $name" }
+    $file = Get-Item -Force -LiteralPath (Join-Path $Bundle $name) -ErrorAction SilentlyContinue
+    if (!$file -or $file.PSIsContainer -or $file.Length -eq 0) { throw "Missing or empty bundle file $name" }
 }
-$items = $required + @($optional | Where-Object { Test-Path -LiteralPath (Join-Path $Bundle $_) })
+$optional = @('lx04-power-key', 'gateway-playback-gain', 'gateway-aec-gain')
+$items = $roots + @('web', 'kws') + @($optional | Where-Object { Test-Path -LiteralPath (Join-Path $Bundle $_) })
 foreach ($name in $items) {
     $path = Join-Path $Bundle $name
     $members = @(Get-Item -Force -LiteralPath $path)
