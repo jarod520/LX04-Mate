@@ -1,3 +1,5 @@
+mod download;
+
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -27,22 +29,46 @@ impl Manifest {
         if self.format != 1 || self.model != "LX04" || self.abi != "armv7-linux-androideabi" {
             return Err("unsupported manifest format, model or ABI".into());
         }
-        if self.serial == 0
-            || self.size == 0
-            || self.tag.is_empty()
-            || self.tag.len() > 80
-            || !self.tag.as_bytes()[0].is_ascii_alphanumeric()
-            || self.tag.contains("..")
-            || !self
-                .tag
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
-        {
-            return Err("invalid serial, archive size or release tag".into());
+        if self.serial == 0 || self.size == 0 {
+            return Err("invalid serial or archive size".into());
         }
+        validate_tag(&self.tag)?;
         decode::<32>(&self.sha256)?;
         Ok(format!("{RELEASES}/{}/lx04-mate.tar.gz", self.tag))
     }
+}
+
+fn validate_tag(tag: &str) -> Result<(), String> {
+    if tag.is_empty()
+        || tag.len() > 80
+        || !tag.as_bytes()[0].is_ascii_alphanumeric()
+        || tag.contains("..")
+        || !tag
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
+    {
+        return Err("invalid release tag".into());
+    }
+    Ok(())
+}
+
+fn verified_manifest(key: &str, floor: &str, bytes: &[u8], sig: &[u8]) -> Result<Manifest, String> {
+    let key = VerifyingKey::from_bytes(&read_hex(key)?).map_err(|e| e.to_string())?;
+    let signature = Signature::from_bytes(&decode(
+        std::str::from_utf8(sig).map_err(|e| e.to_string())?,
+    )?);
+    key.verify_strict(bytes, &signature)
+        .map_err(|_| "invalid manifest signature")?;
+    let manifest: Manifest = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
+    manifest.url()?;
+    if manifest.serial
+        <= floor
+            .parse::<u64>()
+            .map_err(|_| "invalid installed serial")?
+    {
+        return Err("release serial must exceed the installed serial".into());
+    }
+    Ok(manifest)
 }
 
 fn decode<const N: usize>(text: &str) -> Result<[u8; N], String> {
@@ -105,31 +131,29 @@ fn run(args: &[String]) -> Result<(), String> {
             println!("{url}");
         }
         [cmd, key, floor, metadata, sig, payload] if cmd == "verify" => {
-            let key = VerifyingKey::from_bytes(&read_hex(key)?).map_err(|e| e.to_string())?;
-            let manifest_bytes = read_small(metadata, MAX_MANIFEST_BYTES)?;
-            key.verify_strict(&manifest_bytes, &Signature::from_bytes(&read_hex(sig)?))
-                .map_err(|_| "invalid manifest signature")?;
-            let manifest: Manifest =
-                serde_json::from_slice(&manifest_bytes).map_err(|e| e.to_string())?;
+            let manifest = verified_manifest(
+                key,
+                floor,
+                &read_small(metadata, MAX_MANIFEST_BYTES)?,
+                &read_small(sig, 130)?,
+            )?;
             let url = manifest.url()?;
-            if manifest.serial
-                <= floor
-                    .parse::<u64>()
-                    .map_err(|_| "invalid installed serial")?
-            {
-                return Err("release serial must exceed the installed serial".into());
-            }
             let (size, digest) = archive(Path::new(payload)).map_err(|e| e.to_string())?;
             if size != manifest.size || digest != manifest.sha256 {
                 return Err("archive size or SHA-256 mismatch".into());
             }
             println!("{url}");
         }
+        [cmd, key, floor, tag, destination] if cmd == "fetch" => {
+            let path = download::fetch(key, floor, tag, Path::new(destination))?;
+            println!("{}", path.display());
+        }
         _ => {
             return Err(concat!(
                 "usage: lx04-ota pubkey SEED | ",
                 "sign SEED TAG SERIAL ARCHIVE MANIFEST SIGNATURE | ",
-                "verify PUBKEY INSTALLED_SERIAL MANIFEST SIGNATURE ARCHIVE"
+                "verify PUBKEY INSTALLED_SERIAL MANIFEST SIGNATURE ARCHIVE | ",
+                "fetch PUBKEY INSTALLED_SERIAL TAG NEW_DIRECTORY"
             )
             .into())
         }

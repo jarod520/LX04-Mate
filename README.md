@@ -117,4 +117,4 @@ cargo build --locked --manifest-path deploy/ota/Cargo.toml --target-dir build/ot
 ./build/ota/debug/lx04-ota verify <公钥文件> <已安装序号> manifest.json manifest.sig lx04-mate.tar.gz
 ```
 
-签名种子存放在仓库之外。正式 OTA 接入时，更新器需要从受保护的本机配置获取固定公钥和已安装序号。GitHub 下载、包暂存、健康检查及自动回滚尚待接通。
+签名种子存放在仓库之外。正式 OTA 接入时，更新器需要从受保护的本机配置获取固定公钥和已安装序号。原生更新工具可通过 `lx04-ota fetch <公钥文件> <已安装序号> <标签> <新暂存目录>` 从本仓库下载。请将暂存目录放在 Mate 的私有目录下。工具先验证 `manifest.json` 和 `manifest.sig`，再下载 `lx04-mate.tar.gz`，校验后保留三份文件供安装复验。更新包解包、启动健康检查和自动回滚仍待接通。
