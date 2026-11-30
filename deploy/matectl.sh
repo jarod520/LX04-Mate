@@ -127,15 +127,18 @@ recover_ota() {
     [ "$previous" != "$candidate" ] || fail 'invalid OTA recovery releases'
     committed=$(cat "$root/ota.installed" 2>/dev/null || :)
     if [ "$committed" != "$candidate" ]; then
-        stop_service
         for state in data gateway-state; do
             [ -d "$backup/$state" ] || fail 'OTA state backup missing'
+        done
+        stop_service
+        activate_release "$previous"
+        # Free failed release files before restoring the saved state.
+        rm -rf "$root/releases/$candidate" "$root/ota.stage"
+        for state in data gateway-state; do
             # Keep the snapshot intact so recovery can resume after a reboot.
             rm -rf "$root/$state"
             cp -a "$backup/$state" "$root/$state"
         done
-        activate_release "$previous"
-        rm -rf "$root/releases/$candidate"
     fi
     sync
     rm -f "$root/ota.pending"
