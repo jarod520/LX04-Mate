@@ -166,6 +166,7 @@ rm -f "$stage/matectl" "$stage/boot.sh"
 }
 publish 7>"$root/install.lock"
 '@
+    $install = $install.Replace("`r`n", "`n")
     Invoke-MateAdb shell $install.Replace('@ROOT@', $root).Replace('@STAGE@', $stage).Replace('@RELEASE@', $Release)
 } finally {
     Invoke-MateAdb shell "rm -rf -- '$stage'"
