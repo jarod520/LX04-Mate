@@ -34,14 +34,32 @@ function Write-Marker([string]$Label) {
     $timestamp = (Invoke-Lx04Adb shell 'date +%s.%N').Trim()
     "$Label $timestamp" | Tee-Object -FilePath $timeline -Append
 }
+function Get-BargeState {
+    $deviceState = (Invoke-RestMethod "$api/mode" -TimeoutSec 3).devices | Where-Object device -eq 'lx04-mate'
+    if ($null -eq $deviceState.barge.stops -or $null -eq $deviceState.barge.suppressed -or $null -eq $deviceState.barge.ignored) {
+        throw 'Core did not expose the LX04 barge-in counters'
+    }
+    $deviceState
+}
 function Invoke-Fixture([string]$Label) {
+    if ($ExperimentalBargeIn) { $before = Get-BargeState }
     Write-Marker $Label
     $reply = Invoke-RestMethod "$api/diagnostics/tests/play_asset" -Method Post -ContentType 'application/json' `
         -Body '{"asset":"fixture.wav","device":"lx04-mate"}' -TimeoutSec 25
     $reply | Select-Object ok,stage,duration_ms | ConvertTo-Json -Compress |
         Tee-Object -FilePath $timeline -Append
-    if (!$reply.ok -or $reply.stage -ne 'device_confirmed') { throw 'Playback was not confirmed by LX04' }
     Write-Marker "${Label}_END"
+    if ($ExperimentalBargeIn) {
+        $after = Get-BargeState
+        [pscustomobject]@{
+            phase = $Label
+            duplex = $after.duplex
+            stops = $after.barge.stops - $before.barge.stops
+            suppressed = $after.barge.suppressed - $before.barge.suppressed
+            ignored = $after.barge.ignored - $before.barge.ignored
+        } | ConvertTo-Json -Depth 4 -Compress | Tee-Object -FilePath $timeline -Append
+    }
+    if (!$reply.ok -or $reply.stage -ne 'device_confirmed') { throw 'Playback was not confirmed by LX04' }
 }
 
 try {
