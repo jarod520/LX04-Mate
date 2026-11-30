@@ -29,7 +29,7 @@ try {
     Copy-Item -LiteralPath "$PSScriptRoot/Cargo.toml","$PSScriptRoot/Cargo.lock","$PSScriptRoot/src" -Destination $adapter -Recurse
     & git -C $upstream init --quiet
     if ($LASTEXITCODE -ne 0) { throw 'Build staging Git initialization failed' }
-    & git -C $upstream apply "$PSScriptRoot/android-ioctl.patch" "$PSScriptRoot/lx04-aec.patch"
+    & git -C $upstream apply "$PSScriptRoot/android-ioctl.patch" "$PSScriptRoot/lx04-aec.patch" "$PSScriptRoot/lx04-volume.patch"
     if ($LASTEXITCODE -ne 0) { throw 'Android compatibility patch failed' }
     $buildId = & git -C $source rev-parse --short=12 HEAD
     if ($LASTEXITCODE -ne 0) { throw 'Gateway version lookup failed' }

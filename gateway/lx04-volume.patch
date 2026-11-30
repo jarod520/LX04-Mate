@@ -1,0 +1,53 @@
+diff --git a/crates/gateway/src/firmware/role.rs b/crates/gateway/src/firmware/role.rs
+index ce7df32..d9256f1 100644
+--- a/crates/gateway/src/firmware/role.rs
++++ b/crates/gateway/src/firmware/role.rs
+@@ -586,7 +586,8 @@ impl Firmware {
+         let playback_alive = Arc::new(AtomicBool::new(true));
+         let capture_ok_ms = Arc::new(AtomicU64::new(kws::mono_ms()));
+ 
+-        let (vol, muted) = load_state(&cfg.state_dir);
++        let default_volume = if cfg.model == "LX04" { 127 } else { DEFAULT_VOLUME };
++        let (vol, muted) = load_state(&cfg.state_dir, default_volume);
+         #[cfg(feature = "board-lx06")]
+         let vendor = (cfg.profile.model == "LX06"
+             && std::env::var("HM_LX06_DUAL_WAKE").as_deref() == Ok("1"))
+diff --git a/crates/gateway/src/firmware/tests.rs b/crates/gateway/src/firmware/tests.rs
+index c7e8014..2ae343e 100644
+--- a/crates/gateway/src/firmware/tests.rs
++++ b/crates/gateway/src/firmware/tests.rs
+@@ -278,9 +278,9 @@ fn volume_law_persists_and_scales() {
+     let dir = std::env::temp_dir().join(format!("hm-fw2-{}", std::process::id()));
+     let _ = std::fs::remove_dir_all(&dir);
+     save_state(&dir, 42, true);
+-    assert_eq!(load_state(&dir), (42, true));
++    assert_eq!(load_state(&dir, DEFAULT_VOLUME), (42, true));
+     let _ = std::fs::remove_dir_all(&dir);
+-    assert_eq!(load_state(&dir), (DEFAULT_VOLUME, false));
++    assert_eq!(load_state(&dir, DEFAULT_VOLUME), (DEFAULT_VOLUME, false));
+ }
+ 
+ // --- R1d local stop --------------------------------------------------
+diff --git a/crates/gateway/src/firmware/wifi.rs b/crates/gateway/src/firmware/wifi.rs
+index 34d7cf4..9aa99cf 100644
+--- a/crates/gateway/src/firmware/wifi.rs
++++ b/crates/gateway/src/firmware/wifi.rs
+@@ -257,15 +257,15 @@ impl Role {
+     }
+ }
+ 
+-pub(super) fn load_state(state_dir: &std::path::Path) -> (u64, bool) {
++pub(super) fn load_state(state_dir: &std::path::Path, default_volume: u64) -> (u64, bool) {
+     let v = std::fs::read_to_string(state_dir.join("state.json"))
+         .ok()
+         .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok());
+     match v {
+         Some(v) => (
+-            v["volume"].as_u64().unwrap_or(DEFAULT_VOLUME),
++            v["volume"].as_u64().unwrap_or(default_volume),
+             v["muted"].as_bool().unwrap_or(false),
+         ),
+-        None => (DEFAULT_VOLUME, false),
++        None => (default_volume, false),
+     }
+ }

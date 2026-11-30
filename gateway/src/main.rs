@@ -14,6 +14,8 @@ use std::{
 struct Playback {
     stream: Option<Stream>,
     closed_xruns: u64,
+    samples: u64,
+    energy: u64,
 }
 
 #[derive(Default)]
@@ -30,6 +32,12 @@ impl Lx04 {
         };
         let result = finish(&mut stream);
         output.closed_xruns += stream.xruns();
+        if output.samples > 0 {
+            let rms = (output.energy as f64 / output.samples as f64).sqrt();
+            eprintln!("LX04 AAudio output samples={} rms={rms:.2}", output.samples);
+        }
+        output.samples = 0;
+        output.energy = 0;
         result.and(stream.close())
     }
 }
@@ -81,6 +89,8 @@ impl Hardware for Lx04 {
             output.stream = Some(Stream::open(false)?);
         }
         output.stream.as_mut().unwrap().write(samples)?;
+        output.samples += samples.len() as u64;
+        output.energy += samples.iter().map(|&v| i64::from(v).pow(2) as u64).sum::<u64>();
         Ok(frames)
     }
 
