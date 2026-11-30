@@ -1,4 +1,5 @@
 mod download;
+mod stage;
 
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
 use serde::{Deserialize, Serialize};
@@ -94,9 +95,12 @@ fn read_hex<const N: usize>(path: &str) -> Result<[u8; N], String> {
 }
 
 fn archive(path: &Path) -> io::Result<(u64, String)> {
-    let mut file = fs::File::open(path)?;
+    archive_hash(&mut fs::File::open(path)?)
+}
+
+fn archive_hash(file: &mut fs::File) -> io::Result<(u64, String)> {
     let mut hash = Sha256::new();
-    let size = io::copy(&mut file, &mut hash)?;
+    let size = io::copy(file, &mut hash)?;
     Ok((size, hex::encode(hash.finalize())))
 }
 
@@ -148,12 +152,17 @@ fn run(args: &[String]) -> Result<(), String> {
             let path = download::fetch(key, floor, tag, Path::new(destination))?;
             println!("{}", path.display());
         }
+        [cmd, key, floor, source, incoming] if cmd == "stage" => {
+            let release = stage::stage(key, floor, Path::new(source), Path::new(incoming))?;
+            println!("{release}");
+        }
         _ => {
             return Err(concat!(
                 "usage: lx04-ota pubkey SEED | ",
                 "sign SEED TAG SERIAL ARCHIVE MANIFEST SIGNATURE | ",
                 "verify PUBKEY INSTALLED_SERIAL MANIFEST SIGNATURE ARCHIVE | ",
-                "fetch PUBKEY INSTALLED_SERIAL TAG NEW_DIRECTORY"
+                "fetch PUBKEY INSTALLED_SERIAL TAG NEW_DIRECTORY | ",
+                "stage PUBKEY INSTALLED_SERIAL DOWNLOAD_DIRECTORY INCOMING_DIRECTORY"
             )
             .into())
         }
