@@ -17,11 +17,17 @@ function Invoke-Lx04Adb {
     & $AdbPath -s $Device @args
     if ($LASTEXITCODE -ne 0) { throw 'LX04 ADB command failed' }
 }
-function Get-MediaVolume {
-    $music = Invoke-Lx04Adb shell dumpsys audio | Select-String '^\s*- STREAM_MUSIC:' -Context 0, 6 | Select-Object -First 1
+function Get-MediaVolumeSnapshot {
+    $rows = @(Invoke-Lx04Adb shell dumpsys audio)
+    $music = $rows | Select-String '^\s*- STREAM_MUSIC:' -Context 0, 6 | Select-Object -First 1
     $current = $music.Context.PostContext | Where-Object { $_ -match '^\s*Current:' } | Select-Object -First 1
-    if ($current -match '2 \(speaker\): (\d+)') { return [int]$Matches[1] }
-    throw 'Could not read LX04 speaker media volume'
+    if ($current -notmatch '2 \(speaker\): (\d+)') { throw 'Could not read LX04 speaker media volume' }
+    $speaker = [int]$Matches[1]
+    [pscustomobject]@{
+        speaker = $speaker
+        event_log_available = [bool]($rows -match '^\s*Audio event log: volume changes')
+        media_commands = @($rows -match '^\s*\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}:\d+\s+(?:set|adjust)StreamVolume\(stream:STREAM_MUSIC\b')
+    }
 }
 function Get-XiaoNexusPids {
     $output = & $AdbPath -s $Device shell 'pidof xiaonexus-resident xiaonexus-agent xiaonexus-supervisor xiaonexus-frida'
@@ -35,7 +41,7 @@ if ($oldRelease -notmatch '^release=([A-Za-z0-9][A-Za-z0-9._-]*)$' -or $initial 
     throw 'Select an existing release and stop Home Mate before field testing'
 }
 $oldRelease = $Matches[1]
-$volume = Get-MediaVolume
+$initialAudio = Get-MediaVolumeSnapshot
 $pids = Get-XiaoNexusPids
 $port = (Invoke-Lx04Adb forward tcp:0 tcp:31889).Trim()
 if ($port -notmatch '^\d+$') { throw 'Cannot establish ADB forwarding' }
@@ -85,7 +91,7 @@ try {
         kws = $speaker.kws.state
         endpoint = $speaker.mic.vad.endpoint.kind
         frames = $speaker.mic.vad.endpoint.stats.frames
-        speaker_volume = $volume
+        speaker_volume = $initialAudio.speaker
         missing_cloud_configuration = $missing
     } | ConvertTo-Json -Compress
     if ($Preflight) { return }
@@ -180,16 +186,21 @@ try {
         if ($selected) { Invoke-Lx04Adb shell "$ctl stop && $ctl activate $oldRelease" }
     } finally { Invoke-Lx04Adb forward --remove "tcp:$port" }
     $finalStatus = Invoke-Lx04Adb shell "$ctl status"
-    $finalVolume = Get-MediaVolume
+    $finalAudio = Get-MediaVolumeSnapshot
     $finalPids = Get-XiaoNexusPids
     $statusMatch = ($finalStatus -join "`n") -ceq ($initial -join "`n")
+    $volumeLogAvailable = $initialAudio.event_log_available -and $finalAudio.event_log_available
+    $newMediaCommands = @($finalAudio.media_commands | Where-Object { $_ -cnotin $initialAudio.media_commands })
     [pscustomobject]@{
         mate_status_match = $statusMatch
-        speaker_volume_before = $volume
-        speaker_volume_after = $finalVolume
+        speaker_volume_before = $initialAudio.speaker
+        speaker_volume_after = $finalAudio.speaker
+        media_volume_log_available = $volumeLogAvailable
+        media_volume_commands = $newMediaCommands.Count
         xiaonexus_pid_match = ($finalPids -eq $pids)
     } | ConvertTo-Json -Compress
-    if (!$statusMatch -or $finalVolume -ne $volume -or $finalPids -ne $pids) {
+    if (!$statusMatch -or $finalAudio.speaker -ne $initialAudio.speaker -or $finalPids -ne $pids) {
         throw 'Mate status, speaker volume or XiaoNexus PIDs differed after the field window'
     }
+    if ($newMediaCommands.Count) { throw 'Android recorded a media-volume command during the field window' }
 }
