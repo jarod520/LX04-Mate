@@ -3,10 +3,12 @@ param(
     [Parameter(Mandatory)][string]$Device,
     [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]*$')][string]$Release,
     [ValidateRange(10, 300)][int]$Seconds = 90,
-    [switch]$Preflight, [switch]$StopAfterAnswer, [switch]$WakeOnly, [switch]$RequireWeb
+    [switch]$Preflight, [switch]$StopAfterAnswer, [switch]$WakeOnly, [switch]$RequireWeb, [switch]$RequireFollowUp
 )
 $ErrorActionPreference = 'Stop'
-if ($WakeOnly -and $StopAfterAnswer) { throw 'WakeOnly cannot be combined with StopAfterAnswer' }
+if (($WakeOnly -and ($StopAfterAnswer -or $RequireFollowUp)) -or ($StopAfterAnswer -and $RequireFollowUp)) {
+    throw 'Choose at most one of WakeOnly, StopAfterAnswer and RequireFollowUp'
+}
 $ctl = '/data/adb/lx04-mate/matectl'
 function Invoke-Lx04Adb {
     & $AdbPath -s $Device @args
@@ -87,9 +89,11 @@ try {
     } else {
         Write-Output "READY $Seconds seconds. Say 你好高达, pause briefly, then ask a complete question."
     }
+    if ($RequireFollowUp) { Write-Output 'After the first answer ends, ask the next question without saying the wake word.' }
     $elapsed = [Diagnostics.Stopwatch]::StartNew()
     $previous = $null
-    $answer = $null
+    $answers = @()
+    $followUp = $null
     $events = @()
     while ($elapsed.Elapsed.TotalSeconds -lt $Seconds) {
         $mode = Invoke-RestMethod "$base/mode" -TimeoutSec 3
@@ -116,33 +120,66 @@ try {
             Start-Sleep -Seconds 1
             continue
         }
-        foreach ($streamed in ($events | Where-Object { $_.kind -eq 'tts_streamed' -and $_.chunks -gt 0 -and $_.play })) {
+        $answers = @(foreach ($streamed in ($events | Where-Object { $_.kind -eq 'tts_streamed' -and $_.chunks -gt 0 -and $_.play })) {
             $receipt = $events | Where-Object {
-                $_.kind -eq 'play_finished' -and $_.play_id -ceq $streamed.play -and ($_.played_ms -gt 0 -or $_.consumed_ms -gt 0)
+                $_.kind -eq 'play_finished' -and $_.seq -gt $streamed.seq -and $_.play_id -ceq $streamed.play -and
+                    ($_.played_ms -gt 0 -or $_.consumed_ms -gt 0)
             } | Select-Object -First 1
             if ($receipt) {
-                $answer = [pscustomobject]@{
+                [pscustomobject]@{
                     play_id = $streamed.play
                     chunks = $streamed.chunks
+                    streamed_seq = $streamed.seq
+                    finished_seq = $receipt.seq
                     played_ms = $receipt.played_ms
                     consumed_ms = $receipt.consumed_ms
                 }
+            }
+        })
+        if ($StopAfterAnswer -and $answers.Count) { break }
+        if ($RequireFollowUp -and $answers.Count -ge 2) {
+            $first = $answers[0]
+            $second = $answers[1]
+            $between = @($events | Where-Object { $_.seq -gt $first.finished_seq -and $_.seq -lt $second.streamed_seq })
+            $admission = $between | Where-Object {
+                $_.kind -eq 'participation_decision' -and $_.decision -eq 'admit' -and $_.reason -eq 'follow_window'
+            } | Select-Object -First 1
+            $request = $between | Where-Object { $_.kind -eq 'request_started' -and $_.seq -gt $admission.seq } | Select-Object -First 1
+            $rewake = $between | Where-Object { $_.kind -in 'keyword_wake','asr_wake_admitted' } | Select-Object -First 1
+            if ($admission -and $request -and !$rewake -and $first.play_id -cne $second.play_id) {
+                $followUp = [pscustomobject]@{ admitted_seq = $admission.seq; request_seq = $request.seq; play_id = $second.play_id }
                 break
             }
         }
-        if ($StopAfterAnswer -and $answer) { break }
         Start-Sleep -Seconds 1
     }
+    $audioRows = @(Invoke-Lx04Adb shell "grep -E '^LX04 AAudio (input (interrupted )?frames=|output samples=)' /data/adb/lx04-mate/gateway.log || :")
+    [pscustomobject]@{ audio_counters = $audioRows } | ConvertTo-Json -Compress
     if ($WakeOnly) { return }
     $events | Where-Object { $_.kind -in 'keyword_source','keyword_wake','asr_wake_admitted','mic_ignored_unwoken','participation_decision','mic_segment_closed','mic_transcript_source','request_started','tts_streamed','play_finished' } |
-        Select-Object seq,ts_ms,kind,outcome,reason,provenance,rms_dbfs,kws_tier,wake_dur_ms,max_gap_ms,l2_passed,duration_ms,close_reason,play,play_id,chunks,played_ms,consumed_ms | ConvertTo-Json -Compress
-    [pscustomobject]@{ streamed_answer = $answer } | ConvertTo-Json -Compress
-    if ($StopAfterAnswer -and !$answer) { throw 'No streamed answer with a matching device completion within the field window' }
+        Select-Object seq,ts_ms,kind,decision,outcome,reason,provenance,rms_dbfs,kws_tier,wake_dur_ms,max_gap_ms,l2_passed,duration_ms,close_reason,play,play_id,chunks,played_ms,consumed_ms | ConvertTo-Json -Compress
+    [pscustomobject]@{
+        streamed_answer = $answers | Select-Object -First 1
+        streamed_answers = $answers
+        follow_up = $followUp
+    } | ConvertTo-Json -Depth 4 -Compress
+    if ($RequireFollowUp -and !$followUp) { throw 'No follow-window request with a second matching playback completion within the field window' }
+    if ($StopAfterAnswer -and !$answers.Count) { throw 'No streamed answer with a matching device completion within the field window' }
 } finally {
     try {
-        if ($selected) { Invoke-Lx04Adb shell "$ctl stop && $ctl activate $oldRelease && $ctl status" }
+        if ($selected) { Invoke-Lx04Adb shell "$ctl stop && $ctl activate $oldRelease" }
     } finally { Invoke-Lx04Adb forward --remove "tcp:$port" }
+    $finalStatus = Invoke-Lx04Adb shell "$ctl status"
     $finalVolume = Get-MediaVolume
     $finalPids = Get-XiaoNexusPids
-    [pscustomobject]@{ speaker_volume_before = $volume; speaker_volume_after = $finalVolume; xiaonexus_pid_match = ($finalPids -eq $pids) } | ConvertTo-Json -Compress
+    $statusMatch = ($finalStatus -join "`n") -ceq ($initial -join "`n")
+    [pscustomobject]@{
+        mate_status_match = $statusMatch
+        speaker_volume_before = $volume
+        speaker_volume_after = $finalVolume
+        xiaonexus_pid_match = ($finalPids -eq $pids)
+    } | ConvertTo-Json -Compress
+    if (!$statusMatch -or $finalVolume -ne $volume -or $finalPids -ne $pids) {
+        throw 'Mate status, speaker volume or XiaoNexus PIDs differed after the field window'
+    }
 }
