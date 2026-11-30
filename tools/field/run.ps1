@@ -156,7 +156,7 @@ try {
         }
         foreach ($event in $recent) {
             if (!$seen.Add([long]$event.seq)) { continue }
-            if ($event.device -ne 'lx04-mate') { continue }
+            if ($event.device -ne 'lx04-mate' -and $event.kind -ne 'stop_stage') { continue }
             $events.Add($event)
             if ($WakeOnly -and $event.kind -in $wakeEvents) {
                 $event | Select-Object seq,ts_ms,kind,provenance,rms_dbfs,kws_tier,wake_dur_ms,max_gap_ms,l2_passed,self_heard |
@@ -211,8 +211,11 @@ try {
     $audioRows = @(Invoke-Lx04Adb shell "grep -E '^LX04 AAudio (input (interrupted )?frames=|output samples=|(input|output) [0-9]+Hz)|^\[aec\] LX04: two cancellers' /data/adb/lx04-mate/gateway.log || :")
     [pscustomobject]@{ audio_counters = $audioRows } | ConvertTo-Json -Compress
     if ($WakeOnly) { return }
-    $events | Sort-Object seq | Where-Object { $_.kind -in 'keyword_source','keyword_wake','asr_wake_admitted','mic_ignored_unwoken','participation_decision','mic_segment_closed','mic_transcript_source','request_started','tts_streamed','play_finished' } |
-        Select-Object seq,ts_ms,kind,decision,outcome,reason,provenance,rms_dbfs,kws_tier,wake_dur_ms,max_gap_ms,l2_passed,duration_ms,close_reason,play,play_id,chunks,played_ms,consumed_ms,progress_basis | ConvertTo-Json -Compress
+    $playIds = @($events | Where-Object { $_.device -eq 'lx04-mate' -and $_.kind -eq 'tts_streamed' -and $_.play } | ForEach-Object { $_.play })
+    $playIds += @($events | Where-Object { $_.device -eq 'lx04-mate' -and $_.kind -eq 'stopped_locally' -and $_.task_id } | ForEach-Object { $_.task_id })
+    $events = @($events | Where-Object { $_.kind -ne 'stop_stage' -or $_.play_id -cin $playIds })
+    $events | Sort-Object seq | Where-Object { $_.kind -in 'keyword_source','keyword_wake','asr_wake_admitted','mic_ignored_unwoken','participation_decision','mic_segment_closed','mic_transcript_source','request_started','tts_streamed','play_finished','stopped_locally','stop_stage' } |
+        Select-Object seq,ts_ms,kind,decision,outcome,reason,provenance,rms_dbfs,kws_tier,wake_dur_ms,max_gap_ms,l2_passed,duration_ms,close_reason,play,play_id,task_id,stage,chunks,played_ms,consumed_ms,progress_basis | ConvertTo-Json -Compress
     [pscustomobject]@{
         streamed_answer = $answers | Select-Object -First 1
         streamed_answers = $answers
