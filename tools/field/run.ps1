@@ -43,6 +43,7 @@ if ($oldRelease -notmatch '^release=([A-Za-z0-9][A-Za-z0-9._-]*)$' -or $initial 
 }
 $oldRelease = $Matches[1]
 $initialAudio = Get-MediaVolumeSnapshot
+if (!$initialAudio.event_log_available) { throw 'Android volume event log is unavailable before the field window' }
 $pids = Get-XiaoNexusPids
 $port = (Invoke-Lx04Adb forward tcp:0 tcp:31889).Trim()
 if ($port -notmatch '^\d+$') { throw 'Cannot establish ADB forwarding' }
@@ -235,6 +236,7 @@ try {
     if (!$statusMatch -or $finalAudio.speaker -ne $initialAudio.speaker -or $finalPids -ne $pids) {
         throw 'Mate status, speaker volume or XiaoNexus PIDs differed after the field window'
     }
+    if (!$volumeLogAvailable) { throw 'Android volume event log is unavailable after the field window' }
     if ($newMediaCommands.Count) { throw 'Android recorded a media-volume command during the field window' }
     if ($newDefaultAdjustments.Count) {
         Write-Warning 'Android logged a default-stream volume adjustment. Review the target stream before accepting fixed volume.'
