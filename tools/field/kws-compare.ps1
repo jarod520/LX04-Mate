@@ -5,7 +5,9 @@ param(
     [Parameter(Mandatory)][ValidateSet('Low','Standard','High')][string]$Preset,
     [Parameter(Mandatory)][ValidateSet('Front','Side','Far','Quiet','TV','XiaoAi')][string]$Condition,
     [ValidateRange(1,20)][int]$Trials = 5,
-    [ValidateRange(5,120)][int]$WindowSeconds = 8
+    [ValidateRange(5,120)][int]$WindowSeconds = 8,
+    [ValidateSet('Quiet','TV','XiaoAi')][string]$Background = 'Quiet',
+    [ValidateRange(0.1,20.0)][double]$DistanceMeters
 )
 $ErrorActionPreference = 'Stop'
 function Invoke-Device {
@@ -25,6 +27,10 @@ $threshold, $score = switch ($Preset) {
     High { 0.05; 4.2 }
 }
 $positive = $Condition -in 'Front','Side','Far'
+if (!$positive -and ($PSBoundParameters.ContainsKey('DistanceMeters') -or $PSBoundParameters.ContainsKey('Background'))) {
+    throw 'Use DistanceMeters and Background with Front, Side or Far. For controls, use Quiet, TV or XiaoAi as the condition.'
+}
+if (!$positive) { $Background = $Condition }
 if (!$positive -and !$PSBoundParameters.ContainsKey('Trials')) { $Trials = 1 }
 $baseline = Get-Baseline
 if ($baseline.status -notcontains 'stopped') { throw 'Stop the installed Mate before field testing' }
@@ -75,14 +81,16 @@ done
     Invoke-RestMethod "$base/reflex/deploy" -Method Post -ContentType 'application/json' -Body '{"device":"lx04-mate"}' -TimeoutSec 35 | Out-Null
     Wait-Speaker -Applied
     [pscustomobject]@{ release=$Release; preset=$Preset; condition=$Condition; threshold=$threshold; score=$score;
+        background=$Background; distance_m=if ($PSBoundParameters.ContainsKey('DistanceMeters')) { $DistanceMeters };
         speaker_volume=$baseline.speaker_volume; trials=$Trials; window_seconds=$WindowSeconds } | ConvertTo-Json -Compress
     $kinds = 'keyword_source','keyword_wake','keyword_stop','asr_wake_admitted'
     $seen = [Collections.Generic.HashSet[string]]::new()
     foreach ($event in (Invoke-RestMethod "$base/voice/log" -TimeoutSec 3).events) {
         $null = $seen.Add("$($event.core_epoch)/$($event.seq)")
     }
+    $results = [Collections.Generic.List[object]]::new()
     for ($trial = 1; $trial -le $Trials; $trial++) {
-        if ($positive) { Write-Output "READY $trial/$Trials $Condition. Say the wake phrase once now." }
+        if ($positive) { Write-Output "READY $trial/$Trials $Condition. Say the wake phrase once now (background: $Background)." }
         else { Write-Output "READY $trial/$Trials $Condition. Start the control condition now." }
         $timer = [Diagnostics.Stopwatch]::StartNew()
         $events = [Collections.Generic.List[object]]::new()
@@ -95,12 +103,22 @@ done
                 }
             }
         } while ($timer.Elapsed.TotalSeconds -lt $WindowSeconds)
-        [pscustomobject]@{ trial=$trial; window_ms=$timer.ElapsedMilliseconds;
+        $result = [pscustomobject]@{ trial=$trial; window_ms=$timer.ElapsedMilliseconds;
             local_wakes=@($events | Where-Object kind -in 'keyword_wake','keyword_stop').Count;
             l2_failed_candidates=@($events | Where-Object { $_.kind -eq 'keyword_source' -and $_.l2_passed -eq $false }).Count;
             asr_wakes=@($events | Where-Object kind -eq 'asr_wake_admitted').Count;
-            events=$events.ToArray() } | ConvertTo-Json -Depth 5 -Compress
+            events=$events.ToArray() }
+        $results.Add($result)
+        $result | ConvertTo-Json -Depth 5 -Compress
     }
+    [pscustomobject]@{
+        condition=$Condition; background=$Background; preset=$Preset; prompted=$positive;
+        windows=$results.Count; observed_ms=($results | Measure-Object window_ms -Sum).Sum;
+        windows_with_local_wake=@($results | Where-Object local_wakes -gt 0).Count;
+        local_wakes=($results | Measure-Object local_wakes -Sum).Sum;
+        l2_failed_candidates=($results | Measure-Object l2_failed_candidates -Sum).Sum;
+        asr_wakes=($results | Measure-Object asr_wakes -Sum).Sum
+    } | ConvertTo-Json -Compress
     $audioRows = @(Invoke-Device shell "grep -E '^LX04 AAudio (input (interrupted )?frames=|output samples=)' '$directory/gateway.log' || :")
     [pscustomobject]@{ audio_counters = $audioRows } | ConvertTo-Json -Compress
 } finally {
