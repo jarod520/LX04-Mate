@@ -26,7 +26,8 @@ function Get-MediaVolumeSnapshot {
     [pscustomobject]@{
         speaker = $speaker
         event_log_available = [bool]($rows -match '^\s*Audio event log: volume changes')
-        media_commands = @($rows -match '^\s*\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}:\d+\s+(?:set|adjust)StreamVolume\(stream:STREAM_MUSIC\b')
+        media_commands = @($rows -match '^\s*\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}:\d+\s+(?:(?:set|adjust)StreamVolume\(stream:STREAM_MUSIC\b|adjustSuggestedStreamVolume\(sugg:STREAM_MUSIC\s+dir:(?!ADJUST_SAME\b))')
+        default_stream_adjustments = @($rows -match '^\s*\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}:\d+\s+adjustSuggestedStreamVolume\(sugg:USE_DEFAULT_STREAM_TYPE\s+dir:(?!ADJUST_SAME\b)')
     }
 }
 function Get-XiaoNexusPids {
@@ -221,16 +222,21 @@ try {
     $statusMatch = ($finalStatus -join "`n") -ceq ($initial -join "`n")
     $volumeLogAvailable = $initialAudio.event_log_available -and $finalAudio.event_log_available
     $newMediaCommands = @($finalAudio.media_commands | Where-Object { $_ -cnotin $initialAudio.media_commands })
+    $newDefaultAdjustments = @($finalAudio.default_stream_adjustments | Where-Object { $_ -cnotin $initialAudio.default_stream_adjustments })
     [pscustomobject]@{
         mate_status_match = $statusMatch
         speaker_volume_before = $initialAudio.speaker
         speaker_volume_after = $finalAudio.speaker
         media_volume_log_available = $volumeLogAvailable
         media_volume_commands = $newMediaCommands.Count
+        default_stream_volume_adjustments = $newDefaultAdjustments.Count
         xiaonexus_pid_match = ($finalPids -eq $pids)
     } | ConvertTo-Json -Compress
     if (!$statusMatch -or $finalAudio.speaker -ne $initialAudio.speaker -or $finalPids -ne $pids) {
         throw 'Mate status, speaker volume or XiaoNexus PIDs differed after the field window'
     }
     if ($newMediaCommands.Count) { throw 'Android recorded a media-volume command during the field window' }
+    if ($newDefaultAdjustments.Count) {
+        Write-Warning 'Android logged a default-stream volume adjustment. Review the target stream before accepting fixed volume.'
+    }
 }
