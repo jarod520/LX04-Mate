@@ -82,7 +82,15 @@ try {
         if ($entry.RawContentLength -le 0 -or $entry.Headers['Content-Type'] -notmatch '(?:javascript|ecmascript)') {
             throw 'Core did not serve the Web console JavaScript entry'
         }
-        [pscustomobject]@{ web_index = $page.StatusCode; web_entry = $entry.StatusCode } | ConvertTo-Json -Compress
+        if ($page.Content -notmatch '<link\b[^>]*\brel="stylesheet"[^>]*\bhref="(/assets/index-[A-Za-z0-9_-]+\.css)"') {
+            throw 'Core did not serve a Web console stylesheet reference'
+        }
+        $stylesheetPath = $Matches[1]
+        $stylesheet = Invoke-WebRequest "$origin$stylesheetPath" -UseBasicParsing -TimeoutSec 5
+        if ($stylesheet.RawContentLength -le 0 -or $stylesheet.Headers['Content-Type'] -notmatch '^text/css(?:;|$)') {
+            throw 'Core did not serve the Web console stylesheet'
+        }
+        [pscustomobject]@{ web_index = $page.StatusCode; web_entry = $entry.StatusCode; web_stylesheet = $stylesheet.StatusCode } | ConvertTo-Json -Compress
     }
     $services = Invoke-RestMethod "$base/config/services" -TimeoutSec 3
     $missing = @(@('asr', 'llm', 'tts') | Where-Object { !$services.$_.configured -or !$services.$_.api_key_set })
