@@ -44,6 +44,26 @@ def mid_side(mics):
     return spectrum(mics.mean(axis=1)), spectrum((mics[:, 0] - mics[:, 1]) / 2)
 
 
+def delay_sum(microphones):
+    """Reproduce the xiaoai-doubao correlation search with two LX04 mics."""
+    mics = np.rint(microphones).astype(np.int64)
+    output = np.empty(len(mics))
+    for start in range(0, len(mics), 1440):
+        left, right = mics[start:start + 1440].T
+        length = len(left)
+        max_lag = min(3, length - 1)
+
+        def correlation(lag):
+            begin = max(0, -lag)
+            end = length - max(0, lag)
+            return np.dot(left[begin:end], right[begin + lag:end + lag])
+
+        lag = max(range(-max_lag, max_lag + 1), key=correlation)
+        indices = np.clip(np.arange(length) + lag, 0, length - 1)
+        output[start:start + length] = np.trunc((left + right[indices]) / 2)
+    return output
+
+
 def write_pcm(path, signal):
     rounded = np.rint(signal)
     if rounded.min() < -32768 or rounded.max() > 32767:
@@ -56,6 +76,7 @@ def main():
     parser.add_argument("capture", type=Path, help="16 kHz three-channel S16LE with five seconds of TV-only pre-roll")
     parser.add_argument("wake_fixture", type=Path, help="16 kHz mono S16LE with known wake words")
     parser.add_argument("output_directory", type=Path, help="new directory for offline replay files")
+    parser.add_argument("--delay-sum", action="store_true", help="also reproduce the xiaoai-doubao two-mic comparison")
     args = parser.parse_args()
     mics = read_pcm(args.capture, 3)[:, :2]
     voice = read_pcm(args.wake_fixture, 1)[:, 0]
@@ -94,6 +115,11 @@ def main():
     args.output_directory.mkdir()
     for label, microphones in inputs.items():
         write_pcm(args.output_directory / f"{label}-mean.pcm", microphones.mean(axis=1))
+        if args.delay_sum:
+            result = delay_sum(microphones)
+            if label == "clean" and not np.array_equal(result, voice):
+                raise RuntimeError("delay-and-sum changed the centered wake control")
+            write_pcm(args.output_directory / f"{label}-delay-sum.pcm", result)
         for method, weight in weights.items():
             result = filtered(microphones, weight)
             if label == "clean":
