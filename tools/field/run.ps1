@@ -50,6 +50,7 @@ if ($port -notmatch '^\d+$') { throw 'Cannot establish ADB forwarding' }
 $origin = "http://127.0.0.1:$port"
 $base = "$origin/api/v0"
 $selected = $false
+$gatewayVolumeCommands = 0
 try {
     try {
         Invoke-Lx04Adb shell "$ctl activate $Release"
@@ -174,6 +175,10 @@ try {
             if (!$seen.Add([long]$event.seq)) { continue }
             if ($event.device -ne 'lx04-mate' -and $event.kind -ne 'stop_stage') { continue }
             $events.Add($event)
+            if ($event.kind -eq 'volume_set') {
+                $gatewayVolumeCommands++
+                $event | Select-Object seq,ts_ms,kind,value | ConvertTo-Json -Compress
+            }
             if ($event.kind -in $wakeEvents) {
                 $event | Select-Object seq,ts_ms,kind,provenance,rms_dbfs,kws_tier,wake_dur_ms,max_gap_ms,l2_passed,self_heard,ack,via,reason |
                     ConvertTo-Json -Depth 4 -Compress
@@ -258,6 +263,7 @@ try {
         speaker_volume_before = $initialAudio.speaker
         speaker_volume_after = $finalAudio.speaker
         media_volume_log_available = $volumeLogAvailable
+        gateway_volume_commands = $gatewayVolumeCommands
         media_volume_commands = $newMediaCommands.Count
         default_stream_volume_adjustments = $newDefaultAdjustments.Count
         xiaonexus_pid_match = ($finalPids -eq $pids)
@@ -267,6 +273,7 @@ try {
     }
     if (!$volumeLogAvailable) { throw 'Android volume event log is unavailable after the field window' }
     if ($newMediaCommands.Count) { throw 'Android recorded a media-volume command during the field window' }
+    if ($gatewayVolumeCommands) { throw 'Mate recorded a gateway-volume command during the field window' }
     if ($newDefaultAdjustments.Count) {
         Write-Warning 'Android logged a default-stream volume adjustment. Review the target stream before accepting fixed volume.'
     }
