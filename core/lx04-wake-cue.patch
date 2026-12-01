@@ -74,3 +74,182 @@
                          );
                      });
                  }
+--- a/crates/hm-core/src/voice/input_turn.rs
++++ b/crates/hm-core/src/voice/input_turn.rs
+@@ -521,15 +521,52 @@
+                 }) {
+                     return;
+                 }
++                // The segment is already closed. If ASR is slow, acknowledge a
++                // locally confirmed LX04 wake without dropping its command audio.
++                let early_ack = (device == "lx04-mate"
++                    && wake_sliced
++                    && st.window_opener == Some("keyword")
++                    && st.last_wake_transferred_input_id == Some(input_id))
++                .then(|| {
++                    (self.clone(), OutputPermit {
++                        generation: st.participation.generation(),
++                        stop_epoch: st.stop_epoch,
++                        request: None,
++                    })
++                });
+                 let worker = tokio::spawn(async move {
+-                    let result = tokio::time::timeout_at(deadline, async {
+-                        match (factory)() {
+-                            Ok(asr) => asr.transcribe(&wav).await.map_err(|e| e.to_string()),
+-                            Err(e) => Err(e),
++                    let recognition = async {
++                        tokio::time::timeout_at(deadline, async {
++                            match (factory)() {
++                                Ok(asr) => asr.transcribe(&wav).await.map_err(|e| e.to_string()),
++                                Err(e) => Err(e),
++                            }
++                        })
++                        .await
++                        .unwrap_or_else(|_| Err("input recognition deadline expired".into()))
++                    };
++                    let (result, early_wake_ack) = if let Some((pipe, permit)) = early_ack {
++                        tokio::pin!(recognition);
++                        tokio::select! {
++                            biased;
++                            result = &mut recognition => (result, false),
++                            _ = tokio::time::sleep(std::time::Duration::from_millis(650)) => {
++                                let cue = async {
++                                    let ack = pipe.speak_wake_ack(&dev, permit).await;
++                                    pipe.note(
++                                        "wake_ack_after_keyword_window",
++                                        json!({"device": dev, "ack": ack.label(), "via": "lx04_slow_wake_asr"}),
++                                    );
++                                    ack.covers_the_wait()
++                                };
++                                // Keep ASR running while the cue plays. Submit its
++                                // transcript after the cue settles for half duplex.
++                                tokio::join!(recognition, cue)
++                            }
+                         }
+-                    })
+-                    .await
+-                    .unwrap_or_else(|_| Err("input recognition deadline expired".into()));
++                    } else {
++                        (recognition.await, false)
++                    };
+                     let _ = tx
+                         .send(MicTranscript {
+                             leased: true,
+@@ -542,6 +579,7 @@
+                             ticket,
+                             control_only,
+                             wake_sliced,
++                            early_wake_ack,
+                             enqueued_at: std::time::Instant::now(),
+                         })
+                         .await;
+@@ -602,7 +640,7 @@
+     /// not consume the identity watermark — nothing was acted on.
+     pub(super) async fn handle_mic_transcript_unusable(self: &Arc<Self>, t: MicTranscript) {
+         self.clear_passive_presence_if_idle(&t.device);
+-        let wake_ack_permit = if t.wake_sliced && self.take_keyword_window(&t.device) {
++        let wake_ack_permit = if t.wake_sliced && self.take_keyword_window(&t.device) && !t.early_wake_ack {
+             let states = crate::lock_or_recover(&self.states, "voice.states");
+             states
+                 .get(&t.device)
+@@ -953,7 +991,7 @@
+                         "reason": "post_wake_filler_only",
+                     }),
+                 );
+-                if let Some(permit) = self.permit_for_identity(&t.device, input_identity) {
++                if let Some(permit) = self.permit_for_identity(&t.device, input_identity).filter(|_| !t.early_wake_ack) {
+                     let pipe = self.clone();
+                     let d = t.device.clone();
+                     tokio::spawn(async move {
+@@ -1070,7 +1108,7 @@
+             };
+             let command = match in_win {
+                 InWindow::Bare => {
+-                    if self.take_keyword_window(&t.device) {
++                    if self.take_keyword_window(&t.device) && !t.early_wake_ack {
+                         let pipe = self.clone();
+                         let d = t.device.clone();
+                         self.note(
+--- a/crates/hm-core/src/voice/mod.rs
++++ b/crates/hm-core/src/voice/mod.rs
+@@ -105,6 +105,7 @@
+     /// True when Tier-2 timeline slicing physically removed the wake word prefix
+     /// before ASR so the post-wake command does not need to repeat the wake word (#261).
+     wake_sliced: bool,
++    early_wake_ack: bool,
+     enqueued_at: std::time::Instant,
+ }
+ 
+@@ -1656,6 +1657,7 @@
+             window_epoch,
+             control_only: false,
+             wake_sliced: false,
++            early_wake_ack: false,
+             enqueued_at: std::time::Instant::now(),
+         })
+         .await;
+--- a/crates/hm-core/src/voice/d2_tests.rs
++++ b/crates/hm-core/src/voice/d2_tests.rs
+@@ -119,6 +119,7 @@
+         window_epoch: 0,
+         control_only: false,
+         wake_sliced: false,
++        early_wake_ack: false,
+         ticket: crate::mic::CaptureProvenance::legacy(0),
+         enqueued_at: std::time::Instant::now(),
+     })
+@@ -193,6 +194,7 @@
+                             ticket: crate::mic::CaptureProvenance::chunk(old.clone(), 1280),
+                             control_only: false,
+                             wake_sliced: false,
++                            early_wake_ack: false,
+                             enqueued_at: std::time::Instant::now(),
+                         })
+                         .await
+--- a/crates/hm-core/src/voice/d3_tests.rs
++++ b/crates/hm-core/src/voice/d3_tests.rs
+@@ -457,6 +457,7 @@
+             window_epoch,
+             control_only: false,
+             wake_sliced: false,
++            early_wake_ack: false,
+             ticket: crate::mic::CaptureProvenance::legacy(0),
+             enqueued_at: std::time::Instant::now(),
+         }
+--- a/crates/hm-core/src/voice/takeover_tests.rs
++++ b/crates/hm-core/src/voice/takeover_tests.rs
+@@ -227,6 +227,7 @@
+             window_epoch: epoch,
+             control_only: false,
+             wake_sliced: false,
++            early_wake_ack: false,
+             ticket: crate::mic::CaptureProvenance::legacy(0),
+             enqueued_at: std::time::Instant::now(),
+         }
+--- a/crates/hm-core/src/voice/v2_tests.rs
++++ b/crates/hm-core/src/voice/v2_tests.rs
+@@ -37,6 +37,7 @@
+         window_epoch: 0,
+         control_only: false,
+         wake_sliced: false,
++        early_wake_ack: false,
+         ticket: crate::mic::CaptureProvenance::legacy(0),
+         enqueued_at: std::time::Instant::now(),
+     }
+@@ -707,6 +708,7 @@
+         window_epoch: 0,
+         control_only: false,
+         wake_sliced: false,
++        early_wake_ack: false,
+         enqueued_at: std::time::Instant::now(),
+     };
+ 
+@@ -767,6 +769,7 @@
+         window_epoch: 0,
+         control_only: false,
+         wake_sliced: false,
++        early_wake_ack: false,
+         enqueued_at: std::time::Instant::now(),
+     };
+ 
