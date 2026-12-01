@@ -21,7 +21,21 @@ function Select-WakeEvents($events, [long]$after) {
         $_.seq -gt $after -and $_.device -eq 'lx04-mate' -and $_.kind -in $kinds
     } | Select-Object seq,ts_ms,kind,reason,outcome,close_reason,duration_ms,played_ms,rms_dbfs,
         keyword,provenance,fed_ms,lag_ms,kws_tier,wake_dur_ms,max_gap_ms,l2_passed,self_heard,play_id,
-        pre_wake_speech_ms,open_speech_elapsed_ms
+        pre_wake_speech_ms,open_speech_elapsed_ms,phrase,skipped
+}
+function Select-CompletedCue($events, [long]$after) {
+    foreach ($completion in ($events | Where-Object {
+        $_.seq -gt $after -and $_.kind -eq 'wake_ack_settled' -and $_.outcome -eq 'finished' -and $_.phrase
+    })) {
+        # The deployed Core reports the phrase here without an ID. Include
+        # pre-trial submissions and leave repeated phrases unattributed when ambiguous.
+        $submissions = @($events | Where-Object {
+            $_.kind -eq 'wake_ack' -and !$_.skipped -and $_.phrase -ceq $completion.phrase -and
+            $_.seq -lt $completion.seq -and $_.ts_ms -le $completion.ts_ms -and
+            $_.ts_ms -ge $completion.ts_ms - 3000
+        })
+        if ($submissions.Count -eq 1 -and $submissions[0].seq -gt $after) { $completion }
+    }
 }
 function Invoke-Device {
     & $AdbPath -s $Device @args
@@ -50,6 +64,7 @@ try {
         $result.trials = @(
             for ($trial = 1; $trial -le $Trials; $trial++) {
                 $baseline = $latest
+                $beforeTrial = @(Select-WakeEvents $events 0)
                 $observed = [Collections.Generic.List[object]]::new()
                 $promptAt = [DateTimeOffset]::UtcNow
                 $timer = [Diagnostics.Stopwatch]::StartNew()
@@ -63,7 +78,7 @@ try {
                     $latest = $events[-1]
                 } while ($timer.Elapsed.TotalSeconds -lt $WindowSeconds)
                 $local = @($observed | Where-Object kind -eq 'keyword_wake')
-                $completed = @($observed | Where-Object { $_.kind -eq 'wake_ack_settled' -and $_.outcome -eq 'finished' })
+                $completed = @(Select-CompletedCue ($beforeTrial + $observed.ToArray()) $baseline.seq)
                 [pscustomobject]@{
                     trial = $trial
                     prompt_utc = $promptAt.ToString('o')
