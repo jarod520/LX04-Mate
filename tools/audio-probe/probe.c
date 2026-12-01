@@ -120,12 +120,14 @@ int main(int argc, char **argv) {
     const int actual_rate = AAudioStream_getSampleRate(stream);
     const int channels = AAudioStream_getChannelCount(stream);
     const int format = AAudioStream_getFormat(stream);
+    const int sharing = AAudioStream_getSharingMode(stream);
     printf("stream rate=%d channels=%d format=%d sharing=%d device=%d burst=%d capacity=%d\n",
-           actual_rate, channels, format, AAudioStream_getSharingMode(stream), AAudioStream_getDeviceId(stream),
+           actual_rate, channels, format, sharing, AAudioStream_getDeviceId(stream),
            AAudioStream_getFramesPerBurst(stream), AAudioStream_getBufferCapacityInFrames(stream));
     FILE *raw = NULL;
     int rc = 5;
-    if (actual_rate != rate || channels != wanted_channels || format != AAUDIO_FORMAT_PCM_I16) goto done;
+    if (actual_rate != rate || channels != wanted_channels || format != AAUDIO_FORMAT_PCM_I16 ||
+        (record && sharing != AAUDIO_SHARING_MODE_SHARED)) goto done;
     result = AAudioStream_requestStart(stream);
     printf("start result=%s (%d)\n", AAudio_convertResultToText(result), result);
     if (result != AAUDIO_OK) goto done;
