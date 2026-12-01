@@ -1,7 +1,8 @@
 param(
     [Parameter(Mandatory)][string]$AdbPath,
     [Parameter(Mandatory)][string]$Device,
-    [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]*$')][string]$Release
+    [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]*$')][string]$Release,
+    [string]$RecordedCase
 )
 $ErrorActionPreference = 'Stop'
 function Invoke-Device {
@@ -20,17 +21,23 @@ try {
     $httpPort = (Invoke-Device forward tcp:0 tcp:32689).Trim()
     $gatewayPort = (Invoke-Device forward tcp:0 tcp:32691).Trim()
     if ($httpPort -notmatch '^\d+$' -or $gatewayPort -notmatch '^\d+$') { throw 'Cannot establish ADB forwarding' }
-    # Run the binary directly so the release launcher cannot force on Silero for this synthetic input.
+    # Select Silero explicitly because the release launcher enables it for all inputs.
+    $silero = 'off'
+    if ($RecordedCase) {
+        $RecordedCase = (Resolve-Path -LiteralPath $RecordedCase).Path
+        $silero = "/data/adb/lx04-mate/releases/$Release/silero_vad.onnx"
+        Invoke-Device shell "test -s '$silero'"
+    }
     $setup = @"
 set -eu
 umask 077
 cd '$directory'
-export HM_DISCOVERY_DISABLE=1 HM_SILERO_VAD=off HM_DATA_DIR='$directory/data'
+export HM_DISCOVERY_DISABLE=1 HM_SILERO_VAD='$silero' HM_DATA_DIR='$directory/data'
 export HM_BIND=127.0.0.1:32689 HM_GATEWAY_BIND=127.0.0.1:32691
 /data/adb/lx04-mate/releases/$Release/hm-core.bin >core.log 2>&1 &
 core=`$!
 trap 'kill "`$core" 2>/dev/null || :; wait || :' EXIT
-for i in `$(seq 1 30); do
+for i in `$(seq 1 60); do
     [ ! -f done ] || exit 0
     kill -0 "`$core" || exit 1
     sleep 1
@@ -41,13 +48,15 @@ done
         & $adb -s $device shell $setup
         if ($LASTEXITCODE) { throw 'Isolated Core exited unexpectedly' }
     }
-    & $node "$PSScriptRoot/wake-guard-replay.mjs" $httpPort $gatewayPort
+    $replayArgs = @("$PSScriptRoot/wake-guard-replay.mjs", $httpPort, $gatewayPort)
+    if ($RecordedCase) { $replayArgs += $RecordedCase }
+    & $node @replayArgs
     if ($LASTEXITCODE) { throw 'Wake guard replay failed' }
 } finally {
     try {
         if ($job) {
             Invoke-Device shell "touch '$directory/done'"
-            if (!(Wait-Job $job -Timeout 32)) { throw 'Timed out waiting for isolated Core to exit' }
+            if (!(Wait-Job $job -Timeout 62)) { throw 'Timed out waiting for isolated Core to exit' }
         }
         Invoke-Device shell "test ! -L '$directory' && test `$(readlink -f '$directory') = '$directory' && rm -r -- '$directory'"
         if ($job) { Receive-Job $job -AutoRemoveJob -Wait }

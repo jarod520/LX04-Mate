@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import net from 'node:net';
+import { readFile } from 'node:fs/promises';
+import { resolve, dirname } from 'node:path';
 import { createInterface } from 'node:readline';
 import { setTimeout as delay } from 'node:timers/promises';
 
-const [httpPort, gatewayPort] = process.argv.slice(2).map(Number);
+const [httpPort, gatewayPort, recordedCase] = process.argv.slice(2);
 const base = `http://127.0.0.1:${httpPort}/api/v0`;
 const device = 'lx04-mate';
 const blockMs = 80;
@@ -30,7 +32,7 @@ for (let attempt = 0; ; attempt++) {
     }
 }
 
-const socket = net.createConnection({ port: gatewayPort, host: '127.0.0.1' });
+const socket = net.createConnection({ port: Number(gatewayPort), host: '127.0.0.1' });
 const lines = createInterface({ input: socket });
 const send = frame => socket.write(`${JSON.stringify(frame)}\n`);
 let seq = 0;
@@ -64,6 +66,50 @@ async function replay(speechBlocks) {
     return rows;
 }
 
+async function replayRecording(path) {
+    const recording = JSON.parse(await readFile(path, 'utf8'));
+    const pcm = await readFile(resolve(dirname(path), recording.pcm));
+    assert(pcm.length > 0 && pcm.length % 2 === 0, 'Expected mono 16-bit PCM');
+    const response = await fetch(`${base}/mode/${device}`, {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ wake_ack: { enabled: false }, proactive_asr_wake: false }),
+        signal: AbortSignal.timeout(2000),
+    });
+    assert(response.ok, `Mode update returned HTTP ${response.status}`);
+    const candidates = [...recording.keywords].sort((a, b) => a.fed_ms - b.fed_ms);
+    assert(candidates.every(event => Number.isFinite(event.fed_ms) && event.fed_ms > 0 &&
+        event.fed_ms <= pcm.length * 1000 / (2 * sampleRate)), 'Invalid keyword feed position');
+    let next = 0;
+    for (let offset = 0; offset < pcm.length; offset += silence.length) {
+        const chunk = pcm.subarray(offset, offset + silence.length);
+        send({ type: 'audio_chunk', device, ts: Date.now(), seq: ++seq,
+            pcm_b64: chunk.length === silence.length ? chunk.toString('base64') :
+                Buffer.concat([chunk, silence.subarray(chunk.length)]).toString('base64'),
+            format: 's16le', sample_rate: sampleRate, channels: 1, layout: 'mono' });
+        await delay(blockMs);
+        const fedMs = (offset + chunk.length) * 1000 / (2 * sampleRate);
+        while (next < candidates.length && candidates[next].fed_ms <= fedMs) {
+            const event = candidates[next++];
+            send({ type: 'keyword', device, ts: Date.now(), seq: ++seq, keyword: event.keyword,
+                fed_ms: event.fed_ms, rms_dbfs: -64, lag_ms: event.lag_ms, kws_tier: event.tier,
+                wake_dur_ms: event.wake_dur_ms, max_gap_ms: event.max_gap_ms, l2_passed: event.l2_passed });
+        }
+    }
+    await delay(300);
+    const mic = (await get('mode')).devices.find(item => item.device === device)?.mic;
+    assert.equal(mic?.vad?.endpoint?.kind, 'silero', 'The isolated Core must use Silero');
+    assert(mic.vad.endpoint.stats.frames > 0, 'Silero did not process the recording');
+    const keep = new Set(['keyword_source', 'keyword_wake', 'kws_suspect_wake_dropped',
+        'mic_speech_started', 'mic_segment_closed']);
+    const events = (await get('voice/log')).events.filter(event => event.device === device && keep.has(event.kind));
+    assert.equal(events.filter(event => event.kind === 'keyword_source').length, candidates.length);
+    console.log(JSON.stringify({ samples: pcm.length / 2, events: events.map(event => ({
+        kind: event.kind, fed_ms: event.fed_ms, reason: event.reason, duration_ms: event.duration_ms,
+        open_speech_elapsed_ms: event.open_speech_elapsed_ms, pre_wake_speech_ms: event.pre_wake_speech_ms,
+    })) }));
+}
+
 try {
     await once(socket, 'connect', { signal: AbortSignal.timeout(3000) });
     const greeting = once(lines, 'line', { signal: AbortSignal.timeout(3000) });
@@ -74,16 +120,20 @@ try {
     send({ type: 'mic_report', device, active: true, layout: 'mono', sample_rate: sampleRate,
         channels: 1, detail: 'synthetic' });
 
-    const rejected = await replay(26);
-    const drop = rejected.find(event => event.kind === 'kws_suspect_wake_dropped');
-    assert.equal(drop?.reason, 'mid_segment_wake_trigger');
-    assert.equal(drop.open_speech_elapsed_ms, 2080);
-    assert.equal(drop.pre_wake_speech_ms, 1213);
-    assert(!rejected.some(event => event.kind === 'keyword_wake'), 'The rejected case opened a wake');
+    if (recordedCase) {
+        await replayRecording(recordedCase);
+    } else {
+        const rejected = await replay(26);
+        const drop = rejected.find(event => event.kind === 'kws_suspect_wake_dropped');
+        assert.equal(drop?.reason, 'mid_segment_wake_trigger');
+        assert.equal(drop.open_speech_elapsed_ms, 2080);
+        assert.equal(drop.pre_wake_speech_ms, 1213);
+        assert(!rejected.some(event => event.kind === 'keyword_wake'), 'The rejected case opened a wake');
 
-    const admitted = await replay(10);
-    assert(admitted.some(event => event.kind === 'keyword_wake'), 'The short case did not open a wake');
-    assert(admitted.some(event => event.kind === 'kws_bare_wake_confirmed'), 'The short case did not confirm bare wake');
+        const admitted = await replay(10);
+        assert(admitted.some(event => event.kind === 'keyword_wake'), 'The short case did not open a wake');
+        assert(admitted.some(event => event.kind === 'kws_bare_wake_confirmed'), 'The short case did not confirm bare wake');
+    }
 } finally {
     lines.close();
     socket.destroy();
