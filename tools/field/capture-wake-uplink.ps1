@@ -4,6 +4,7 @@ param(
     [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]*$')][string]$Release,
     [Parameter(Mandatory)][string]$OutputDirectory,
     [string]$GatewayPath,
+    [string]$CorePath,
     [ValidateRange(30, 120)][int]$Seconds = 60
 )
 $ErrorActionPreference = 'Stop'
@@ -30,6 +31,13 @@ try {
         Invoke-Device push (Resolve-Path -LiteralPath $GatewayPath).Path "$temp/gateway"
         $installGateway = "test -s '$temp/gateway'"
     }
+    $core = "$bundle/hm-core"
+    if ($CorePath) {
+        $core = "$temp/hm-core.bin"
+        Invoke-Device shell "test -s '$bundle/silero_vad.onnx'"
+        Invoke-Device push (Resolve-Path -LiteralPath $CorePath).Path $core
+        Invoke-Device shell "chmod 700 '$core'"
+    }
     $setup = @"
 set -eu
 umask 077
@@ -40,7 +48,8 @@ for name in hm-kws libonnxruntime.so libsherpa-onnx-c-api.so model run.sh; do
 done
 cp '$bundle/kws/kw.txt' '$temp/kws/kw.txt'
 temp=$temp
-core=$bundle/hm-core
+core=$core
+export HM_SILERO_VAD="$bundle/silero_vad.onnx"
 seconds=$Seconds
 capture_snapshots=0
 wake_trace=1
