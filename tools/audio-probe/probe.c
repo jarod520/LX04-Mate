@@ -4,6 +4,7 @@
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -88,7 +89,14 @@ static int64_t monotonic_ns(void) {
 }
 
 int main(int argc, char **argv) {
-    const int record = argc == 3 && !strcmp(argv[1], "input-record");
+    const int record = (argc == 3 || argc == 4) && !strcmp(argv[1], "input-record");
+    int record_seconds = 20;
+    if (record && argc == 4) {
+        char *end;
+        const long seconds = strtol(argv[3], &end, 10);
+        if (*end || seconds < 20 || seconds > 180) return 2;
+        record_seconds = (int)seconds;
+    }
     if (!record && (argc != 2 || (strcmp(argv[1], "input") && strcmp(argv[1], "input3") && strcmp(argv[1], "output") && strcmp(argv[1], "input-align") && strcmp(argv[1], "output-noise") && strcmp(argv[1], "input-aec") && strcmp(argv[1], "output-aec") && strcmp(argv[1], "input-coexist") && strcmp(argv[1], "cue")))) return 2;
     const double tone_peak = !strcmp(argv[1], "cue") ? 8192.0 : 850.0;
     const int input = strncmp(argv[1], "input", 5) == 0;
@@ -137,10 +145,10 @@ int main(int argc, char **argv) {
             perror("open recording");
             goto done;
         }
-        printf("CAPTURE_READY seconds=20 channels=3 rate=16000\n");
+        printf("CAPTURE_READY seconds=%d channels=3 rate=16000\n", record_seconds);
         fflush(stdout);
     }
-    const int target = rate * (record ? 20 : input ? (coexist ? 30 : aec_input ? 12 : 3) : (aec_output ? 10 : 2));
+    const int target = rate * (record ? record_seconds : input ? (coexist ? 30 : aec_input ? 12 : 3) : (aec_output ? 10 : 2));
     const int block = rate / 50;
     const int ramp = rate / 40;
     int16_t samples[960 * 3];
@@ -200,7 +208,7 @@ int main(int argc, char **argv) {
                 }
             }
         }
-        if (record) {
+        if (record && record_seconds == 20) {
             const int prompt_seconds[] = {5, 9, 13};
             for (size_t i = 0; i < sizeof(prompt_seconds) / sizeof(prompt_seconds[0]); i++) {
                 const int marker_frame = rate * prompt_seconds[i];

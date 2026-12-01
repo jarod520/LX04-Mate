@@ -125,6 +125,10 @@ int main(int argc, char **argv) {
         atomic_fetch_add(&submitted_frames, sizeof(frame) / (3 * sizeof(frame[0])));
         feed(input);
         ++input_blocks;
+        if (drain_full && input_blocks % 500 == 0) {
+            fprintf(stderr, "checkpoint submitted=%u emitted=%u\n",
+                    atomic_load(&submitted_frames), atomic_load(&output_bytes) / 2);
+        }
         if (!live_fifo) usleep(20000);
     }
     const int input_ok = bytes == 0 && !ferror(in) && input_blocks > 0;
