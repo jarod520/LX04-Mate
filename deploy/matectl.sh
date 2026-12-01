@@ -4,6 +4,7 @@ umask 077
 root=/data/adb/lx04-mate
 ctl=$root/matectl
 hook=/data/adb/service.d/lx04-mate.sh
+pin=$root/xiaoai-pinned
 
 fail() { printf '%s\n' "$*" >&2; exit 1; }
 valid_id() { case "$1" in ''|.*|*[!A-Za-z0-9._-]*) return 1;; esac; }
@@ -279,7 +280,20 @@ flock -x 9
 case "$command" in
     publish) require_no_ota; publish_release "${2:-}" ;;
     activate) require_no_ota; activate_release "${2:-}" ;;
-    start) recover_ota; start_service ;;
+    start)
+        recover_ota
+        if [ ! -f "$pin" ]; then start_service; fi
+        ;;
+    pin-xiaoai)
+        require_no_ota
+        : > "$pin"
+        stop_service
+        ;;
+    resume)
+        recover_ota
+        start_service
+        rm -f "$pin"
+        ;;
     stop) stop_service ;;
     ota-update) update_ota "${2:-}" ;;
     ota-apply) apply_ota "${2:-}" ;;
@@ -287,6 +301,7 @@ case "$command" in
         if [ -f "$root/active" ]; then printf 'release=%s\n' "$(cat "$root/active")"; fi
         if running; then printf 'running=%s\n' "$pid"; else printf 'stopped\n'; fi
         if [ -f "$hook" ]; then printf 'boot=enabled\n'; else printf 'boot=disabled\n'; fi
+        if [ -f "$pin" ]; then printf 'mode=xiaoai-pinned\n'; fi
         ;;
     enable-boot)
         [ -f "$root/active" ] || fail 'activate a release first'
@@ -302,7 +317,7 @@ case "$command" in
             rm "$hook"
         fi
         ;;
-    *) fail 'usage: matectl {publish RELEASE|activate RELEASE|start|stop|status|enable-boot|disable-boot|ota-update TAG|ota-apply DOWNLOAD_DIRECTORY}';;
+    *) fail 'usage: matectl {publish RELEASE|activate RELEASE|start|stop|pin-xiaoai|resume|status|enable-boot|disable-boot|ota-update TAG|ota-apply DOWNLOAD_DIRECTORY}';;
 esac
 }
 manage "$@" 9>"$root/manage.lock"

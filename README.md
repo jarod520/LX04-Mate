@@ -46,6 +46,7 @@ adb -s <ADB序列号> shell /data/adb/lx04-mate/matectl status
 Core 管理端口为 `127.0.0.1:31889`，网关端口为 `127.0.0.1:31891`。使用临时 `adb forward` 配置上游公网 API。如需开机自启动，执行 `matectl enable-boot` 安装 LX04 Mate 的 Magisk 启动脚本。设备日志位于 `/data/adb/lx04-mate/core.log` 和 `/data/adb/lx04-mate/gateway.log`。就绪检查包括 Core 的 `/api/v0/status` 返回 HTTP 200，以及网关日志中的握手与 `sidecar ready`。Silero 版还应在 `/api/v0/mode` 的 `devices[].mic.vad.endpoint` 显示 `kind: silero`，并随采集递增推理帧数。
 
 版本回滚按 `matectl stop`、`matectl activate 旧版本号`、`matectl start` 顺序操作。版本共用 `/data/adb/lx04-mate/data` 和 `gateway-state`，遇到跨 Core 数据结构版本的升级，先独立备份这两个目录。停用时依次执行 `matectl disable-boot` 和 `matectl stop`。
+`matectl pin-xiaoai` 停止 Mate，并保存只使用原厂小爱的状态。已有自启钩子调用 `matectl start` 时会读取该状态。用 `matectl resume` 恢复 Mate。已运行的新版中键监听器会在双击时识别该状态并调用 `resume`。语音口令到管理器的调用和实体中键仍待联测。
 
 需要可恢复地卸下整套 Mate 时，先停用自启并停止服务。确认 `/data/adb/service.d/lx04-mate.sh` 已移除后，可将 `/data/adb/lx04-mate` 改名为同一分区下的保留目录。恢复时将目录改回原名，用 `matectl status` 检查版本，再按原设置决定是否启动和启用自启。保留目录含云 API 凭据和对话数据，应保留原目录权限。该流程已在开发机验证，目录恢复后版本、停止状态和 XiaoNexus 四个 PID 与操作前一致。
 

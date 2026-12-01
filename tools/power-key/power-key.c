@@ -97,12 +97,14 @@ static int toggle(void) {
     if (!status) return -1;
     char line[128];
     const char *command = NULL;
+    bool pinned = false;
     while (fgets(line, sizeof(line), status)) {
         if (!strcmp(line, "stopped\n")) command = MATECTL " start";
         if (!strncmp(line, "running=", 8)) command = MATECTL " stop";
+        if (!strcmp(line, "mode=xiaoai-pinned\n")) pinned = true;
     }
     if (pclose(status) != 0 || !command) return -1;
-    return system(command);
+    return system(pinned ? MATECTL " resume" : command);
 }
 
 int main(int argc, char **argv) {
