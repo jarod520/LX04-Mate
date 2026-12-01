@@ -31,15 +31,16 @@ try {
     if ($PSBoundParameters.ContainsKey('AfterSequence')) {
         if ($latest.core_epoch -ne $CoreEpoch -or $latest.seq -lt $AfterSequence) { throw 'Core restarted after the baseline' }
         if ($AfterSequence -notin $events.seq) { throw 'The baseline is no longer in the voice log' }
-        $kinds = 'mic_segment_closed','mic_transcript_source','mic_ignored_unwoken','keyword_source',
+        $kinds = 'mic_speech_started','mic_segment_closed','mic_transcript_source','mic_ignored_unwoken','keyword_source',
             'keyword_wake','keyword_ignored','asr_wake_admitted','kws_bare_wake_confirmed',
-            'kws_suspect_wake_dropped','wake_ack_settled','play_finished'
+            'kws_suspect_wake_dropped','wake_ack','wake_ack_settled','play_finished'
         $result.events = @($events | Where-Object {
             $_.seq -gt $AfterSequence -and $_.device -eq 'lx04-mate' -and $_.kind -in $kinds
         } | Select-Object seq,ts_ms,kind,reason,outcome,close_reason,duration_ms,played_ms,rms_dbfs,
-            l2_passed,pre_wake_speech_ms,open_speech_elapsed_ms)
+            keyword,provenance,fed_ms,lag_ms,kws_tier,wake_dur_ms,max_gap_ms,l2_passed,self_heard,play_id,
+            pre_wake_speech_ms,open_speech_elapsed_ms)
     }
-    [pscustomobject]$result | ConvertTo-Json -Depth 5
+    [pscustomobject]$result | ConvertTo-Json -Depth 8
 } finally {
     Invoke-Device forward --remove "tcp:$port"
 }
