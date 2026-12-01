@@ -6,12 +6,19 @@
 #include <unistd.h>
 
 static _Atomic unsigned calls, output_bytes, wake_callbacks, submitted_frames;
+static _Atomic unsigned wake_standard, wake_suspect;
 static FILE *out;
 static void ignore_event(void *ctx, const void *data) { (void)ctx; (void)data; }
 static int wakeup(void *ctx, const void *data, int kind) {
     (void)ctx;
     if (data) {
         ++wake_callbacks;
+        // MiVpmService sends nonzero kinds through its suspect notification path.
+        if (kind == 0) {
+            ++wake_standard;
+        } else {
+            ++wake_suspect;
+        }
         fprintf(stderr, "stock_wakeup_callback kind=%d submitted_frames=%u\n",
                 kind, atomic_load(&submitted_frames));
     }
@@ -102,7 +109,8 @@ int main(int argc, char **argv) {
     const unsigned blocks = atomic_load(&calls);
     const unsigned emitted = atomic_load(&output_bytes);
     fprintf(stderr, "input_blocks=%u callbacks=%u bytes=%u\n", input_blocks, blocks, emitted);
-    fprintf(stderr, "stock_wakeup_callbacks=%u\n", atomic_load(&wake_callbacks));
+    fprintf(stderr, "stock_wakeup_callbacks=%u standard=%u suspect=%u\n",
+            atomic_load(&wake_callbacks), atomic_load(&wake_standard), atomic_load(&wake_suspect));
     if (!input_ok || !blocks) return 4;
     stop();
     release();
