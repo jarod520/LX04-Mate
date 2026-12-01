@@ -1,43 +1,47 @@
+[CmdletBinding(DefaultParameterSetName = 'Release')]
 param(
     [Parameter(Mandatory)][string]$AdbPath,
     [Parameter(Mandatory)][string]$Device,
-    [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]*$')][string]$Release,
-    [Parameter(Mandatory)][string]$Core,
-    [Parameter(Mandatory)][string]$Gateway,
-    [Parameter(Mandatory)][string]$KwsDir,
-    [string]$SileroModel,
-    [string]$WebDist,
-    [string]$PowerKeyWatcher,
-    [string]$OtaBinary,
-    [string]$OtaPublicKey,
-    [switch]$ExperimentalPlaybackGain,
-    [ValidateSet(1, 8, 16, 32, 64)][int]$ExperimentalAecGain
+    [Parameter(Mandatory, ParameterSetName = 'Release')][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]*$')][string]$Release,
+    [Parameter(Mandatory, ParameterSetName = 'Release')][string]$Core,
+    [Parameter(Mandatory, ParameterSetName = 'Release')][string]$Gateway,
+    [Parameter(Mandatory, ParameterSetName = 'Release')][string]$KwsDir,
+    [Parameter(ParameterSetName = 'Release')][string]$SileroModel,
+    [Parameter(ParameterSetName = 'Release')][string]$WebDist,
+    [Parameter(ParameterSetName = 'Release')][string]$PowerKeyWatcher,
+    [Parameter(Mandatory, ParameterSetName = 'OtaOnly')][switch]$OtaOnly,
+    [Parameter(Mandatory, ParameterSetName = 'OtaOnly')][Parameter(ParameterSetName = 'Release')][string]$OtaBinary,
+    [Parameter(Mandatory, ParameterSetName = 'OtaOnly')][Parameter(ParameterSetName = 'Release')][string]$OtaPublicKey,
+    [Parameter(ParameterSetName = 'Release')][switch]$ExperimentalPlaybackGain,
+    [Parameter(ParameterSetName = 'Release')][ValidateSet(1, 8, 16, 32, 64)][int]$ExperimentalAecGain
 )
 $ErrorActionPreference = 'Stop'
 function Invoke-MateAdb {
     & $AdbPath -s $Device @args
     if ($LASTEXITCODE -ne 0) { throw 'ADB command failed' }
 }
-$Core = (Resolve-Path -LiteralPath $Core).Path
-$Gateway = (Resolve-Path -LiteralPath $Gateway).Path
-$KwsDir = (Resolve-Path -LiteralPath $KwsDir).Path
-if ($SileroModel) {
-    $SileroModel = (Resolve-Path -LiteralPath $SileroModel).Path
-    $expectedHash = '9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6'
-    if ((Get-FileHash -LiteralPath $SileroModel -Algorithm SHA256).Hash -ne $expectedHash) {
-        throw 'Silero model SHA-256 does not match the supported model'
+if (!$OtaOnly) {
+    $Core = (Resolve-Path -LiteralPath $Core).Path
+    $Gateway = (Resolve-Path -LiteralPath $Gateway).Path
+    $KwsDir = (Resolve-Path -LiteralPath $KwsDir).Path
+    if ($SileroModel) {
+        $SileroModel = (Resolve-Path -LiteralPath $SileroModel).Path
+        $expectedHash = '9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6'
+        if ((Get-FileHash -LiteralPath $SileroModel -Algorithm SHA256).Hash -ne $expectedHash) {
+            throw 'Silero model SHA-256 does not match the supported model'
+        }
     }
-}
-if ($WebDist) {
-    $WebDist = (Resolve-Path -LiteralPath $WebDist).Path
-    if (!(Test-Path -LiteralPath "$WebDist/index.html" -PathType Leaf) -or
-        !(Test-Path -LiteralPath "$WebDist/assets" -PathType Container)) {
-        throw 'WebDist must contain the built console index.html and assets directory'
+    if ($WebDist) {
+        $WebDist = (Resolve-Path -LiteralPath $WebDist).Path
+        if (!(Test-Path -LiteralPath "$WebDist/index.html" -PathType Leaf) -or
+            !(Test-Path -LiteralPath "$WebDist/assets" -PathType Container)) {
+            throw 'WebDist must contain the built console index.html and assets directory'
+        }
+        . "$PSScriptRoot/web-assets.ps1"
+        Assert-MateWebAssets $WebDist
     }
-    . "$PSScriptRoot/web-assets.ps1"
-    Assert-MateWebAssets $WebDist
+    if ($PowerKeyWatcher) { $PowerKeyWatcher = (Resolve-Path -LiteralPath $PowerKeyWatcher).Path }
 }
-if ($PowerKeyWatcher) { $PowerKeyWatcher = (Resolve-Path -LiteralPath $PowerKeyWatcher).Path }
 if ([bool]$OtaBinary -ne [bool]$OtaPublicKey) { throw 'Supply OtaBinary and OtaPublicKey together' }
 if ($OtaBinary) {
     $OtaBinary = (Resolve-Path -LiteralPath $OtaBinary).Path
@@ -53,10 +57,14 @@ if ($OtaBinary) {
     }
 }
 $root = '/data/adb/lx04-mate'
-$stage = "$root/incoming/$Release"
+$stageName = if ($OtaOnly) { 'ota-tools-' + [guid]::NewGuid().ToString('N') } else { $Release }
+$stage = "$root/incoming/$stageName"
 Invoke-MateAdb shell '[ "$(id -u)" = 0 ] && [ "$(getprop ro.product.model)" = LX04 ]'
-$payload = @($Core, $Gateway, $KwsDir, $SileroModel, $WebDist, $PowerKeyWatcher, $OtaBinary, $OtaPublicKey,
-    "$PSScriptRoot/core-options.sh", "$PSScriptRoot/gateway-options.sh", "$PSScriptRoot/matectl.sh", "$PSScriptRoot/boot.sh")
+$payload = @($OtaBinary, $OtaPublicKey, "$PSScriptRoot/matectl.sh")
+if (!$OtaOnly) {
+    $payload += @($Core, $Gateway, $KwsDir, $SileroModel, $WebDist, $PowerKeyWatcher,
+            "$PSScriptRoot/core-options.sh", "$PSScriptRoot/gateway-options.sh", "$PSScriptRoot/boot.sh")
+}
 $requiredKiB = 0L
 foreach ($path in $payload | Where-Object { $_ }) {
     $item = Get-Item -LiteralPath $path
@@ -76,45 +84,51 @@ $availableBlocks = [long]$Matches[1]
 $blockSize = [long]$Matches[2]
 $availableKiB = [long][Math]::Floor(($availableBlocks * $blockSize) / 1024)
 if ($availableKiB -lt $requiredKiB) {
-    throw "Insufficient space on /data for $Release (available $availableKiB KiB, payload estimate $requiredKiB KiB)"
+    throw "Insufficient space on /data for $stageName (available $availableKiB KiB, payload estimate $requiredKiB KiB)"
 }
-Invoke-MateAdb shell "umask 077; mkdir -p '$root/releases' '$root/incoming' && test ! -e '$root/releases/$Release' && mkdir '$stage'"
+if ($OtaOnly) {
+    Invoke-MateAdb shell "umask 077; test -s '$root/active' && mkdir -p '$root/incoming' && mkdir '$stage'"
+} else {
+    Invoke-MateAdb shell "umask 077; mkdir -p '$root/releases' '$root/incoming' && test ! -e '$root/releases/$Release' && mkdir '$stage'"
+}
 try {
-    if ($SileroModel -or $WebDist) {
-        Invoke-MateAdb push $Core "$stage/hm-core.bin"
-        Invoke-MateAdb push "$PSScriptRoot/core-options.sh" "$stage/hm-core"
-        Invoke-MateAdb shell "/system/bin/sh -n '$stage/hm-core' && chmod 700 '$stage/hm-core.bin'"
-        if ($SileroModel) {
-            Invoke-MateAdb push $SileroModel "$stage/silero_vad.onnx"
-            Invoke-MateAdb shell "chmod 600 '$stage/silero_vad.onnx' && '$stage/hm-core.bin' --version | grep -q '(vad silero)'"
+    if (!$OtaOnly) {
+        if ($SileroModel -or $WebDist) {
+            Invoke-MateAdb push $Core "$stage/hm-core.bin"
+            Invoke-MateAdb push "$PSScriptRoot/core-options.sh" "$stage/hm-core"
+            Invoke-MateAdb shell "/system/bin/sh -n '$stage/hm-core' && chmod 700 '$stage/hm-core.bin'"
+            if ($SileroModel) {
+                Invoke-MateAdb push $SileroModel "$stage/silero_vad.onnx"
+                Invoke-MateAdb shell "chmod 600 '$stage/silero_vad.onnx' && '$stage/hm-core.bin' --version | grep -q '(vad silero)'"
+            }
+            if ($WebDist) {
+                Invoke-MateAdb push $WebDist "$stage/web"
+                Invoke-MateAdb shell "test -s '$stage/web/index.html' && test -d '$stage/web/assets'"
+            }
+        } else {
+            Invoke-MateAdb push $Core "$stage/hm-core"
         }
-        if ($WebDist) {
-            Invoke-MateAdb push $WebDist "$stage/web"
-            Invoke-MateAdb shell "test -s '$stage/web/index.html' && test -d '$stage/web/assets'"
+        if ($ExperimentalPlaybackGain -or $ExperimentalAecGain) {
+            Invoke-MateAdb push $Gateway "$stage/lx04-mate-gateway.bin"
+            Invoke-MateAdb push "$PSScriptRoot/gateway-options.sh" "$stage/lx04-mate-gateway"
+            if ($ExperimentalPlaybackGain) {
+                Invoke-MateAdb shell "touch '$stage/gateway-playback-gain' && chmod 600 '$stage/gateway-playback-gain'"
+            }
+            if ($ExperimentalAecGain) {
+                Invoke-MateAdb shell "printf '%s\n' '$ExperimentalAecGain' > '$stage/gateway-aec-gain' && chmod 600 '$stage/gateway-aec-gain'"
+            }
+            Invoke-MateAdb shell "/system/bin/sh -n '$stage/lx04-mate-gateway' && chmod 700 '$stage/lx04-mate-gateway.bin'"
+        } else {
+            Invoke-MateAdb push $Gateway "$stage/lx04-mate-gateway"
         }
-    } else {
-        Invoke-MateAdb push $Core "$stage/hm-core"
+        if ($PowerKeyWatcher) {
+            Invoke-MateAdb push $PowerKeyWatcher "$stage/lx04-power-key"
+            Invoke-MateAdb shell "chmod 700 '$stage/lx04-power-key' && '$stage/lx04-power-key' --self-test"
+        }
+        Invoke-MateAdb push $KwsDir "$stage/kws"
+        Invoke-MateAdb push "$PSScriptRoot/boot.sh" "$stage/boot.sh"
     }
-    if ($ExperimentalPlaybackGain -or $ExperimentalAecGain) {
-        Invoke-MateAdb push $Gateway "$stage/lx04-mate-gateway.bin"
-        Invoke-MateAdb push "$PSScriptRoot/gateway-options.sh" "$stage/lx04-mate-gateway"
-        if ($ExperimentalPlaybackGain) {
-            Invoke-MateAdb shell "touch '$stage/gateway-playback-gain' && chmod 600 '$stage/gateway-playback-gain'"
-        }
-        if ($ExperimentalAecGain) {
-            Invoke-MateAdb shell "printf '%s\n' '$ExperimentalAecGain' > '$stage/gateway-aec-gain' && chmod 600 '$stage/gateway-aec-gain'"
-        }
-        Invoke-MateAdb shell "/system/bin/sh -n '$stage/lx04-mate-gateway' && chmod 700 '$stage/lx04-mate-gateway.bin'"
-    } else {
-        Invoke-MateAdb push $Gateway "$stage/lx04-mate-gateway"
-    }
-    if ($PowerKeyWatcher) {
-        Invoke-MateAdb push $PowerKeyWatcher "$stage/lx04-power-key"
-        Invoke-MateAdb shell "chmod 700 '$stage/lx04-power-key' && '$stage/lx04-power-key' --self-test"
-    }
-    Invoke-MateAdb push $KwsDir "$stage/kws"
     Invoke-MateAdb push "$PSScriptRoot/matectl.sh" "$stage/matectl"
-    Invoke-MateAdb push "$PSScriptRoot/boot.sh" "$stage/boot.sh"
     if ($OtaBinary) {
         Invoke-MateAdb push $OtaBinary "$stage/lx04-ota"
         Invoke-MateAdb push $OtaPublicKey "$stage/ota.pub"
@@ -124,30 +138,34 @@ set -eu
 umask 077
 root=@ROOT@
 stage=@STAGE@
+ota_only=@OTA_ONLY@
 /system/bin/sh -n "$stage/matectl"
-/system/bin/sh -n "$stage/boot.sh"
+if [ -f "$stage/boot.sh" ]; then /system/bin/sh -n "$stage/boot.sh"; fi
 install_manager() {
-    flock -x 9
     if [ -e "$root/matectl" ]; then
         if cmp -s "$stage/matectl" "$root/matectl"; then return 0; fi
         [ ! -e "$root/ota.pending" ] || { echo 'OTA recovery required' >&2; exit 1; }
         installed=$(sha256sum "$root/matectl")
         case "${installed%% *}" in
-            3e794796b49a0c1b9cfe1bf1220fa68a92a8436acddd7ec381feb56165357eeb|551491eadda71703936ae3339e31fdf9819ace60ae3544bdfb25416853a20ab7|5e7a1e5bf14e73856c8de43acb5813b6a9f1fd176c4d235788c51f55f301fc77|f25abf5b737c773b042f236257058d73944e62842c239ee108caad2098c62e3b) ;;
+            3e794796b49a0c1b9cfe1bf1220fa68a92a8436acddd7ec381feb56165357eeb|551491eadda71703936ae3339e31fdf9819ace60ae3544bdfb25416853a20ab7|5e7a1e5bf14e73856c8de43acb5813b6a9f1fd176c4d235788c51f55f301fc77|f25abf5b737c773b042f236257058d73944e62842c239ee108caad2098c62e3b|40c431fd8966bd371441ee6742b5179827a18395581bd81fbb544285b6aeece3) ;;
             *) echo 'Installed matectl differs from the supported legacy manager' >&2; exit 1 ;;
         esac
     fi
     chmod 700 "$stage/matectl"
     mv "$stage/matectl" "$root/matectl"
 }
-provision_ota() {
-    flock -x 9
+check_ota_key() {
     [ -f "$stage/ota.pub" ] || return 0
     [ ! -e "$root/ota.pending" ] || { echo 'OTA recovery required' >&2; exit 1; }
     if [ -e "$root/ota.pub" ]; then
         existing_key=$(cat "$root/ota.pub")
         staged_key=$(cat "$stage/ota.pub")
         [ "$existing_key" = "$staged_key" ] || { echo 'Installed OTA public key differs' >&2; exit 1; }
+    fi
+}
+provision_ota() {
+    [ -f "$stage/ota.pub" ] || return 0
+    if [ -e "$root/ota.pub" ]; then
         rm "$stage/ota.pub"
     else
         chmod 600 "$stage/ota.pub"
@@ -156,23 +174,33 @@ provision_ota() {
     chmod 700 "$stage/lx04-ota"
     mv "$stage/lx04-ota" "$root/lx04-ota"
 }
+install_tools() {
+    flock -x 9
+    check_ota_key
+    install_manager
+    provision_ota
+}
 publish() {
 flock -x 7
+if [ "$ota_only" = true ]; then
+    test -s "$root/active"
+    install_tools 9>"$root/manage.lock"
+    return
+fi
 if [ -e "$root/boot.sh" ]; then
     cmp -s "$stage/boot.sh" "$root/boot.sh" || { echo 'Installed boot.sh differs' >&2; exit 1; }
 else
     chmod 700 "$stage/boot.sh"
     mv "$stage/boot.sh" "$root/boot.sh"
 fi
-install_manager 9>"$root/manage.lock"
-provision_ota 9>"$root/manage.lock"
+install_tools 9>"$root/manage.lock"
 rm -f "$stage/matectl" "$stage/boot.sh"
 "$root/matectl" publish @RELEASE@
 }
 publish 7>"$root/install.lock"
 '@
     $install = $install.Replace("`r`n", "`n")
-    Invoke-MateAdb shell $install.Replace('@ROOT@', $root).Replace('@STAGE@', $stage).Replace('@RELEASE@', $Release)
+    Invoke-MateAdb shell $install.Replace('@ROOT@', $root).Replace('@STAGE@', $stage).Replace('@RELEASE@', $Release).Replace('@OTA_ONLY@', ([string][bool]$OtaOnly).ToLowerInvariant())
 } finally {
     Invoke-MateAdb shell "rm -rf -- '$stage'"
 }

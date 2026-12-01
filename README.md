@@ -156,6 +156,13 @@ cargo build --locked --manifest-path deploy/ota/Cargo.toml --target-dir build/ot
 
 首次通过 ADB 安装时，可添加 `-OtaBinary <ARMv7 lx04-ota> -OtaPublicKey <公钥文件>` 配置设备信任。安装器接受重复配置同一公钥，并拒绝覆盖不同公钥。配置完成后，设备可独立执行更新。
 
+已有 LX04-Mate 的设备可以单独部署 OTA 运行工具和受信公钥，保留活动发行版、运行状态及自启配置。
+
+```powershell
+.\deploy\install.ps1 -AdbPath <adb.exe> -Device <IP:5555> -OtaOnly `
+    -OtaBinary <ARMv7-lx04-ota> -OtaPublicKey <项目发布公钥>
+```
+
 ```sh
 /data/adb/lx04-mate/matectl ota-update <GitHub标签>
 ```
