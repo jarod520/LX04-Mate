@@ -85,6 +85,12 @@ Core 管理端口为 `127.0.0.1:31889`，网关端口为 `127.0.0.1:31891`。使
 
 三档对照使用隔离实例和实机回读参数。每次收到 `READY` 后，在提示的方向只说一次「你好高达」。正面和侧面使用同一距离，远讲记录距离。每档的电视和小爱播报对照使用同样的片段和窗口时长。
 
+在开发机上可重复执行段中唤醒回归。脚本用 Node.js 和 ADB 将合成 PCM 与指定的 VAD 判定送入隔离 Core，核对 1,213 ms 前置语音触发拦截，以及较短语音段中同一口令被接受。现场声学表现由上面的实机收音流程验收。
+
+```powershell
+./tools/field/wake-guard-replay.ps1 -AdbPath $adb -Device $device -Release field-wake-latency
+```
+
 ```powershell
 ./tools/field/kws-compare.ps1 -AdbPath $adb -Device $device `
     -Release field-living-room -Preset Standard -Condition Front -DistanceMeters 1 -Trials 5 -WindowSeconds 8
