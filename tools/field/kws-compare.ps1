@@ -89,7 +89,7 @@ done
         background=$Background; distance_m=if ($PSBoundParameters.ContainsKey('DistanceMeters')) { $DistanceMeters };
         speaker_volume=$baseline.speaker_volume; trials=$Trials; window_seconds=$WindowSeconds } | ConvertTo-Json -Compress
     $kinds = 'keyword_source','keyword_wake','keyword_stop','asr_wake_admitted',
-        'mic_segment_closed','mic_transcript_source','mic_ignored_unwoken'
+        'mic_segment_closed','mic_transcript_source','mic_ignored_unwoken','kws_suspect_wake_dropped'
     $results = [Collections.Generic.List[object]]::new()
     for ($trial = 1; $trial -le $Trials; $trial++) {
         $seen = [Collections.Generic.HashSet[long]]::new()
@@ -112,7 +112,7 @@ done
             }
             foreach ($event in $recent) {
                 if ($seen.Add([long]$event.seq) -and $event.device -eq 'lx04-mate' -and $event.kind -in $kinds) {
-                    $events.Add(($event | Select-Object seq,ts_ms,kind,provenance,rms_dbfs,kws_tier,wake_dur_ms,max_gap_ms,l2_passed,self_heard,duration_ms,close_reason,input_id,outcome))
+                    $events.Add(($event | Select-Object seq,ts_ms,kind,provenance,rms_dbfs,kws_tier,wake_dur_ms,max_gap_ms,l2_passed,self_heard,duration_ms,close_reason,input_id,outcome,reason,pre_wake_speech_ms,open_speech_elapsed_ms,lag_ms))
                 }
             }
             if ($recent.Count) { $lastEvent = $recent[-1] }
@@ -125,6 +125,9 @@ done
             asr_wakes=@($events | Where-Object kind -eq 'asr_wake_admitted').Count;
             speech_segments=@($events | Where-Object kind -eq 'mic_segment_closed').Count;
             ignored_unwoken=@($events | Where-Object kind -eq 'mic_ignored_unwoken').Count;
+            mid_segment_wake_drops=@($events | Where-Object {
+                $_.kind -eq 'kws_suspect_wake_dropped' -and $_.reason -eq 'mid_segment_wake_trigger'
+            }).Count;
             events=$events.ToArray() }
         $results.Add($result)
         $result | ConvertTo-Json -Depth 5 -Compress
@@ -141,6 +144,7 @@ done
         l2_failed_candidates=($results | Measure-Object l2_failed_candidates -Sum).Sum;
         asr_wakes=($results | Measure-Object asr_wakes -Sum).Sum;
         speech_segments=($results | Measure-Object speech_segments -Sum).Sum;
+        mid_segment_wake_drops=($results | Measure-Object mid_segment_wake_drops -Sum).Sum;
         missed_prompt_windows_with_speech=if ($positive) {
             @($results | Where-Object { $_.local_wakes -eq 0 -and $_.speech_segments -gt 0 }).Count
         }
