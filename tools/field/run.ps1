@@ -245,7 +245,29 @@ try {
     }
     $audioRows = @(Invoke-Lx04Adb shell "grep -E '^LX04 AAudio (input (interrupted )?frames=|output samples=|(input|output) [0-9]+Hz)|^\[aec\] LX04: two cancellers' /data/adb/lx04-mate/gateway.log || :")
     [pscustomobject]@{ audio_counters = $audioRows } | ConvertTo-Json -Compress
-    if ($WakeOnly) { return }
+    if ($WakeOnly) {
+        $timeline = @($events | Sort-Object seq)
+        $attempts = @($timeline | Where-Object kind -eq 'keyword_wake')
+        for ($i = 0; $i -lt $attempts.Count; $i++) {
+            $wake = $attempts[$i]
+            $nextWake = if ($i + 1 -lt $attempts.Count) { $attempts[$i + 1] }
+            $afterWake = @($timeline | Where-Object {
+                $_.seq -gt $wake.seq -and (!$nextWake -or $_.seq -lt $nextWake.seq)
+            })
+            $submitted = $afterWake | Where-Object { $_.kind -eq 'wake_ack' -and $_.phrase -and !$_.skipped } | Select-Object -First 1
+            $settled = $afterWake | Where-Object {
+                $submitted -and $_.seq -gt $submitted.seq -and $_.kind -eq 'wake_ack_after_keyword_window'
+            } | Select-Object -First 1
+            [pscustomobject]@{
+                local_wake_seq = $wake.seq
+                cue_submitted_ms = if ($submitted) { $submitted.ts_ms - $wake.ts_ms }
+                cue_finished_ms = if ($settled.ack -eq 'finished') { $settled.ts_ms - $wake.ts_ms }
+                cue_outcome = $settled.ack
+                cue_path = $settled.via
+            } | ConvertTo-Json -Compress
+        }
+        return
+    }
     # A canceled stream can report its play ID without ever emitting tts_streamed.
     $streamKinds = @('tts_streamed','tts_stream_closed_for_tools','tts_stream_closed_at_turn_end','tts_stream_cut_on_error')
     $playIds = @($events | Where-Object { $_.device -eq 'lx04-mate' -and $_.kind -in $streamKinds -and $_.play } | ForEach-Object { $_.play })
