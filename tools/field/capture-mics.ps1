@@ -1,12 +1,37 @@
 param(
     [Parameter(Mandatory)][string]$AdbPath,
     [Parameter(Mandatory)][string]$Device,
-    [Parameter(Mandatory)][string]$OutputDirectory
+    [Parameter(Mandatory)][string]$OutputDirectory,
+    [switch]$IncludeOemProcessed
 )
 $ErrorActionPreference = 'Stop'
 function Invoke-Device {
     & $AdbPath -s $Device @args
     if ($LASTEXITCODE -ne 0) { throw "ADB failed with exit code $LASTEXITCODE" }
+}
+function Get-OemProcessedPosition {
+    $query = @"
+set -eu
+pid=`$(pidof MiVpmService)
+for fd in /proc/`$pid/fd/*; do
+    path=`$(readlink "`$fd") || continue
+    case "`$path" in
+        /storage/emulated/0/vpm/wav/VpmService_processed_*.wav)
+            printf '%s %s %s ' "`$pid" "`${fd##*/}" "`$path"
+            stat -c '%i %s' "`$path"
+            ;;
+    esac
+done
+"@
+    $line = @(Invoke-Device shell ($query -replace "`r", ''))
+    $pattern = '^(\d+) (\d+) (/storage/emulated/0/vpm/wav/VpmService_processed_\d+\.wav) (\d+) (\d+)$'
+    if ($line.Count -ne 1 -or $line[0] -cnotmatch $pattern) {
+        throw 'Expected one active OEM processed output. Check the developer device debug state.'
+    }
+    [pscustomobject]@{
+        Pid = $Matches[1]; Descriptor = $Matches[2]; Path = $Matches[3]
+        Inode = $Matches[4]; Bytes = [long]$Matches[5]
+    }
 }
 $probe = (Resolve-Path -LiteralPath "$PSScriptRoot/../../build/audio-probe/audio-probe").Path
 $split = "$PSScriptRoot/split-lx04-mics.mjs"
@@ -17,6 +42,12 @@ $remote = (Invoke-Device shell 'mktemp -d /data/local/tmp/lx04-mic-field.XXXXXX'
 if ($remote -cnotmatch '^/data/local/tmp/lx04-mic-field\.[A-Za-z0-9]{6}$') { throw 'Invalid temporary path' }
 try {
     Invoke-Device push $probe "$remote/audio-probe"
+    if ($IncludeOemProcessed) {
+        $before = Get-OemProcessedPosition
+        if ($before.Bytes -lt 44 -or ($before.Bytes - 44) % 2 -or $before.Bytes + 800000 -ge 10485804) {
+            throw 'OEM file has insufficient capture space before rotation. Retry after the next rotation.'
+        }
+    }
     Invoke-Device shell "chmod 700 '$remote/audio-probe' && umask 077 && '$remote/audio-probe' input-record '$remote/capture.pcm'" |
         ForEach-Object {
             "$(Get-Date -Format o) $_" | Add-Content -LiteralPath (Join-Path $output 'capture.log') -Encoding utf8
@@ -26,10 +57,33 @@ try {
                 Write-Host $_
             }
         }
+    if ($IncludeOemProcessed) {
+        $after = Get-OemProcessedPosition
+        $delta = $after.Bytes - $before.Bytes
+        if ($before.Pid -ne $after.Pid -or $before.Descriptor -ne $after.Descriptor -or
+            $before.Path -ne $after.Path -or $before.Inode -ne $after.Inode -or
+            $delta -lt 608000 -or $delta -gt 800000 -or $delta % 2) {
+            throw 'OEM capture changed files or its sample count was out of range.'
+        }
+        $skip = $before.Bytes / 2
+        $count = $delta / 2
+        $source = "/proc/$($after.Pid)/fd/$($after.Descriptor)"
+        Invoke-Device shell "umask 077; dd if='$source' of='$remote/oem.pcm' bs=2 skip=$skip count=$count 2>/dev/null"
+        $confirmed = Get-OemProcessedPosition
+        if ($after.Pid -ne $confirmed.Pid -or $after.Descriptor -ne $confirmed.Descriptor -or
+            $after.Path -ne $confirmed.Path -or $after.Inode -ne $confirmed.Inode -or $after.Bytes -gt $confirmed.Bytes) {
+            throw 'OEM output rotated during extraction.'
+        }
+        $oem = Join-Path $output 'oem.pcm'
+        Invoke-Device pull "$remote/oem.pcm" $oem
+        if ((Get-Item -LiteralPath $oem).Length -ne $delta) { throw 'Incomplete OEM PCM window' }
+        [pscustomobject]@{ start = $before; end = $after; sample_rate = 16000; channels = 1 } |
+            ConvertTo-Json -Depth 3 | Set-Content -LiteralPath (Join-Path $output 'oem-window.json') -Encoding utf8
+    }
     Invoke-Device pull "$remote/capture.pcm" $raw
     if ((Get-Item -LiteralPath $raw).Length -ne (20 * 16000 * 6)) { throw 'Incomplete LX04 recording' }
     & node $split $raw (Join-Path $output 'tracks')
     if ($LASTEXITCODE -ne 0) { throw 'Splitting LX04 microphone tracks failed' }
 } finally {
-    Invoke-Device shell "rm -f '$remote/audio-probe' '$remote/capture.pcm' && rmdir '$remote'"
+    Invoke-Device shell "rm -f '$remote/audio-probe' '$remote/capture.pcm' '$remote/oem.pcm' && rmdir '$remote'"
 }
