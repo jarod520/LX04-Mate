@@ -1,8 +1,10 @@
+[CmdletBinding(DefaultParameterSetName = 'Capture')]
 param(
     [Parameter(Mandatory)][string]$AdbPath,
     [Parameter(Mandatory)][string]$Device,
-    [Parameter(Mandatory)][string]$OutputDirectory,
-    [switch]$IncludeOemProcessed
+    [Parameter(Mandatory, ParameterSetName = 'Capture')][string]$OutputDirectory,
+    [Parameter(ParameterSetName = 'Capture')][switch]$IncludeOemProcessed,
+    [Parameter(Mandatory, ParameterSetName = 'Check')][switch]$CheckOemProcessed
 )
 $ErrorActionPreference = 'Stop'
 function Invoke-Device {
@@ -32,6 +34,17 @@ done
         Pid = $Matches[1]; Descriptor = $Matches[2]; Path = $Matches[3]
         Inode = $Matches[4]; Bytes = [long]$Matches[5]
     }
+}
+if ($CheckOemProcessed) {
+    $position = Get-OemProcessedPosition
+    [pscustomobject]@{
+        Device = $Device
+        Active = $true
+        BytesBeforeRotation = 10485804 - $position.Bytes
+        CanFitCapture = $position.Bytes -ge 44 -and ($position.Bytes - 44) % 2 -eq 0 -and
+            $position.Bytes + 800000 -lt 10485804
+    }
+    return
 }
 $probe = (Resolve-Path -LiteralPath "$PSScriptRoot/../../build/audio-probe/audio-probe").Path
 $split = "$PSScriptRoot/split-lx04-mics.mjs"
