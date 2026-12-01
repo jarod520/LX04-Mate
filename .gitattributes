@@ -6,3 +6,4 @@ gateway/lx04-aec.patch text eol=lf whitespace=-blank-at-eol
 gateway/lx04-volume.patch text eol=lf whitespace=-blank-at-eol
 gateway/lx04-eq.patch text eol=lf whitespace=-blank-at-eol
 core/lx04-web-vad.patch text eol=lf whitespace=-blank-at-eol
+core/lx04-wake-cue.patch text eol=lf whitespace=-blank-at-eol

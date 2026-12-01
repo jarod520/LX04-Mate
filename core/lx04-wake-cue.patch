@@ -1,0 +1,76 @@
+--- a/crates/hm-core/src/voice/reflex.rs
++++ b/crates/hm-core/src/voice/reflex.rs
+@@ -1129,7 +1129,7 @@
+                 } else {
+                     None
+                 };
+-                let (result, epoch, permit, bookmark, bare_wake_closed_during_arbitration) = {
++                let (result, epoch, permit, bookmark, ack_without_capture) = {
+                     let mut states = crate::lock_or_recover(&self.states, "voice.states");
+                     let Some(st) = states.get_mut(device) else {
+                         return;
+@@ -1176,6 +1176,16 @@
+                         && last_close_ms.is_some_and(|closed_ms| {
+                             now.saturating_sub(closed_ms) <= bare_wake_close_window_ms
+                         });
++                    // LX04's local KWS can confirm a quiet wake phrase that never
++                    // opens a shared VAD segment. There is then no ASR callback
++                    // for the initial cue. Keep the capture path when it exists.
++                    let lx04_wake_without_segment = device == "lx04-mate"
++                        && !content.media
++                        && !self_heard
++                        && st.input.is_none()
++                        && acoustics.tier.as_deref() == Some("real")
++                        && acoustics.l2_passed == Some(true);
++                    let ack_without_capture = bare_wake_closed || lx04_wake_without_segment;
+                     st.participation.opened_by = Some("keyword");
+                     st.last_wake = Some((
+                         "kws".into(),
+@@ -1183,7 +1193,7 @@
+                         st.participation.generation(),
+                     ));
+                     st.follow_close_pending_at = None;
+-                    st.window_opener = if content.media || bare_wake_closed {
++                    st.window_opener = if content.media || ack_without_capture {
+                         None
+                     } else {
+                         Some("keyword")
+@@ -1208,7 +1218,7 @@
+                         stop_epoch: st.stop_epoch,
+                         request: None,
+                     };
+-                    (result, st.kws_epoch, permit, bookmark, bare_wake_closed)
++                    (result, st.kws_epoch, permit, bookmark, ack_without_capture)
+                 };
+                 self.claim_sovereignty(device, now);
+                 if !bookmark.is_null() {
+@@ -1234,9 +1244,8 @@
+                 // the ack must NOT wait for the ASR confirmation. The music
+                 // stops within ~300 ms, so the silence before 「来了」 is what
+                 // the person reads as slowness. Likewise, when a bare wake's
+-                // VAD segment already closed during the 200 ms arbitration
+-                // exchange (`bare_wake_closed_during_arbitration`), no ASR
+-                // confirmation will follow, so the ack must fire now.
++                // VAD segment already closed during arbitration exchange or LX04 confirms a wake without a VAD
++                // segment, no ASR confirmation will follow for that wake.
+                 if content.media {
+                     let pipe = self.clone();
+                     let ack_device = device.to_string();
+@@ -1248,7 +1257,7 @@
+                                     "why": "media was playing: the ack belongs to the takeover, not to the ASR confirmation" }),
+                         );
+                     });
+-                } else if bare_wake_closed_during_arbitration {
++                } else if ack_without_capture {
+                     let pipe = self.clone();
+                     let ack_device = device.to_string();
+                     tokio::spawn(async move {
+@@ -1256,7 +1265,7 @@
+                         pipe.note(
+                             "wake_ack_after_keyword_window",
+                             json!({ "device": ack_device, "ack": ack.label(),
+-                                    "why": "bare wake segment closed during arbitration exchange before session activation" }),
++                                    "why": "confirmed wake without capture to confirm the cue" }),
+                         );
+                     });
+                 }
