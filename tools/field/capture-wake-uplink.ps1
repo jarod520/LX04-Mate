@@ -1,0 +1,91 @@
+param(
+    [Parameter(Mandatory)][string]$AdbPath,
+    [Parameter(Mandatory)][string]$Device,
+    [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]*$')][string]$Release,
+    [Parameter(Mandatory)][string]$OutputDirectory,
+    [ValidateRange(30, 120)][int]$Seconds = 60
+)
+$ErrorActionPreference = 'Stop'
+function Invoke-Device {
+    & $AdbPath -s $Device @args
+    if ($LASTEXITCODE -ne 0) { throw "ADB failed with exit code $LASTEXITCODE" }
+}
+function Get-InstalledState {
+    Invoke-Device shell '/data/adb/lx04-mate/matectl status; pidof xiaonexus-resident xiaonexus-agent xiaonexus-supervisor xiaonexus-frida || :'
+}
+$baseline = Get-InstalledState
+if ($baseline -notcontains 'stopped') { throw 'Run this isolated capture on a device with installed Mate stopped' }
+$output = (New-Item -ItemType Directory -Path $OutputDirectory).FullName
+$bundle = "/data/adb/lx04-mate/releases/$Release"
+$temp = (Invoke-Device shell 'mktemp -d /data/local/tmp/lx04-wake-uplink.XXXXXX').Trim()
+if ($temp -cnotmatch '^/data/local/tmp/lx04-wake-uplink\.[A-Za-z0-9]{6}$') { throw 'Unexpected temporary path' }
+$port = $job = $null
+try {
+    $port = (Invoke-Device forward tcp:0 tcp:32089).Trim()
+    if ($port -notmatch '^\d+$') { throw 'Cannot establish ADB forwarding' }
+    $base = "http://127.0.0.1:$port/api/v0"
+    $setup = @"
+set -eu
+umask 077
+cp '$bundle/lx04-mate-gateway.bin' '$temp/gateway'
+mkdir '$temp/kws'
+for name in hm-kws libonnxruntime.so libsherpa-onnx-c-api.so model run.sh; do
+    ln -s '$bundle/kws'/"`$name" '$temp/kws'/"`$name"
+done
+cp '$bundle/kws/kw.txt' '$temp/kws/kw.txt'
+temp=$temp
+core=$bundle/hm-core
+seconds=$Seconds
+capture_snapshots=0
+wake_trace=1
+export LX04_AEC_GAIN=32
+"@
+    $setup = ($setup + "`n" + (Get-Content -Raw -LiteralPath "$PSScriptRoot/capture-oem.sh")) -replace "`r", ''
+    $job = Start-Job -ArgumentList $AdbPath,$Device,$setup -ScriptBlock {
+        param($adb,$device,$setup)
+        & $adb -s $device shell $setup
+        if ($LASTEXITCODE -ne 0) { throw 'Isolated gateway capture failed' }
+    }
+    $events = @{}
+    $running = $false
+    $lastSpeaker = $null
+    while ($job.State -in 'NotStarted','Running') {
+        Receive-Job $job | Tee-Object -FilePath (Join-Path $output 'capture.log') -Append | Out-Host
+        try {
+            $speaker = (Invoke-RestMethod "$base/mode" -TimeoutSec 2).devices | Where-Object device -eq 'lx04-mate'
+            $log = (Invoke-RestMethod "$base/voice/log" -TimeoutSec 2).events
+        } catch {
+            Start-Sleep -Milliseconds 500
+            continue
+        }
+        if ($speaker) { $lastSpeaker = $speaker }
+        if (!$running -and $speaker.kws.state -eq 'running' -and $speaker.mic.vad.endpoint.kind -eq 'silero') {
+            $running = $true
+            Write-Host "WAKE_TRACE_READY $([DateTimeOffset]::Now.ToString('o'))"
+        }
+        foreach ($entry in $log) {
+            if ($entry.device -ne 'lx04-mate' -or $entry.kind -notin 'mic_speech_started','mic_segment_closed','keyword_source','keyword_wake','kws_suspect_wake_dropped') { continue }
+            $events["$($entry.core_epoch):$($entry.seq)"] = $entry | Select-Object seq,ts_ms,core_epoch,kind,reason,close_reason,duration_ms,keyword,fed_ms,lag_ms,kws_tier,wake_dur_ms,max_gap_ms,l2_passed,pre_wake_speech_ms,open_speech_elapsed_ms
+        }
+        Start-Sleep -Milliseconds 500
+    }
+    Receive-Job $job -Wait | Tee-Object -FilePath (Join-Path $output 'capture.log') -Append | Out-Host
+    if (!$running -or $job.State -ne 'Completed' -or !$lastSpeaker.mic.vad.endpoint.stats.frames) {
+        throw 'KWS and Silero were not ready during capture'
+    }
+    $expected = [math]::Ceiling($Seconds * 16000 / 1280) * 1280 * 2
+    $post = Join-Path $output 'post.pcm'
+    Invoke-Device pull "$temp/state/aec-measure/post.pcm" $post
+    if ((Get-Item -LiteralPath $post).Length -ne $expected) { throw 'Incomplete post-AEC track' }
+    [pscustomobject]@{ samples = $expected / 2; kws = $lastSpeaker.kws;
+        vad = $lastSpeaker.mic.vad; events = @($events.Values | Sort-Object seq) } |
+        ConvertTo-Json -Depth 12 | Set-Content -LiteralPath (Join-Path $output 'wake-events.json') -Encoding utf8
+} finally {
+    try {
+        if ($job) { Remove-Job $job -Force }
+        Invoke-Device shell "test ! -L '$temp' && test `$(readlink -f '$temp') = '$temp' && rm -r -- '$temp'"
+    } finally {
+        if ($port -match '^\d+$') { Invoke-Device forward --remove "tcp:$port" }
+    }
+    if (Compare-Object $baseline (Get-InstalledState)) { throw 'Installed Mate status or XiaoNexus PIDs changed' }
+}
