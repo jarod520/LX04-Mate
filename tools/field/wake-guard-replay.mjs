@@ -81,9 +81,14 @@ async function replayRecording(path) {
         signal: AbortSignal.timeout(2000),
     });
     assert(response.ok, `Mode update returned HTTP ${response.status}`);
-    const candidates = [...recording.keywords].sort((a, b) => a.fed_ms - b.fed_ms);
+    const durationMs = pcm.length * 1000 / (2 * sampleRate);
+    const candidates = recording.keywords.map(event => ({ ...event,
+        inject_after_ms: event.inject_after_ms ?? event.fed_ms,
+    }));
     assert(candidates.every(event => Number.isFinite(event.fed_ms) && event.fed_ms > 0 &&
-        event.fed_ms <= pcm.length * 1000 / (2 * sampleRate)), 'Invalid keyword feed position');
+        Number.isFinite(event.inject_after_ms) && event.inject_after_ms >= event.fed_ms &&
+        event.inject_after_ms <= durationMs), 'Invalid keyword feed or injection position');
+    candidates.sort((a, b) => a.inject_after_ms - b.inject_after_ms);
     let next = 0;
     for (let offset = 0; offset < pcm.length; offset += silence.length) {
         const chunk = pcm.subarray(offset, offset + silence.length);
@@ -93,7 +98,7 @@ async function replayRecording(path) {
             format: 's16le', sample_rate: sampleRate, channels: 1, layout: 'mono' });
         await delay(blockMs);
         const fedMs = (offset + chunk.length) * 1000 / (2 * sampleRate);
-        while (next < candidates.length && candidates[next].fed_ms <= fedMs) {
+        while (next < candidates.length && candidates[next].inject_after_ms <= fedMs) {
             const event = candidates[next++];
             send({ type: 'keyword', device, ts: Date.now(), seq: ++seq, keyword: event.keyword,
                 fed_ms: event.fed_ms, rms_dbfs: -64, lag_ms: event.lag_ms, kws_tier: event.tier,
