@@ -7,6 +7,7 @@ param(
     [string]$CorePath,
     [switch]$PauseInstalledMate,
     [switch]$PromptWake,
+    [switch]$UseInstalledKeywords,
     [ValidateRange(5, 60)][int]$FirstPromptDelaySeconds = 5,
     [ValidateRange(30, 120)][int]$Seconds = 60
 )
@@ -30,6 +31,13 @@ if (!$wasRunning -and $baseline -notcontains 'stopped') { throw 'Cannot determin
 if ($wasRunning -and !$PauseInstalledMate) { throw 'Use -PauseInstalledMate to capture while the installed Mate service is active' }
 $output = (New-Item -ItemType Directory -Path $OutputDirectory).FullName
 $bundle = "/data/adb/lx04-mate/releases/$Release"
+$keywordRelease = $Release
+if ($UseInstalledKeywords) {
+    $active = $baseline | Where-Object { $_ -like 'release=*' } | Select-Object -First 1
+    if ($active -cnotmatch '^release=([A-Za-z0-9][A-Za-z0-9._-]*)$') { throw 'Cannot determine installed keyword release' }
+    $keywordRelease = $Matches[1]
+}
+$keywordPath = "/data/adb/lx04-mate/releases/$keywordRelease/kws/kw.txt"
 $temp = (Invoke-Device shell 'mktemp -d /data/local/tmp/lx04-wake-uplink.XXXXXX').Trim()
 if ($temp -cnotmatch '^/data/local/tmp/lx04-wake-uplink\.[A-Za-z0-9]{6}$') { throw 'Unexpected temporary path' }
 $port = $job = $null
@@ -58,7 +66,7 @@ mkdir '$temp/kws'
 for name in hm-kws libonnxruntime.so libsherpa-onnx-c-api.so model run.sh; do
     ln -s '$bundle/kws'/"`$name" '$temp/kws'/"`$name"
 done
-cp '$bundle/kws/kw.txt' '$temp/kws/kw.txt'
+cp '$keywordPath' '$temp/kws/kw.txt'
 temp=$temp
 core=$core
 export HM_SILERO_VAD="$bundle/silero_vad.onnx"
@@ -156,7 +164,10 @@ export LX04_AEC_GAIN=32
             $prompt | Add-Member -NotePropertyName preceding_uplink_delta_ms -NotePropertyValue ($prompt.device_ms - [long]$prior.ts_ms)
         }
     }
+    $keywordHash = (Invoke-Device shell "sha256sum '$temp/kws/kw.txt'") -split '\s+' | Select-Object -First 1
+    if ($keywordHash -cnotmatch '^[a-f0-9]{64}$') { throw 'Cannot verify captured keyword list' }
     [pscustomobject]@{ samples = $expected / 2; kws = $lastSpeaker.kws;
+        keyword_release = $keywordRelease; keyword_sha256 = $keywordHash;
         vad = $lastSpeaker.mic.vad; events = $capturedEvents; alignment = $alignment; prompts = $prompts.ToArray() } |
         ConvertTo-Json -Depth 12 | Set-Content -LiteralPath (Join-Path $output 'wake-events.json') -Encoding utf8
     if ($PromptWake -and $prompts.Count -ne 3) { throw 'Capture ended before all three prompts' }
