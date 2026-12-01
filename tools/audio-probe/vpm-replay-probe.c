@@ -1,0 +1,76 @@
+#include <dlfcn.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdatomic.h>
+#include <unistd.h>
+
+static _Atomic unsigned calls, output_bytes;
+static FILE *out;
+static void ignore_event(void *ctx, const void *data) { (void)ctx; (void)data; }
+static void log_event(int level, const char *tag, const char *fmt, ...) {
+    (void)level; (void)tag; (void)fmt;
+}
+static void processed(void *ctx, const uint32_t *data) {
+    (void)ctx;
+    if (!data || data[0] != 1 || !data[6] || !data[2] || data[2] > 64000 || data[2] % 2) return;
+    if (fwrite((const void *)(uintptr_t)data[6], 1, data[2], out) != data[2]) _exit(5);
+    ++calls;
+    output_bytes += data[2];
+}
+int main(void) {
+    FILE *in = fopen("record.pcm", "rb");
+    out = fopen("processed.pcm", "wb");
+    if (!in || !out) return 1;
+    setvbuf(out, NULL, _IONBF, 0);
+    _Static_assert(sizeof(void *) == 4, "ARMv7 ABI required");
+    // Private ABI for the LX04 firmware documented in the handoff notes.
+    static uint32_t config[25];
+    static int16_t frame[960];
+    void *lib = dlopen("/system/lib/libvpm.so", RTLD_NOW | RTLD_LOCAL);
+    if (!lib) { fprintf(stderr, "%s\n", dlerror()); return 1; }
+    int (*init)(uint32_t *) = (void *)dlsym(lib,"vpm_init");
+    int (*start)(void) = (void *)dlsym(lib,"vpm_start");
+    void (*feed)(uint32_t *) = (void *)dlsym(lib,"vpm_process");
+    int (*stop)(void) = (void *)dlsym(lib,"vpm_stop");
+    int (*release)(void) = (void *)dlsym(lib,"vpm_release");
+    if (!init || !start || !feed || !stop || !release) return 1;
+    config[0] = 3;
+    config[1] = 2;
+    config[3] = 16000;
+    config[4] = 1;
+    config[7] = config[8] = 600;
+    config[9] = 6000;
+    config[10] = 400;
+    config[11] = config[12] = 1;
+    config[13] = 1; // Enable the enhanced PCM callback.
+    config[14] = 0x3e99999a;
+    config[15] = 1;
+    config[16] = (uintptr_t)"/vendor/etc/hrsc";
+    config[18] = (uintptr_t)log_event;
+    for (unsigned i = 19; i < 25; ++i) config[i] = (uintptr_t)ignore_event;
+    config[23] = (uintptr_t)processed;
+    int result = init(config);
+    fprintf(stderr,"init=%d\n",result);
+    if (result) return 2;
+    result = start();
+    fprintf(stderr,"start=%d\n",result);
+    if (result) return 3;
+    uint32_t input[5] = {sizeof(frame), 0, 0, 0, (uintptr_t)frame};
+    unsigned input_blocks = 0;
+    size_t bytes;
+    while ((bytes = fread(frame, 1, sizeof(frame), in)) == sizeof(frame)) {
+        feed(input);
+        ++input_blocks;
+        usleep(20000);
+    }
+    const int input_ok = bytes == 0 && !ferror(in) && input_blocks > 0;
+    fclose(in);
+    usleep(400000);
+    const unsigned blocks = atomic_load(&calls);
+    const unsigned emitted = atomic_load(&output_bytes);
+    fprintf(stderr, "input_blocks=%u callbacks=%u bytes=%u\n", input_blocks, blocks, emitted);
+    if (!input_ok || !blocks) return 4;
+    stop();
+    release();
+    return 0;
+}
