@@ -331,8 +331,12 @@ try {
     $finalStatus = Invoke-Lx04Adb shell "$ctl status"
     $finalAudio = Get-MediaVolumeSnapshot
     $finalGatewayAudio = Get-GatewayAudioSnapshot
-    $gatewayAudioMatch = $initialGatewayAudio.volume -eq $finalGatewayAudio.volume -and
-        $initialGatewayAudio.muted -eq $finalGatewayAudio.muted
+    $gatewayAudioAvailable = $null -ne $initialGatewayAudio -and $null -ne $finalGatewayAudio
+    $gatewayAudioPresenceChanged = ($null -eq $initialGatewayAudio) -ne ($null -eq $finalGatewayAudio)
+    $gatewayAudioMatch = if ($gatewayAudioAvailable) {
+        $initialGatewayAudio.volume -eq $finalGatewayAudio.volume -and
+            $initialGatewayAudio.muted -eq $finalGatewayAudio.muted
+    } elseif ($gatewayAudioPresenceChanged) { $false }
     $finalPids = Get-XiaoNexusPids
     $statusMatch = ($finalStatus -join "`n") -ceq ($initial -join "`n")
     $volumeLogAvailable = $initialAudio.event_log_available -and $finalAudio.event_log_available
@@ -347,6 +351,7 @@ try {
         gateway_volume_after = $finalGatewayAudio.volume
         gateway_muted_before = $initialGatewayAudio.muted
         gateway_muted_after = $finalGatewayAudio.muted
+        gateway_audio_state_available = $gatewayAudioAvailable
         gateway_audio_state_match = $gatewayAudioMatch
         gateway_volume_commands = $gatewayVolumeCommands
         media_volume_commands = $newMediaCommands.Count
@@ -359,7 +364,7 @@ try {
     if (!$volumeLogAvailable) { throw 'Android volume event log is unavailable after the field window' }
     if ($newMediaCommands.Count) { throw 'Android recorded a media-volume command during the field window' }
     if ($gatewayVolumeCommands) { throw 'Mate recorded a gateway-volume command during the field window' }
-    if (!$gatewayAudioMatch) { throw 'Persisted Mate gateway volume or mute differed after the field window' }
+    if ($gatewayAudioMatch -eq $false) { throw 'Persisted Mate gateway audio state differed after the field window' }
     if ($newDefaultAdjustments.Count) {
         Write-Warning 'Android logged a default-stream volume adjustment. Review the target stream before accepting fixed volume.'
     }
