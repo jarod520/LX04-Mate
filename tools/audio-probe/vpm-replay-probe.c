@@ -5,9 +5,17 @@
 #include <string.h>
 #include <unistd.h>
 
-static _Atomic unsigned calls, output_bytes;
+static _Atomic unsigned calls, output_bytes, wake_callbacks;
 static FILE *out;
 static void ignore_event(void *ctx, const void *data) { (void)ctx; (void)data; }
+static int wakeup(void *ctx, const void *data, int kind) {
+    (void)ctx;
+    if (data) {
+        ++wake_callbacks;
+        fprintf(stderr, "stock_wakeup_callback kind=%d\n", kind);
+    }
+    return 0;
+}
 static void log_event(int level, const char *tag, const char *fmt, ...) {
     (void)level; (void)tag; (void)fmt;
 }
@@ -57,6 +65,7 @@ int main(int argc, char **argv) {
     config[16] = (uintptr_t)"/vendor/etc/hrsc";
     config[18] = (uintptr_t)log_event;
     for (unsigned i = 19; i < 25; ++i) config[i] = (uintptr_t)ignore_event;
+    config[20] = (uintptr_t)wakeup;
     config[23] = (uintptr_t)processed;
     int result = init(config);
     fprintf(stderr,"init=%d\n",result);
@@ -90,6 +99,7 @@ int main(int argc, char **argv) {
     const unsigned blocks = atomic_load(&calls);
     const unsigned emitted = atomic_load(&output_bytes);
     fprintf(stderr, "input_blocks=%u callbacks=%u bytes=%u\n", input_blocks, blocks, emitted);
+    fprintf(stderr, "stock_wakeup_callbacks=%u\n", atomic_load(&wake_callbacks));
     if (!input_ok || !blocks) return 4;
     stop();
     release();
