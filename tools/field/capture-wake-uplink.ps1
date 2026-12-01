@@ -7,9 +7,16 @@ param(
     [string]$CorePath,
     [switch]$PauseInstalledMate,
     [switch]$PromptWake,
+    [ValidateRange(5, 60)][int]$FirstPromptDelaySeconds = 5,
     [ValidateRange(30, 120)][int]$Seconds = 60
 )
 $ErrorActionPreference = 'Stop'
+if ($PSBoundParameters.ContainsKey('FirstPromptDelaySeconds') -and !$PromptWake) {
+    throw 'FirstPromptDelaySeconds requires PromptWake'
+}
+if ($PromptWake -and $FirstPromptDelaySeconds + 15 -ge $Seconds) {
+    throw 'Allow at least five seconds after the final prompt, plus KWS startup time'
+}
 function Invoke-Device {
     & $AdbPath -s $Device @args
     if ($LASTEXITCODE -ne 0) { throw "ADB failed with exit code $LASTEXITCODE" }
@@ -74,6 +81,7 @@ export LX04_AEC_GAIN=32
     $events = @{}
     $prompts = [System.Collections.Generic.List[object]]::new()
     $promptClock = [System.Diagnostics.Stopwatch]::new()
+    $schedule = @()
     $running = $false
     $lastSpeaker = $null
     while ($job.State -in 'NotStarted','Running') {
@@ -89,16 +97,25 @@ export LX04_AEC_GAIN=32
         if (!$running -and $speaker.kws.state -eq 'running' -and $speaker.mic.vad.endpoint.kind -eq 'silero') {
             $running = $true
             Write-Host "WAKE_TRACE_READY $([DateTimeOffset]::Now.ToString('o'))"
-            if ($PromptWake) { $promptClock.Start() }
+            if ($PromptWake) {
+                $scheduleStart = [DateTimeOffset]::Now
+                $promptClock.Start()
+                $schedule = @(for ($index = 0; $index -lt 3; $index++) {
+                    $scheduleStart.AddSeconds($FirstPromptDelaySeconds + 5 * $index)
+                })
+                $plan = ($schedule | ForEach-Object { $_.ToString('HH:mm:ss zzz') }) -join ', '
+                "WAKE_PROMPT_SCHEDULE $plan" | Tee-Object -FilePath (Join-Path $output 'capture.log') -Append | Out-Host
+            }
         }
         if ($PromptWake -and $promptClock.IsRunning -and $prompts.Count -lt 3 -and
-            $promptClock.Elapsed.TotalSeconds -ge 5 * ($prompts.Count + 1)) {
+            $promptClock.Elapsed.TotalSeconds -ge $FirstPromptDelaySeconds + 5 * $prompts.Count) {
             $stamp = (Invoke-Device shell 'date +%s.%N').Trim()
             if ($stamp -notmatch '^(\d+)\.(\d{9})$') { throw 'Unexpected device clock format' }
             $deviceMs = [long]$Matches[1] * 1000 + [long]$Matches[2].Substring(0, 3)
             $index = $prompts.Count + 1
-            $prompts.Add([pscustomobject]@{ attempt = $index; device_ms = $deviceMs })
-            Write-Host "SAY_WAKE attempt=$index device_ms=$deviceMs"
+            $prompts.Add([pscustomobject]@{ attempt = $index; device_ms = $deviceMs;
+                scheduled_host_time = $schedule[$index - 1].ToString('o') })
+            "SAY_WAKE attempt=$index device_ms=$deviceMs" | Tee-Object -FilePath (Join-Path $output 'capture.log') -Append | Out-Host
         }
         foreach ($entry in $log) {
             if ($entry.device -ne 'lx04-mate' -or $entry.kind -notin 'mic_speech_started','mic_segment_closed','keyword_source','keyword_wake','kws_suspect_wake_dropped') { continue }
