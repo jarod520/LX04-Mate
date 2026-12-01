@@ -5,14 +5,15 @@
 #include <string.h>
 #include <unistd.h>
 
-static _Atomic unsigned calls, output_bytes, wake_callbacks;
+static _Atomic unsigned calls, output_bytes, wake_callbacks, submitted_frames;
 static FILE *out;
 static void ignore_event(void *ctx, const void *data) { (void)ctx; (void)data; }
 static int wakeup(void *ctx, const void *data, int kind) {
     (void)ctx;
     if (data) {
         ++wake_callbacks;
-        fprintf(stderr, "stock_wakeup_callback kind=%d\n", kind);
+        fprintf(stderr, "stock_wakeup_callback kind=%d submitted_frames=%u\n",
+                kind, atomic_load(&submitted_frames));
     }
     return 0;
 }
@@ -89,6 +90,8 @@ int main(int argc, char **argv) {
     unsigned input_blocks = 0;
     size_t bytes;
     while ((bytes = fread(frame, 1, sizeof(frame), in)) == sizeof(frame)) {
+        // Publish the input cursor before feed, which may invoke callbacks synchronously.
+        atomic_fetch_add(&submitted_frames, sizeof(frame) / (3 * sizeof(frame[0])));
         feed(input);
         ++input_blocks;
         usleep(20000);
