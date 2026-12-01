@@ -31,13 +31,16 @@ try {
             ForEach-Object { ConvertFrom-Json -InputObject $_ })
         $ready = @($events | Where-Object event -eq 'ready')
         $exit = @($events | Where-Object event -eq 'exit')
-        $hits = @($events | Where-Object event -eq 'keyword')
+        $candidates = @($events | Where-Object event -eq 'keyword')
+        $hits = @($candidates | Where-Object { $_.tier -eq 'real' -and $_.l2_passed -eq $true })
         if ($ready.Count -ne 1 -or $exit.Count -ne 1 -or $exit[0].fed_samples -ne $length / 2 -or
-            $exit[0].detections -ne $hits.Count) { throw "Incomplete KWS result for $name" }
+            $exit[0].detections -ne $candidates.Count) { throw "Incomplete KWS result for $name" }
         [pscustomobject]@{
             track = $name
             fed_samples = $exit[0].fed_samples
-            hits = @($hits | Select-Object keyword, fed_ms, last_token_s, tier, l2_passed, l2_ms)
+            hits = @($hits | Select-Object keyword, fed_ms, last_token_s, tier, l2_passed, l2_ms, wake_dur_ms, max_gap_ms)
+            other_candidates = @($candidates | Where-Object { $_.tier -ne 'real' -or $_.l2_passed -ne $true } |
+                Select-Object keyword, fed_ms, last_token_s, tier, l2_passed, l2_ms, wake_dur_ms, max_gap_ms)
             background_hits = @($hits | Where-Object { $_.fed_ms -le $BackgroundSeconds * 1000 }).Count
         }
     }
