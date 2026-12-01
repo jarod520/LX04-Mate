@@ -15,6 +15,7 @@ use std::{
 struct Playback {
     stream: Option<Stream>,
     closed_xruns: u64,
+    first_write_xruns: u64,
     samples: u64,
     energy: u64,
     peak: u16,
@@ -41,17 +42,19 @@ impl Lx04 {
         let Some(mut stream) = output.stream.take() else {
             return Ok(());
         };
+        let before_finish_xruns = stream.xruns();
         let result = finish(&mut stream);
         let xruns = stream.xruns();
         output.closed_xruns += xruns;
         if output.samples > 0 {
             let rms = (output.energy as f64 / output.samples as f64).sqrt();
             eprintln!(
-                "LX04 AAudio output samples={} rms={rms:.2} peak={} xruns={xruns}",
-                output.samples, output.peak
+                "LX04 AAudio output samples={} rms={rms:.2} peak={} xruns={xruns} first_write_xruns={} before_finish_xruns={before_finish_xruns}",
+                output.samples, output.peak, output.first_write_xruns
             );
         }
         output.samples = 0;
+        output.first_write_xruns = 0;
         output.energy = 0;
         output.peak = 0;
         if output.gain.is_some() {
@@ -128,6 +131,7 @@ impl Hardware for Lx04 {
             gain,
             adjusted,
             samples: count,
+            first_write_xruns,
             energy,
             peak,
             ..
@@ -138,7 +142,11 @@ impl Hardware for Lx04 {
         } else {
             samples
         };
-        stream.as_mut().unwrap().write(samples)?;
+        let stream = stream.as_mut().unwrap();
+        stream.write(samples)?;
+        if *count == 0 {
+            *first_write_xruns = stream.xruns();
+        }
         *count += samples.len() as u64;
         for &sample in samples {
             *energy += i64::from(sample).pow(2) as u64;
