@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdatomic.h>
+#include <string.h>
 #include <unistd.h>
 
 static _Atomic unsigned calls, output_bytes;
@@ -17,7 +18,12 @@ static void processed(void *ctx, const uint32_t *data) {
     ++calls;
     output_bytes += data[2];
 }
-int main(void) {
+int main(int argc, char **argv) {
+    const int stock_start = argc == 2 && strcmp(argv[1], "--stock-start") == 0;
+    if (argc != 1 && !stock_start) {
+        fprintf(stderr, "usage: %s [--stock-start]\n", argv[0]);
+        return 1;
+    }
     FILE *in = fopen("record.pcm", "rb");
     out = fopen("processed.pcm", "wb");
     if (!in || !out) return 1;
@@ -34,8 +40,11 @@ int main(void) {
     int (*stop)(void) = (void *)dlsym(lib,"vpm_stop");
     int (*release)(void) = (void *)dlsym(lib,"vpm_release");
     if (!init || !start || !feed || !stop || !release) return 1;
-    config[0] = 3;
-    config[1] = 2;
+    // MiVpmService::VpmWrapper::init storage order on firmware 1763530915.
+    // Keep the original probe values for comparisons without --stock-start.
+    config[0] = stock_start ? 16000 : 3;
+    config[1] = stock_start ? 3 : 2;
+    config[6] = stock_start ? 2 : 0;
     config[3] = 16000;
     config[4] = 1;
     config[7] = config[8] = 600;
@@ -55,6 +64,18 @@ int main(void) {
     result = start();
     fprintf(stderr,"start=%d\n",result);
     if (result) return 3;
+    if (stock_start) {
+        int (*set_paras)(const void *) = (void *)dlsym(lib, "vpm_set_paras");
+        uint32_t timeout_ms = 6000;
+        struct { uint32_t key; const uint32_t *value; } parameter = {1, &timeout_ms};
+        const int status = set_paras ? set_paras(&parameter) : -1;
+        fprintf(stderr, "stock_start_parameter=%d\n", status);
+        if (status) {
+            stop();
+            release();
+            return 6;
+        }
+    }
     uint32_t input[5] = {sizeof(frame), 0, 0, 0, (uintptr_t)frame};
     unsigned input_blocks = 0;
     size_t bytes;
