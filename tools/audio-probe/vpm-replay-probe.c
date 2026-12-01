@@ -35,11 +35,20 @@ static void processed(void *ctx, const uint32_t *data) {
     output_bytes += data[2];
 }
 int main(int argc, char **argv) {
-    const int stock_start = argc == 2 && strcmp(argv[1], "--stock-start") == 0;
-    if (argc != 1 && !stock_start) {
-        fprintf(stderr, "usage: %s [--stock-start]\n", argv[0]);
-        return 1;
+    int stock_start = 0;
+    const char *config_dir = NULL;
+    for (int i = 1; i < argc; ++i) {
+        if (!stock_start && strcmp(argv[i], "--stock-start") == 0) {
+            stock_start = 1;
+        } else if (!config_dir && strcmp(argv[i], "--config-dir") == 0 &&
+                   i + 1 < argc && argv[i + 1][0] && argv[i + 1][0] != '-') {
+            config_dir = argv[++i];
+        } else {
+            fprintf(stderr, "usage: %s [--stock-start] [--config-dir DIR]\n", argv[0]);
+            return 1;
+        }
     }
+    if (!config_dir) config_dir = "/vendor/etc/hrsc";
     FILE *in = fopen("record.pcm", "rb");
     out = fopen("processed.pcm", "wb");
     if (!in || !out) return 1;
@@ -70,7 +79,7 @@ int main(int argc, char **argv) {
     config[13] = 1; // Enable the enhanced PCM callback.
     config[14] = 0x3e99999a;
     config[15] = 1;
-    config[16] = (uintptr_t)"/vendor/etc/hrsc";
+    config[16] = (uintptr_t)config_dir;
     config[18] = (uintptr_t)log_event;
     for (unsigned i = 19; i < 25; ++i) config[i] = (uintptr_t)ignore_event;
     config[20] = (uintptr_t)wakeup;
