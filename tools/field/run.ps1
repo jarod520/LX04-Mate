@@ -30,6 +30,17 @@ function Get-MediaVolumeSnapshot {
         default_stream_adjustments = @($rows -match '^\s*\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}:\d+\s+adjustSuggestedStreamVolume\(sugg:USE_DEFAULT_STREAM_TYPE\s+dir:(?!ADJUST_SAME\b)')
     }
 }
+function Get-GatewayAudioSnapshot {
+    $path = '/data/adb/lx04-mate/gateway-state/state.json'
+    $raw = Invoke-Lx04Adb shell "if [ -e '$path' ]; then cat '$path'; fi"
+    if (!$raw) { return $null }
+    $snapshot = ($raw -join "`n") | ConvertFrom-Json
+    if (($snapshot.volume -isnot [long] -and $snapshot.volume -isnot [int]) -or
+        $snapshot.volume -lt 0 -or $snapshot.volume -gt 127 -or $snapshot.muted -isnot [bool]) {
+        throw 'Invalid persisted Mate gateway audio state'
+    }
+    $snapshot | Select-Object volume, muted
+}
 function Get-XiaoNexusPids {
     $output = & $AdbPath -s $Device shell 'pidof xiaonexus-resident xiaonexus-agent xiaonexus-supervisor xiaonexus-frida'
     if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 1) { throw 'Could not read XiaoNexus process state' }
@@ -43,6 +54,7 @@ if ($oldRelease -notmatch '^release=([A-Za-z0-9][A-Za-z0-9._-]*)$' -or $initial 
 }
 $oldRelease = $Matches[1]
 $initialAudio = Get-MediaVolumeSnapshot
+$initialGatewayAudio = Get-GatewayAudioSnapshot
 if (!$initialAudio.event_log_available) { throw 'Android volume event log is unavailable before the field window' }
 $pids = Get-XiaoNexusPids
 $port = (Invoke-Lx04Adb forward tcp:0 tcp:31889).Trim()
@@ -120,6 +132,8 @@ try {
         endpoint = $speaker.mic.vad.endpoint.kind
         frames = $speaker.mic.vad.endpoint.stats.frames
         speaker_volume = $initialAudio.speaker
+        gateway_volume = $initialGatewayAudio.volume
+        gateway_muted = $initialGatewayAudio.muted
         wake_ack_enabled = $speaker.wake_ack.enabled
         wake_ack_phrase_count = $wakePhrases.Count
         wake_ack_ready_count = $readyWakePhrases.Count
@@ -253,6 +267,9 @@ try {
     } finally { Invoke-Lx04Adb forward --remove "tcp:$port" }
     $finalStatus = Invoke-Lx04Adb shell "$ctl status"
     $finalAudio = Get-MediaVolumeSnapshot
+    $finalGatewayAudio = Get-GatewayAudioSnapshot
+    $gatewayAudioMatch = $initialGatewayAudio.volume -eq $finalGatewayAudio.volume -and
+        $initialGatewayAudio.muted -eq $finalGatewayAudio.muted
     $finalPids = Get-XiaoNexusPids
     $statusMatch = ($finalStatus -join "`n") -ceq ($initial -join "`n")
     $volumeLogAvailable = $initialAudio.event_log_available -and $finalAudio.event_log_available
@@ -263,6 +280,11 @@ try {
         speaker_volume_before = $initialAudio.speaker
         speaker_volume_after = $finalAudio.speaker
         media_volume_log_available = $volumeLogAvailable
+        gateway_volume_before = $initialGatewayAudio.volume
+        gateway_volume_after = $finalGatewayAudio.volume
+        gateway_muted_before = $initialGatewayAudio.muted
+        gateway_muted_after = $finalGatewayAudio.muted
+        gateway_audio_state_match = $gatewayAudioMatch
         gateway_volume_commands = $gatewayVolumeCommands
         media_volume_commands = $newMediaCommands.Count
         default_stream_volume_adjustments = $newDefaultAdjustments.Count
@@ -274,6 +296,7 @@ try {
     if (!$volumeLogAvailable) { throw 'Android volume event log is unavailable after the field window' }
     if ($newMediaCommands.Count) { throw 'Android recorded a media-volume command during the field window' }
     if ($gatewayVolumeCommands) { throw 'Mate recorded a gateway-volume command during the field window' }
+    if (!$gatewayAudioMatch) { throw 'Persisted Mate gateway volume or mute differed after the field window' }
     if ($newDefaultAdjustments.Count) {
         Write-Warning 'Android logged a default-stream volume adjustment. Review the target stream before accepting fixed volume.'
     }
