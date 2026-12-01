@@ -164,3 +164,72 @@ pub(super) fn stage(
     }
     result
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use flate2::{write::GzEncoder, Compression};
+    use std::{
+        io::Cursor,
+        path::PathBuf,
+        time::{SystemTime, UNIX_EPOCH},
+    };
+
+    struct Scratch(PathBuf);
+
+    impl Drop for Scratch {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn release_can_install_with_or_without_vpm_worker() {
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let root =
+            std::env::temp_dir().join(format!("lx04-ota-test-{}-{stamp}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        let _scratch = Scratch(root.clone());
+        let worker_name = "lx04-vpm-worker";
+        let worker_bytes = b"worker fixture";
+
+        for (label, worker) in [("legacy", false), ("vpm", true)] {
+            let output = root.join(label);
+            fs::create_dir(&output).unwrap();
+            let source = root.join(format!("{label}.tar.gz"));
+            let encoder = GzEncoder::new(File::create(&source).unwrap(), Compression::fast());
+            let mut archive = tar::Builder::new(encoder);
+            let worker_entry = worker.then_some((worker_name, worker_bytes.as_slice()));
+            let entries = REQUIRED.iter().map(|name| (*name, b"required".as_slice()));
+            for (name, content) in entries.chain(worker_entry) {
+                let mut header = tar::Header::new_ustar();
+                header.set_size(content.len() as u64);
+                header.set_entry_type(tar::EntryType::Regular);
+                header.set_mode(0o600);
+                archive
+                    .append_data(&mut header, name, Cursor::new(content))
+                    .unwrap();
+            }
+            archive.into_inner().unwrap().finish().unwrap();
+            unpack(File::open(source).unwrap(), &output).unwrap();
+
+            let path = output.join(worker_name);
+            if worker {
+                assert_eq!(fs::read(&path).unwrap(), worker_bytes);
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::PermissionsExt;
+                    assert_eq!(
+                        fs::metadata(path).unwrap().permissions().mode() & 0o777,
+                        0o700
+                    );
+                }
+            } else {
+                assert!(!path.exists());
+            }
+        }
+    }
+}
