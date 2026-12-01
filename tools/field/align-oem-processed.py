@@ -1,6 +1,7 @@
 """Align LX04 microphone and OEM PCM tracks using two matching playback markers."""
 
 import argparse
+import json
 from pathlib import Path
 
 import numpy as np
@@ -61,9 +62,22 @@ def main():
     if length <= 0:
         parser.error("empty interval between markers")
     args.output.mkdir()
+    alignment = {
+        "sample_rate": RATE,
+        "samples": length,
+        "marker_samples": len(marker),
+        "drift_ms": drift_ms,
+        "tracks": {},
+    }
     for name, track, points in zip(("mic", "oem"), tracks, hits):
         start = points[0][0] + len(marker)
         track[start:start + length].astype("<i2").tofile(args.output / f"{name}.pcm")
+        alignment["tracks"][name] = {
+            "markers": [{"sample": index, "correlation": score} for index, score in points],
+            "source_start_sample": start,
+            "source_end_sample_exclusive": start + length,
+        }
+    (args.output / "alignment.json").write_text(json.dumps(alignment, indent=2) + "\n", encoding="utf-8")
     print(f"aligned samples={length} drift_ms={drift_ms:.2f}")
 
 
