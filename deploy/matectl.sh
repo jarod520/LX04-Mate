@@ -156,11 +156,18 @@ recover_ota() {
 }
 
 wait_for_ota_health() {
-    local attempt=0 ready=0
+    local bundle=$1 attempt=0 ready=0
     while [ "$attempt" -lt 35 ]; do
+        if [ -f "$bundle/lx04-vpm-worker" ] &&
+           grep -Eq '\[vpm\] (cannot start worker|worker stalled or exited)' "$root/gateway.log" 2>/dev/null; then
+            printf '%s\n' 'OTA candidate VPM fell back to the original KWS audio' >&2
+            return 1
+        fi
         if running && grep -Fq '[firmware] connected to core' "$root/gateway.log" &&
            grep -Fq '[kws] sidecar ready' "$root/gateway.log" &&
-           "$root/lx04-ota" health >/dev/null 2>&1; then
+           "$root/lx04-ota" health >/dev/null 2>&1 &&
+           { [ ! -f "$bundle/lx04-vpm-worker" ] ||
+             grep -Eq '^\[vpm\] submitted=[1-9][0-9]* received=[1-9][0-9]* queued_frames=[0-9]+$' "$root/gateway.log"; }; then
             ready=$((ready + 1))
             if [ "$ready" -ge 3 ]; then return 0; fi
         else
@@ -265,7 +272,7 @@ apply_ota() {
     sync
     publish_release "$candidate" "$root/ota.stage/$candidate"
     activate_release "$candidate"
-    if start_service && wait_for_ota_health; then
+    if start_service && wait_for_ota_health "$root/releases/$candidate"; then
         if [ "$was_running" = 0 ]; then stop_service; fi
         printf '%s\n' "$candidate" > "$root/ota.installed.next"
         sync
