@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdatomic.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 static _Atomic unsigned calls, output_bytes, wake_callbacks, submitted_frames;
@@ -36,19 +37,30 @@ static void processed(void *ctx, const uint32_t *data) {
 }
 int main(int argc, char **argv) {
     int stock_start = 0;
+    int live_fifo = 0;
     const char *config_dir = NULL;
     for (int i = 1; i < argc; ++i) {
         if (!stock_start && strcmp(argv[i], "--stock-start") == 0) {
             stock_start = 1;
+        } else if (!live_fifo && strcmp(argv[i], "--live-fifo") == 0) {
+            live_fifo = 1;
         } else if (!config_dir && strcmp(argv[i], "--config-dir") == 0 &&
                    i + 1 < argc && argv[i + 1][0] && argv[i + 1][0] != '-') {
             config_dir = argv[++i];
         } else {
-            fprintf(stderr, "usage: %s [--stock-start] [--config-dir DIR]\n", argv[0]);
+            fprintf(stderr, "usage: %s [--stock-start] [--config-dir DIR] [--live-fifo]\n", argv[0]);
             return 1;
         }
     }
     if (!config_dir) config_dir = "/vendor/etc/hrsc";
+    if (live_fifo) {
+        struct stat input_stat, output_stat;
+        if (lstat("record.pcm", &input_stat) || !S_ISFIFO(input_stat.st_mode) ||
+            lstat("processed.pcm", &output_stat) || !S_ISFIFO(output_stat.st_mode)) {
+            fprintf(stderr, "--live-fifo requires record.pcm and processed.pcm FIFOs\n");
+            return 1;
+        }
+    }
     FILE *in = fopen("record.pcm", "rb");
     out = fopen("processed.pcm", "wb");
     if (!in || !out) return 1;
@@ -110,7 +122,7 @@ int main(int argc, char **argv) {
         atomic_fetch_add(&submitted_frames, sizeof(frame) / (3 * sizeof(frame[0])));
         feed(input);
         ++input_blocks;
-        usleep(20000);
+        if (!live_fifo) usleep(20000);
     }
     const int input_ok = bytes == 0 && !ferror(in) && input_blocks > 0;
     fclose(in);
