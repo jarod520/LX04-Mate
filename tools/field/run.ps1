@@ -161,6 +161,9 @@ try {
         Write-Output "READY $Seconds seconds. Say 你好高达, pause briefly, then ask a complete question."
     }
     if ($RequireFollowUp) { Write-Output 'After the first answer ends, ask the next question without saying the wake word.' }
+    $firstMic = $speaker.mic
+    $firstKws = $speaker.kws
+    $peakMicDb = $null
     $elapsed = [Diagnostics.Stopwatch]::StartNew()
     $previous = $null
     $answers = @()
@@ -169,6 +172,10 @@ try {
         $mode = Invoke-RestMethod "$base/mode" -TimeoutSec 3
         $speaker = $mode.devices | Where-Object device -eq 'lx04-mate'
         $counters = $speaker.mic.counters
+        $level = $speaker.mic.levels.max_db
+        if ($null -ne $level -and ($null -eq $peakMicDb -or $level -gt $peakMicDb)) {
+            $peakMicDb = $level
+        }
         $sample = [pscustomobject]@{
             activity = $speaker.activity
             speech_started = $counters.speech_started
@@ -246,6 +253,13 @@ try {
     $audioRows = @(Invoke-Lx04Adb shell "grep -E '^LX04 AAudio (input (interrupted )?frames=|output samples=|(input|output) [0-9]+Hz)|^\[aec\] LX04: two cancellers' /data/adb/lx04-mate/gateway.log || :")
     [pscustomobject]@{ audio_counters = $audioRows } | ConvertTo-Json -Compress
     if ($WakeOnly) {
+        [pscustomobject]@{
+            capture_frames_delta = $speaker.mic.vad.endpoint.stats.frames - $firstMic.vad.endpoint.stats.frames
+            speech_frames_delta = $speaker.mic.vad.endpoint.stats.speech_frames - $firstMic.vad.endpoint.stats.speech_frames
+            segments_delta = $speaker.mic.counters.segments - $firstMic.counters.segments
+            local_wakes_delta = $speaker.kws.wakes - $firstKws.wakes
+            max_recent_core_level_dbfs = $peakMicDb
+        } | ConvertTo-Json -Compress
         $timeline = @($events | Sort-Object seq)
         $attempts = @($timeline | Where-Object kind -eq 'keyword_wake')
         for ($i = 0; $i -lt $attempts.Count; $i++) {
