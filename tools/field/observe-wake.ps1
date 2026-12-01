@@ -84,7 +84,7 @@ try {
         if ($AfterSequence -notin $events.seq) { throw 'The baseline is no longer in the voice log' }
         $result.events = @(Select-WakeEvents $events $AfterSequence)
     }
-    [pscustomobject]$result | ConvertTo-Json -Depth 8
+    [pscustomobject]$result | ConvertTo-Json -Depth 16
 } finally {
     Invoke-Device forward --remove "tcp:$port"
 }
