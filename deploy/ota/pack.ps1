@@ -25,7 +25,7 @@ foreach ($name in $kwsRuntimeFiles) {
         throw "Bundle contains KWS runtime state ($name). Use the clean build output."
     }
 }
-$optional = @('lx04-power-key', 'gateway-playback-gain', 'gateway-aec-gain')
+$optional = @('lx04-power-key', 'gateway-playback-gain', 'gateway-aec-gain', 'lx04-vpm-worker')
 $items = $roots + @('web', 'kws') + @($optional | Where-Object { Test-Path -LiteralPath (Join-Path $Bundle $_) })
 foreach ($name in $items) {
     $path = Join-Path $Bundle $name

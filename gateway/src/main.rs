@@ -1,5 +1,6 @@
 mod aaudio;
 mod playback_gain;
+mod vpm;
 
 use aaudio::Stream;
 use home_mate_device_gateway::firmware::{
@@ -46,6 +47,7 @@ struct Capture {
 #[derive(Default)]
 struct Lx04 {
     input: Mutex<Capture>,
+    vpm: Mutex<Option<vpm::Vpm>>,
     output: Mutex<Playback>,
 }
 
@@ -90,6 +92,19 @@ impl Lx04 {
 }
 
 impl Hardware for Lx04 {
+    fn kws_frontend(&self, raw: &[u8], enhanced: &mut Vec<i16>) -> bool {
+        self.vpm
+            .lock()
+            .unwrap()
+            .as_mut()
+            .is_some_and(|vpm| vpm.process(raw, enhanced))
+    }
+
+    fn reset_kws_frontend(&self) {
+        if let Some(vpm) = self.vpm.lock().unwrap().as_mut() {
+            vpm.reset();
+        }
+    }
     fn capture_read(&self, bytes: &mut [u8], frames: u32) -> io::Result<u32> {
         // The upstream transport accepts 9 slots. LX04 supplies only two mics and one reference.
         let mut samples = [0i16; 1280 * 3];
@@ -272,7 +287,7 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     }
     let core_port: u16 = args
         .next()
-        .ok_or("usage: lx04-mate-gateway CORE_PORT STATE_DIR [KWS_DIR] [--experimental-playback-gain] [--experimental-barge-in] [--aec | --aec-measure [--aec-measure-secs SECONDS]] | --audio-smoke")?
+        .ok_or("usage: lx04-mate-gateway CORE_PORT STATE_DIR [KWS_DIR] [--experimental-playback-gain] [--experimental-barge-in] [--experimental-vpm WORKER] [--aec | --aec-measure [--aec-measure-secs SECONDS]] | --audio-smoke")?
         .parse()?;
     let state_dir = args.next().ok_or("missing STATE_DIR")?.into();
     let mut kws_dir = None;
@@ -281,12 +296,18 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let mut aec_measure_secs = None;
     let mut experimental_playback_gain = false;
     let mut experimental_barge_in = false;
+    let mut vpm_worker = None;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--experimental-playback-gain" if !experimental_playback_gain => {
                 experimental_playback_gain = true
             }
             "--experimental-barge-in" if !experimental_barge_in => experimental_barge_in = true,
+            "--experimental-vpm" if vpm_worker.is_none() => {
+                vpm_worker = Some(std::fs::canonicalize(
+                    args.next().ok_or("missing VPM worker path")?,
+                )?);
+            }
             "--aec" if !aec => aec = true,
             "--aec-measure" if !aec => {
                 aec = true;
@@ -340,6 +361,12 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     cfg.profile.model = cfg.model.clone();
     cfg.profile.unit_id = cfg.device_id.clone();
     let hardware = Lx04::default();
+    if let Some(path) = vpm_worker {
+        if !cfg.kws || !cfg.aec {
+            return Err("--experimental-vpm requires KWS_DIR and --aec".into());
+        }
+        *hardware.vpm.lock().unwrap() = Some(vpm::Vpm::new(path)?);
+    }
     if experimental_playback_gain {
         hardware.output.lock().unwrap().gain = Some(playback_gain::PlaybackGain::new());
         eprintln!("LX04 experimental peak-limited playback gain enabled");

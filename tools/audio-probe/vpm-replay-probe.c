@@ -4,6 +4,8 @@
 #include <stdatomic.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/prctl.h>
+#include <signal.h>
 #include <unistd.h>
 
 static _Atomic unsigned calls, output_bytes, wake_callbacks, submitted_frames;
@@ -39,23 +41,27 @@ int main(int argc, char **argv) {
     int stock_start = 0;
     int live_fifo = 0;
     int drain_full = 0;
+    int stream = 0;
     const char *config_dir = NULL;
     for (int i = 1; i < argc; ++i) {
         if (!stock_start && strcmp(argv[i], "--stock-start") == 0) {
             stock_start = 1;
         } else if (!live_fifo && strcmp(argv[i], "--live-fifo") == 0) {
             live_fifo = 1;
+        } else if (!stream && strcmp(argv[i], "--stdio") == 0) {
+            stream = 1;
         } else if (!drain_full && strcmp(argv[i], "--drain-full") == 0) {
             drain_full = 1;
         } else if (!config_dir && strcmp(argv[i], "--config-dir") == 0 &&
                    i + 1 < argc && argv[i + 1][0] && argv[i + 1][0] != '-') {
             config_dir = argv[++i];
         } else {
-            fprintf(stderr, "usage: %s [--stock-start] [--config-dir DIR] [--live-fifo] [--drain-full]\n", argv[0]);
+            fprintf(stderr, "usage: %s [--stock-start] [--config-dir DIR] [--live-fifo | --stdio] [--drain-full]\n", argv[0]);
             return 1;
         }
     }
     if (!config_dir) config_dir = "/vendor/etc/hrsc";
+    if (stream && (!stock_start || live_fifo || drain_full)) return 1;
     if (live_fifo) {
         struct stat input_stat, output_stat;
         if (lstat("record.pcm", &input_stat) || !S_ISFIFO(input_stat.st_mode) ||
@@ -64,8 +70,18 @@ int main(int argc, char **argv) {
             return 1;
         }
     }
-    FILE *in = fopen("record.pcm", "rb");
-    out = fopen("processed.pcm", "wb");
+    FILE *in;
+    if (stream) {
+        const pid_t parent = getppid();
+        if (parent == 1 || prctl(PR_SET_PDEATHSIG, SIGKILL) || parent != getppid()) return 1;
+        const int pcm_fd = dup(STDOUT_FILENO);
+        if (pcm_fd < 0 || dup2(STDERR_FILENO, STDOUT_FILENO) < 0) return 1;
+        in = stdin;
+        out = fdopen(pcm_fd, "wb");
+    } else {
+        in = fopen("record.pcm", "rb");
+        out = fopen("processed.pcm", "wb");
+    }
     if (!in || !out) return 1;
     setvbuf(out, NULL, _IONBF, 0);
     _Static_assert(sizeof(void *) == 4, "ARMv7 ABI required");
@@ -129,7 +145,7 @@ int main(int argc, char **argv) {
             fprintf(stderr, "checkpoint submitted=%u emitted=%u\n",
                     atomic_load(&submitted_frames), atomic_load(&output_bytes) / 2);
         }
-        if (!live_fifo) usleep(20000);
+        if (!live_fifo && !stream) usleep(20000);
     }
     const int input_ok = bytes == 0 && !ferror(in) && input_blocks > 0;
     fclose(in);

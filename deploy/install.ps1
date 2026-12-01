@@ -13,7 +13,8 @@ param(
     [Parameter(Mandatory, ParameterSetName = 'OtaOnly')][Parameter(ParameterSetName = 'Release')][string]$OtaBinary,
     [Parameter(Mandatory, ParameterSetName = 'OtaOnly')][Parameter(ParameterSetName = 'Release')][string]$OtaPublicKey,
     [Parameter(ParameterSetName = 'Release')][switch]$ExperimentalPlaybackGain,
-    [Parameter(ParameterSetName = 'Release')][ValidateSet(1, 8, 16, 32, 64)][int]$ExperimentalAecGain
+    [Parameter(ParameterSetName = 'Release')][ValidateSet(1, 8, 16, 32, 64)][int]$ExperimentalAecGain,
+    [Parameter(ParameterSetName = 'Release')][string]$ExperimentalVpmWorker
 )
 $ErrorActionPreference = 'Stop'
 function Invoke-MateAdb {
@@ -40,6 +41,11 @@ if (!$OtaOnly) {
         . "$PSScriptRoot/web-assets.ps1"
         Assert-MateWebAssets $WebDist
     }
+    if ($ExperimentalVpmWorker) {
+        if (!$ExperimentalAecGain) { throw 'ExperimentalVpmWorker requires ExperimentalAecGain' }
+        $ExperimentalVpmWorker = (Resolve-Path -LiteralPath $ExperimentalVpmWorker).Path
+        if (!(Test-Path -LiteralPath $ExperimentalVpmWorker -PathType Leaf)) { throw 'VPM worker must be a file' }
+    }
     if ($PowerKeyWatcher) { $PowerKeyWatcher = (Resolve-Path -LiteralPath $PowerKeyWatcher).Path }
 }
 if ([bool]$OtaBinary -ne [bool]$OtaPublicKey) { throw 'Supply OtaBinary and OtaPublicKey together' }
@@ -62,7 +68,7 @@ $stage = "$root/incoming/$stageName"
 Invoke-MateAdb shell '[ "$(id -u)" = 0 ] && [ "$(getprop ro.product.model)" = LX04 ]'
 $payload = @($OtaBinary, $OtaPublicKey, "$PSScriptRoot/matectl.sh")
 if (!$OtaOnly) {
-    $payload += @($Core, $Gateway, $KwsDir, $SileroModel, $WebDist, $PowerKeyWatcher,
+    $payload += @($Core, $Gateway, $KwsDir, $SileroModel, $WebDist, $PowerKeyWatcher, $ExperimentalVpmWorker,
             "$PSScriptRoot/core-options.sh", "$PSScriptRoot/gateway-options.sh", "$PSScriptRoot/boot.sh")
 }
 $requiredKiB = 0L
@@ -116,6 +122,10 @@ try {
             }
             if ($ExperimentalAecGain) {
                 Invoke-MateAdb shell "printf '%s\n' '$ExperimentalAecGain' > '$stage/gateway-aec-gain' && chmod 600 '$stage/gateway-aec-gain'"
+            }
+            if ($ExperimentalVpmWorker) {
+                Invoke-MateAdb push $ExperimentalVpmWorker "$stage/lx04-vpm-worker"
+                Invoke-MateAdb shell "chmod 700 '$stage/lx04-vpm-worker'"
             }
             Invoke-MateAdb shell "/system/bin/sh -n '$stage/lx04-mate-gateway' && chmod 700 '$stage/lx04-mate-gateway.bin'"
         } else {

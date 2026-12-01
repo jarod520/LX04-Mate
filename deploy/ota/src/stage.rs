@@ -61,7 +61,10 @@ fn unpack(file: File, destination: &Path) -> Result<(), String> {
                 || !REQUIRED.contains(&root)
                     && !matches!(
                         root,
-                        "lx04-power-key" | "gateway-playback-gain" | "gateway-aec-gain"
+                        "lx04-power-key"
+                            | "gateway-playback-gain"
+                            | "gateway-aec-gain"
+                            | "lx04-vpm-worker"
                     ))
         {
             return Err("archive member is outside the LX04 release layout".into());
@@ -89,6 +92,7 @@ fn unpack(file: File, destination: &Path) -> Result<(), String> {
                     | "kws/run.sh"
                     | "kws/hm-kws"
                     | "lx04-power-key"
+                    | "lx04-vpm-worker"
             ) {
                 use std::os::unix::fs::PermissionsExt;
                 output

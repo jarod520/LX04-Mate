@@ -1,0 +1,57 @@
+diff --git a/crates/gateway/src/firmware/capture.rs b/crates/gateway/src/firmware/capture.rs
+index 45ef970..3841c92 100644
+--- a/crates/gateway/src/firmware/capture.rs
++++ b/crates/gateway/src/firmware/capture.rs
+@@ -208,11 +208,13 @@ pub(super) fn capture_thread(
+         }
+         g
+     };
++    let mut kws_enhanced = Vec::new();
+     let mut xrun_backoff = XrunBackoff::default();
+     loop {
+         if let Err(e) = super::capture_read::read_block(&mut buf, UPLINK_FRAMES, |bytes, frames| {
+             hw.capture_read(bytes, frames)
+         }) {
++            hw.reset_kws_frontend();
+             let (sleep_dur, log_suppressed) = xrun_backoff.on_error(&e, kws::mono_ms());
+             if let Some(suppressed) = log_suppressed {
+                 if suppressed > 0 {
+@@ -284,6 +286,7 @@ pub(super) fn capture_thread(
+         // not a software flag somewhere upstream. Capture keeps draining so
+         // the stream stays healthy; the frames simply never leave.
+         if muted {
++            hw.reset_kws_frontend();
+             continue;
+         }
+         // #18: when `north_tx` is None or `mic_on` is false, keep running
+@@ -626,7 +629,12 @@ pub(super) fn capture_thread(
+             now_ms(),
+             || {
+                 if let Some(feed) = &kws_feed {
+-                    for slice in block.chunks(KWS_SLICE) {
++                    let audio = if hw.kws_frontend(&buf, &mut kws_enhanced) {
++                        &kws_enhanced
++                    } else {
++                        &block
++                    };
++                    for slice in audio.chunks(KWS_SLICE) {
+                         feed.feed(slice);
+                     }
+                 }
+diff --git a/crates/gateway/src/firmware/mod.rs b/crates/gateway/src/firmware/mod.rs
+index c180ad0..81b8861 100644
+--- a/crates/gateway/src/firmware/mod.rs
++++ b/crates/gateway/src/firmware/mod.rs
+@@ -522,6 +522,12 @@ pub trait Hardware: Send + Sync + 'static {
+ 
+     /// Blocking interleaved capture read of `frames` frames (S24_3LE 9ch).
+     fn capture_read(&self, buf: &mut [u8], frames: u32) -> io::Result<u32>;
++    /// Optionally provide a board-specific mono track for the wake sidecar.
++    /// Returning false selects the ordinary capture block.
++    fn kws_frontend(&self, _raw: &[u8], _enhanced: &mut Vec<i16>) -> bool {
++        false
++    }
++    fn reset_kws_frontend(&self) {}
+     /// Blocking interleaved playback write (`frames` stereo S16 frames).
+     fn playback_write(&self, stereo: &[i16], frames: u32) -> io::Result<u32>;
+     fn playback_flush(&self) -> io::Result<()>;

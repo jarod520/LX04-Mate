@@ -13,4 +13,7 @@ if [ -f "$bundle/gateway-aec-gain" ]; then
     export LX04_AEC_GAIN
     set -- "$@" --aec
 fi
+if [ -x "$bundle/lx04-vpm-worker" ]; then
+    set -- "$@" --experimental-vpm "$bundle/lx04-vpm-worker"
+fi
 exec "$bundle/lx04-mate-gateway.bin" "$@"
