@@ -133,7 +133,7 @@ install_manager() {
         [ ! -e "$root/ota.pending" ] || { echo 'OTA recovery required' >&2; exit 1; }
         installed=$(sha256sum "$root/matectl")
         case "${installed%% *}" in
-            3e794796b49a0c1b9cfe1bf1220fa68a92a8436acddd7ec381feb56165357eeb|551491eadda71703936ae3339e31fdf9819ace60ae3544bdfb25416853a20ab7|5e7a1e5bf14e73856c8de43acb5813b6a9f1fd176c4d235788c51f55f301fc77) ;;
+            3e794796b49a0c1b9cfe1bf1220fa68a92a8436acddd7ec381feb56165357eeb|551491eadda71703936ae3339e31fdf9819ace60ae3544bdfb25416853a20ab7|5e7a1e5bf14e73856c8de43acb5813b6a9f1fd176c4d235788c51f55f301fc77|f25abf5b737c773b042f236257058d73944e62842c239ee108caad2098c62e3b) ;;
             *) echo 'Installed matectl differs from the supported legacy manager' >&2; exit 1 ;;
         esac
     fi

@@ -227,7 +227,10 @@ apply_ota() {
         rm -rf "$root/ota.stage"
         fail 'OTA archive verification or staging failed'
     fi
-    [ ! -e "$root/releases/$candidate" ] || fail 'release already exists'
+    if [ -e "$root/releases/$candidate" ] || [ -L "$root/releases/$candidate" ]; then
+        rm -rf "$root/ota.stage"
+        fail 'release already exists'
+    fi
     if ! ota_snapshot_space; then
         rm -rf "$root/ota.stage"
         fail 'OTA stopped before switching releases: could not reserve snapshot space'
