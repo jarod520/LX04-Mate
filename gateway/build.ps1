@@ -31,6 +31,8 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Build staging Git initialization failed' }
     & git -C $upstream apply "$PSScriptRoot/android-ioctl.patch" "$PSScriptRoot/lx04-aec.patch" "$PSScriptRoot/lx04-volume.patch" "$PSScriptRoot/lx04-eq.patch" "$PSScriptRoot/lx04-voice-pin.patch"
     if ($LASTEXITCODE -ne 0) { throw 'Android compatibility patch failed' }
+    & git -C $upstream apply "$PSScriptRoot/lx04-uplink-trace.patch"
+    if ($LASTEXITCODE -ne 0) { throw 'LX04 uplink trace patch failed' }
     $buildId = & git -C $source rev-parse --short=12 HEAD
     if ($LASTEXITCODE -ne 0) { throw 'Gateway version lookup failed' }
     $previousBuildId = $env:HM_FIRMWARE_BUILD

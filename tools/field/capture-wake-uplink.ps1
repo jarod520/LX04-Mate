@@ -3,6 +3,7 @@ param(
     [Parameter(Mandatory)][string]$Device,
     [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]*$')][string]$Release,
     [Parameter(Mandatory)][string]$OutputDirectory,
+    [string]$GatewayPath,
     [ValidateRange(30, 120)][int]$Seconds = 60
 )
 $ErrorActionPreference = 'Stop'
@@ -24,10 +25,15 @@ try {
     $port = (Invoke-Device forward tcp:0 tcp:32089).Trim()
     if ($port -notmatch '^\d+$') { throw 'Cannot establish ADB forwarding' }
     $base = "http://127.0.0.1:$port/api/v0"
+    $installGateway = "cp '$bundle/lx04-mate-gateway.bin' '$temp/gateway'"
+    if ($GatewayPath) {
+        Invoke-Device push (Resolve-Path -LiteralPath $GatewayPath).Path "$temp/gateway"
+        $installGateway = "test -s '$temp/gateway'"
+    }
     $setup = @"
 set -eu
 umask 077
-cp '$bundle/lx04-mate-gateway.bin' '$temp/gateway'
+$installGateway
 mkdir '$temp/kws'
 for name in hm-kws libonnxruntime.so libsherpa-onnx-c-api.so model run.sh; do
     ln -s '$bundle/kws'/"`$name" '$temp/kws'/"`$name"
@@ -65,7 +71,7 @@ export LX04_AEC_GAIN=32
         }
         foreach ($entry in $log) {
             if ($entry.device -ne 'lx04-mate' -or $entry.kind -notin 'mic_speech_started','mic_segment_closed','keyword_source','keyword_wake','kws_suspect_wake_dropped') { continue }
-            $events["$($entry.core_epoch):$($entry.seq)"] = $entry | Select-Object seq,ts_ms,core_epoch,kind,reason,close_reason,duration_ms,keyword,fed_ms,lag_ms,kws_tier,wake_dur_ms,max_gap_ms,l2_passed,pre_wake_speech_ms,open_speech_elapsed_ms
+            $events["$($entry.core_epoch):$($entry.seq)"] = $entry | Select-Object seq,ts_ms,core_epoch,kind,reason,close_reason,duration_ms,keyword,fed_ms,lag_ms,kws_tier,wake_dur_ms,max_gap_ms,l2_passed,pre_wake_speech_ms,open_speech_elapsed_ms,provenance
         }
         Start-Sleep -Milliseconds 500
     }
@@ -77,6 +83,18 @@ export LX04_AEC_GAIN=32
     $post = Join-Path $output 'post.pcm'
     Invoke-Device pull "$temp/state/aec-measure/post.pcm" $post
     if ((Get-Item -LiteralPath $post).Length -ne $expected) { throw 'Incomplete post-AEC track' }
+    if ($GatewayPath) {
+        $timeline = Join-Path $output 'uplink.csv'
+        Invoke-Device pull "$temp/state/aec-measure/uplink.csv" $timeline
+        $rows = @(Import-Csv -LiteralPath $timeline -Header sample,seq,ts_ms,admission)
+        if ($rows.Count -ne $expected / 2560) { throw 'Incomplete uplink timeline' }
+        for ($i = 0; $i -lt $rows.Count; $i++) {
+            if ($rows[$i].sample -ne ($i * 1280) -or $rows[$i].seq -notmatch '^\d+$' -or
+                $rows[$i].ts_ms -notmatch '^\d+$' -or $rows[$i].admission -ne 'Admitted') {
+                throw "Invalid or dropped uplink block at timeline row $i"
+            }
+        }
+    }
     [pscustomobject]@{ samples = $expected / 2; kws = $lastSpeaker.kws;
         vad = $lastSpeaker.mic.vad; events = @($events.Values | Sort-Object seq) } |
         ConvertTo-Json -Depth 12 | Set-Content -LiteralPath (Join-Path $output 'wake-events.json') -Encoding utf8
