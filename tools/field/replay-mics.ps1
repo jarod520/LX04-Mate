@@ -3,20 +3,21 @@ param(
     [Parameter(Mandatory)][string]$Device,
     [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]*$')][string]$Release,
     [Parameter(Mandatory)][string]$TracksDirectory,
-    [ValidateRange(0,20)][double]$BackgroundSeconds = 0
+    [ValidateRange(0,20)][double]$BackgroundSeconds = 0,
+    [switch]$AlignedOem
 )
 $ErrorActionPreference = 'Stop'
 function Invoke-Device {
     & $AdbPath -s $Device @args
     if ($LASTEXITCODE -ne 0) { throw "ADB failed with exit code $LASTEXITCODE" }
 }
-$names = 'mic0', 'mic1', 'mean'
+$names = if ($AlignedOem) { 'mic', 'oem' } else { 'mic0', 'mic1', 'mean' }
 $tracks = foreach ($name in $names) {
     Get-Item -LiteralPath (Join-Path $TracksDirectory "$name.pcm")
 }
 $length = $tracks[0].Length
 if (!$length -or ($length % 2) -or ($tracks | Where-Object { $_.Length -ne $length })) {
-    throw 'Expected three equal-length, nonempty 16 kHz S16LE mono tracks'
+    throw 'Expected equal-length, nonempty 16 kHz S16LE mono tracks'
 }
 if ($BackgroundSeconds * 32000 -gt $length) { throw 'Background marker is past end of tracks' }
 $runner = "/data/adb/lx04-mate/releases/$Release/kws/run.sh"
@@ -47,5 +48,6 @@ try {
     [pscustomobject]@{ release = $Release; background_seconds = $BackgroundSeconds; tracks = @($report) } |
         ConvertTo-Json -Depth 5
 } finally {
-    Invoke-Device shell "rm -f '$remote/mic0.pcm' '$remote/mic1.pcm' '$remote/mean.pcm' '$remote/replay.log' && rmdir '$remote'"
+    $remoteTracks = ($names | ForEach-Object { "'$remote/$_.pcm'" }) -join ' '
+    Invoke-Device shell "rm -f $remoteTracks '$remote/replay.log' && rmdir '$remote'"
 }
