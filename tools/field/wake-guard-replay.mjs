@@ -14,8 +14,11 @@ const sampleRate = 16_000;
 const samples = sampleRate * blockMs / 1000;
 const voice = Buffer.alloc(samples * 2);
 const silence = Buffer.alloc(samples * 2);
+const louderVoice = Buffer.alloc(samples * 2);
 for (let i = 0; i < samples; i++) {
-    voice.writeInt16LE(Math.round(6000 * Math.sin(i * 2 * Math.PI * 240 / sampleRate)), i * 2);
+    const level = Math.round(6000 * Math.sin(i * 2 * Math.PI * 240 / sampleRate));
+    voice.writeInt16LE(level, i * 2);
+    louderVoice.writeInt16LE(level * 2, i * 2);
 }
 
 async function get(path) {
@@ -37,8 +40,8 @@ const lines = createInterface({ input: socket });
 const send = frame => socket.write(`${JSON.stringify(frame)}\n`);
 let seq = 0;
 
-async function feed(count, speech) {
-    const pcm_b64 = (speech ? voice : silence).toString('base64');
+async function feed(count, speech, pcm = speech ? voice : silence) {
+    const pcm_b64 = pcm.toString('base64');
     for (let i = 0; i < count; i++) {
         send({ type: 'audio_chunk', device, ts: Date.now(), seq: ++seq, pcm_b64,
             format: 's16le', sample_rate: sampleRate, channels: 1, layout: 'mono', vad_speech: speech });
@@ -46,10 +49,11 @@ async function feed(count, speech) {
     }
 }
 
-async function replay(speechBlocks) {
+async function replay(speechBlocks, louderBlocks = 0) {
     const previous = new Set((await get('voice/log')).events.map(event => event.seq));
     await feed(18, false);
-    await feed(speechBlocks, true);
+    await feed(speechBlocks - louderBlocks, true);
+    await feed(louderBlocks, true, louderVoice);
     const mic = (await get('mode')).devices.find(item => item.device === device)?.mic;
     assert.equal(mic?.vad?.endpoint?.kind, 'gateway_vad', 'The isolated Core must use the synthetic VAD decisions');
     assert.equal(mic.in_speech, true, 'The speech segment should be open before the keyword');
@@ -129,6 +133,16 @@ try {
         assert.equal(drop.open_speech_elapsed_ms, 2080);
         assert.equal(drop.pre_wake_speech_ms, 1213);
         assert(!rejected.some(event => event.kind === 'keyword_wake'), 'The rejected case opened a wake');
+
+        if (typeof drop.wake_level_delta_db === 'number') {
+            assert(Math.abs(drop.wake_level_delta_db) < 0.01, 'Constant level should report 0 dB');
+            const louder = await replay(26, 13);
+            const louderDrop = louder.find(event => event.kind === 'kws_suspect_wake_dropped');
+            assert.equal(louderDrop?.reason, 'mid_segment_wake_trigger');
+            assert(Math.abs(louderDrop.wake_level_delta_db - 20 * Math.log10(2)) < 0.01,
+                'Doubling amplitude should report a 6.02 dB rise');
+            assert(!louder.some(event => event.kind === 'keyword_wake'), 'The level rise changed wake admission');
+        }
 
         const admitted = await replay(10);
         assert(admitted.some(event => event.kind === 'keyword_wake'), 'The short case did not open a wake');
