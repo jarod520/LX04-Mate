@@ -198,6 +198,16 @@ int main(int argc, char **argv) {
                 }
             }
         }
+        if (record) {
+            const int prompt_seconds[] = {5, 9, 13};
+            for (size_t i = 0; i < sizeof(prompt_seconds) / sizeof(prompt_seconds[0]); i++) {
+                const int marker_frame = rate * prompt_seconds[i];
+                if (frames < marker_frame && frames + result >= marker_frame) {
+                    printf("SAY_WAKE attempt=%zu frame=%d seconds=%d\n", i + 1, marker_frame, prompt_seconds[i]);
+                    fflush(stdout);
+                }
+            }
+        }
         frames += result;
     }
     printf("io mode=%s frames=%d target=%d elapsed_ms=%" PRId64 " state=%d xruns=%d device=%d\n",

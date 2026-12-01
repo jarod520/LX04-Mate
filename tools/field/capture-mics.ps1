@@ -18,7 +18,14 @@ if ($remote -cnotmatch '^/data/local/tmp/lx04-mic-field\.[A-Za-z0-9]{6}$') { thr
 try {
     Invoke-Device push $probe "$remote/audio-probe"
     Invoke-Device shell "chmod 700 '$remote/audio-probe' && umask 077 && '$remote/audio-probe' input-record '$remote/capture.pcm'" |
-        ForEach-Object { Write-Host $_ }
+        ForEach-Object {
+            "$(Get-Date -Format o) $_" | Add-Content -LiteralPath (Join-Path $output 'capture.log') -Encoding utf8
+            if ($_ -match '^SAY_WAKE attempt=(\d+) ') {
+                Write-Host "第 $($Matches[1]) 次，现在说「你好高达」"
+            } else {
+                Write-Host $_
+            }
+        }
     Invoke-Device pull "$remote/capture.pcm" $raw
     if ((Get-Item -LiteralPath $raw).Length -ne (20 * 16000 * 6)) { throw 'Incomplete LX04 recording' }
     & node $split $raw (Join-Path $output 'tracks')
