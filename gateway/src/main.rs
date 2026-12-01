@@ -9,6 +9,7 @@ use std::{
     io,
     path::PathBuf,
     sync::{Arc, Mutex},
+    time::Instant,
 };
 
 #[derive(Default)]
@@ -16,11 +17,23 @@ struct Playback {
     stream: Option<Stream>,
     closed_xruns: u64,
     first_write_xruns: u64,
+    write_timing: WriteTiming,
     samples: u64,
     energy: u64,
     peak: u16,
     gain: Option<playback_gain::PlaybackGain>,
     adjusted: Vec<i16>,
+}
+
+#[derive(Default)]
+struct WriteTiming {
+    previous_end: Option<Instant>,
+    previous_xruns: u64,
+    longest_gap_us: u128,
+    longest_write_us: u128,
+    xrun_longest_gap_us: u128,
+    xrun_before_write: u64,
+    xrun_min_queued_frames: Option<u64>,
 }
 
 #[derive(Default)]
@@ -53,6 +66,18 @@ impl Lx04 {
                 output.samples, output.peak, output.first_write_xruns
             );
         }
+        if output.samples > 0 {
+            let timing = &output.write_timing;
+            eprintln!(
+                "LX04 AAudio output timing max_gap_us={} max_write_us={} xrun_max_gap_us={} xrun_before_write={} xrun_min_queued_frames={:?}",
+                timing.longest_gap_us,
+                timing.longest_write_us,
+                timing.xrun_longest_gap_us,
+                timing.xrun_before_write,
+                timing.xrun_min_queued_frames
+            );
+        }
+        output.write_timing = WriteTiming::default();
         output.samples = 0;
         output.first_write_xruns = 0;
         output.energy = 0;
@@ -132,6 +157,7 @@ impl Hardware for Lx04 {
             adjusted,
             samples: count,
             first_write_xruns,
+            write_timing,
             energy,
             peak,
             ..
@@ -143,10 +169,35 @@ impl Hardware for Lx04 {
             samples
         };
         let stream = stream.as_mut().unwrap();
+        let queued_before = stream.queued_frames();
+        let xruns_before = stream.xruns();
+        let begin = Instant::now();
         stream.write(samples)?;
-        if *count == 0 {
-            *first_write_xruns = stream.xruns();
+        let end = Instant::now();
+        let xruns_after = stream.xruns();
+        if let Some(previous_end) = write_timing.previous_end {
+            let gap = begin.duration_since(previous_end).as_micros();
+            write_timing.longest_gap_us = write_timing.longest_gap_us.max(gap);
+            write_timing.longest_write_us = write_timing
+                .longest_write_us
+                .max(end.duration_since(begin).as_micros());
+            write_timing.xrun_before_write +=
+                xruns_before.saturating_sub(write_timing.previous_xruns);
+            if xruns_after > write_timing.previous_xruns {
+                write_timing.xrun_longest_gap_us = write_timing.xrun_longest_gap_us.max(gap);
+                if let Some(queued) = queued_before {
+                    write_timing.xrun_min_queued_frames = Some(
+                        write_timing
+                            .xrun_min_queued_frames
+                            .map_or(queued, |min| min.min(queued)),
+                    );
+                }
+            }
+        } else {
+            *first_write_xruns = xruns_after;
         }
+        write_timing.previous_end = Some(end);
+        write_timing.previous_xruns = xruns_after;
         *count += samples.len() as u64;
         for &sample in samples {
             *energy += i64::from(sample).pow(2) as u64;
