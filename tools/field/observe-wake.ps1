@@ -2,11 +2,26 @@ param(
     [Parameter(Mandatory)][string]$AdbPath,
     [Parameter(Mandatory)][string]$Device,
     [long]$AfterSequence,
-    [long]$CoreEpoch
+    [long]$CoreEpoch,
+    [ValidateRange(1,20)][int]$Trials,
+    [ValidateRange(15,90)][int]$WindowSeconds = 15
 )
 $ErrorActionPreference = 'Stop'
 if ($PSBoundParameters.ContainsKey('AfterSequence') -ne $PSBoundParameters.ContainsKey('CoreEpoch')) {
     throw 'Pass both AfterSequence and CoreEpoch from the same initial snapshot'
+}
+if ($Trials -and $PSBoundParameters.ContainsKey('AfterSequence')) {
+    throw 'Use either Trials or a saved sequence and epoch'
+}
+$kinds = 'mic_speech_started','mic_segment_closed','mic_transcript_source','mic_ignored_unwoken','keyword_source',
+    'keyword_wake','keyword_ignored','asr_wake_admitted','kws_bare_wake_confirmed',
+    'kws_suspect_wake_dropped','wake_ack','wake_ack_settled','play_finished'
+function Select-WakeEvents($events, [long]$after) {
+    $events | Where-Object {
+        $_.seq -gt $after -and $_.device -eq 'lx04-mate' -and $_.kind -in $kinds
+    } | Select-Object seq,ts_ms,kind,reason,outcome,close_reason,duration_ms,played_ms,rms_dbfs,
+        keyword,provenance,fed_ms,lag_ms,kws_tier,wake_dur_ms,max_gap_ms,l2_passed,self_heard,play_id,
+        pre_wake_speech_ms,open_speech_elapsed_ms
 }
 function Invoke-Device {
     & $AdbPath -s $Device @args
@@ -28,17 +43,46 @@ try {
         threshold = $speaker.kws.threshold
         score = $speaker.kws.score
     }
-    if ($PSBoundParameters.ContainsKey('AfterSequence')) {
+    if ($Trials) {
+        if ($speaker.follow_window_enabled -and ($speaker.follow_window_ms + 4000) -gt ($WindowSeconds * 1000)) {
+            throw 'Increase WindowSeconds to cover the configured follow-up window and cue'
+        }
+        $result.trials = @(
+            for ($trial = 1; $trial -le $Trials; $trial++) {
+                $baseline = $latest
+                $observed = [Collections.Generic.List[object]]::new()
+                $promptAt = [DateTimeOffset]::UtcNow
+                $timer = [Diagnostics.Stopwatch]::StartNew()
+                Write-Host ("[{0:HH:mm:ss.fff}] Trial {1}/{2} - say the wake phrase once now." -f $promptAt.ToLocalTime(), $trial, $Trials)
+                do {
+                    Start-Sleep -Milliseconds 500
+                    $events = @((Invoke-RestMethod "$base/voice/log" -TimeoutSec 8).events | Sort-Object seq)
+                    if (!$events.Count -or $events[-1].core_epoch -ne $baseline.core_epoch) { throw "Core restarted during trial $trial" }
+                    if ($latest.seq -notin $events.seq) { throw "Voice log lost events during trial $trial" }
+                    foreach ($event in (Select-WakeEvents $events $latest.seq)) { $observed.Add($event) }
+                    $latest = $events[-1]
+                } while ($timer.Elapsed.TotalSeconds -lt $WindowSeconds)
+                $local = @($observed | Where-Object kind -eq 'keyword_wake')
+                $completed = @($observed | Where-Object { $_.kind -eq 'wake_ack_settled' -and $_.outcome -eq 'finished' })
+                [pscustomobject]@{
+                    trial = $trial
+                    prompt_utc = $promptAt.ToString('o')
+                    window_ms = $timer.ElapsedMilliseconds
+                    after_sequence = $baseline.seq
+                    last_sequence = $latest.seq
+                    speech_segments = @($observed | Where-Object kind -eq 'mic_segment_closed').Count
+                    local_wakes = $local.Count
+                    asr_wakes = @($observed | Where-Object kind -eq 'asr_wake_admitted').Count
+                    cue_completed = $completed.Count
+                    events = $observed.ToArray()
+                }
+            }
+        )
+        $result.current_sequence = $latest.seq
+    } elseif ($PSBoundParameters.ContainsKey('AfterSequence')) {
         if ($latest.core_epoch -ne $CoreEpoch -or $latest.seq -lt $AfterSequence) { throw 'Core restarted after the baseline' }
         if ($AfterSequence -notin $events.seq) { throw 'The baseline is no longer in the voice log' }
-        $kinds = 'mic_speech_started','mic_segment_closed','mic_transcript_source','mic_ignored_unwoken','keyword_source',
-            'keyword_wake','keyword_ignored','asr_wake_admitted','kws_bare_wake_confirmed',
-            'kws_suspect_wake_dropped','wake_ack','wake_ack_settled','play_finished'
-        $result.events = @($events | Where-Object {
-            $_.seq -gt $AfterSequence -and $_.device -eq 'lx04-mate' -and $_.kind -in $kinds
-        } | Select-Object seq,ts_ms,kind,reason,outcome,close_reason,duration_ms,played_ms,rms_dbfs,
-            keyword,provenance,fed_ms,lag_ms,kws_tier,wake_dur_ms,max_gap_ms,l2_passed,self_heard,play_id,
-            pre_wake_speech_ms,open_speech_elapsed_ms)
+        $result.events = @(Select-WakeEvents $events $AfterSequence)
     }
     [pscustomobject]$result | ConvertTo-Json -Depth 8
 } finally {
