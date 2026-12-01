@@ -186,7 +186,7 @@ update_ota() (
     rm -rf "$root/ota.download"
     trap 'rm -rf "$root/ota.download"' EXIT
     "$root/lx04-ota" fetch "$root/ota.pub" "$floor" "$tag" "$root/ota.download" >/dev/null
-    apply_ota "$root/ota.download"
+    apply_ota "$root/ota.download" discard-download
 )
 
 ota_snapshot_space() {
@@ -214,7 +214,7 @@ EOF
 }
 
 apply_ota() {
-    local source=$1 previous candidate floor was_running=0 backup=$root/ota.backup
+    local source=$1 download_policy=${2:-} previous candidate floor was_running=0 backup=$root/ota.backup
     [ -n "$source" ] || fail 'download directory required'
     ota_prerequisites
     previous=$(cat "$root/active")
@@ -230,6 +230,12 @@ apply_ota() {
     if [ -e "$root/releases/$candidate" ] || [ -L "$root/releases/$candidate" ]; then
         rm -rf "$root/ota.stage"
         fail 'release already exists'
+    fi
+    # The verified, unpacked candidate is ready. Reclaim the update-owned
+    # archive before measuring the space available for the state snapshot.
+    if [ "$download_policy" = discard-download ] && ! rm -f "$root/ota.download/lx04-mate.tar.gz"; then
+        rm -rf "$root/ota.stage"
+        fail 'could not free OTA download space'
     fi
     if ! ota_snapshot_space; then
         rm -rf "$root/ota.stage"
