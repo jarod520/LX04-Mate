@@ -21,7 +21,7 @@ function Select-WakeEvents($events, [long]$after) {
         $_.seq -gt $after -and $_.device -eq 'lx04-mate' -and $_.kind -in $kinds
     } | Select-Object seq,ts_ms,kind,reason,outcome,close_reason,duration_ms,played_ms,rms_dbfs,
         keyword,provenance,fed_ms,lag_ms,kws_tier,wake_dur_ms,max_gap_ms,l2_passed,self_heard,play_id,
-        pre_wake_speech_ms,open_speech_elapsed_ms,phrase,skipped
+        pre_wake_speech_ms,wake_level_delta_db,open_speech_elapsed_ms,phrase,skipped
 }
 function Select-CompletedCue($events, [long]$after) {
     foreach ($completion in ($events | Where-Object {

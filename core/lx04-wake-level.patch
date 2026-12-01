@@ -1,0 +1,53 @@
+diff --git a/crates/hm-core/src/mic.rs b/crates/hm-core/src/mic.rs
+index 941416b..44f6d36 100644
+--- a/crates/hm-core/src/mic.rs
++++ b/crates/hm-core/src/mic.rs
+@@ -443,6 +443,22 @@ impl MicProcessor {
+         }
+     }
+ 
++    /// Diagnostic contrast between two consecutive 800 ms windows with the
++    /// candidate window ending 240 ms before arrival of the keyword event.
++    pub fn wake_level_delta_db(&self) -> Option<f64> {
++        const WINDOW_BLOCKS: usize = 10;
++        const OFFSET_BLOCKS: usize = 3;
++        if self.levels.len() < 2 * WINDOW_BLOCKS + OFFSET_BLOCKS {
++            return None;
++        }
++        let mut levels = self.levels.iter().rev().skip(OFFSET_BLOCKS).map(|db| {
++            10_f64.powf(f64::from(*db) / 10.0)
++        });
++        let candidate = levels.by_ref().take(WINDOW_BLOCKS).sum::<f64>();
++        let preceding = levels.take(WINDOW_BLOCKS).sum::<f64>();
++        (candidate > 0.0 && preceding > 0.0).then(|| 10.0 * (candidate / preceding).log10())
++    }
++
+     /// Whether the currently open/pending capture already carries playback-overlap
+     /// (`control_only`) spans, in which case residual echo may hold VAD open and
+     /// idle mid-segment wake gating must not apply.
+diff --git a/crates/hm-core/src/voice/reflex.rs b/crates/hm-core/src/voice/reflex.rs
+index 6a9ed69..dddb609 100644
+--- a/crates/hm-core/src/voice/reflex.rs
++++ b/crates/hm-core/src/voice/reflex.rs
+@@ -1011,6 +1011,13 @@ impl VoicePipeline {
+                             .saturating_add(lag_ms.unwrap_or(0));
+                         let pre_wake_ms = elapsed_ms.saturating_sub(wake_span_ms);
+                         if pre_wake_ms > 800 {
++                            let wake_level_delta_db = if device == "lx04-mate" {
++                                self.mic_arc(device).and_then(|arc| {
++                                    crate::lock_or_recover(&arc, "voice.mic.dev").wake_level_delta_db()
++                                })
++                            } else {
++                                None
++                            };
+                             self.bump_reflex(device, keyword, false);
+                             let proactive =
+                                 crate::lock_or_recover(&self.settings, "voice.settings")
+@@ -1029,6 +1036,7 @@ impl VoicePipeline {
+                                     "keyword": keyword,
+                                     "reason": "mid_segment_wake_trigger",
+                                     "pre_wake_speech_ms": pre_wake_ms,
++                                    "wake_level_delta_db": wake_level_delta_db,
+                                     "open_speech_elapsed_ms": elapsed_ms,
+                                     "wake_dur_ms": acoustics.wake_dur_ms,
+                                     "lag_ms": lag_ms,

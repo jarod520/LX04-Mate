@@ -2,7 +2,8 @@ param(
     [Parameter(Mandatory)][string]$AdbPath,
     [Parameter(Mandatory)][string]$Device,
     [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]*$')][string]$Release,
-    [string]$RecordedCase
+    [string]$RecordedCase,
+    [string]$CorePath
 )
 $ErrorActionPreference = 'Stop'
 function Invoke-Device {
@@ -28,13 +29,19 @@ try {
         $silero = "/data/adb/lx04-mate/releases/$Release/silero_vad.onnx"
         Invoke-Device shell "test -s '$silero'"
     }
+    $coreBinary = "/data/adb/lx04-mate/releases/$Release/hm-core.bin"
+    if ($CorePath) {
+        $coreBinary = "$directory/hm-core.bin"
+        Invoke-Device push (Resolve-Path -LiteralPath $CorePath).Path $coreBinary | Out-Host
+        Invoke-Device shell "chmod 700 '$coreBinary'"
+    }
     $setup = @"
 set -eu
 umask 077
 cd '$directory'
 export HM_DISCOVERY_DISABLE=1 HM_SILERO_VAD='$silero' HM_DATA_DIR='$directory/data'
 export HM_BIND=127.0.0.1:32689 HM_GATEWAY_BIND=127.0.0.1:32691
-/data/adb/lx04-mate/releases/$Release/hm-core.bin >core.log 2>&1 &
+'$coreBinary' >core.log 2>&1 &
 core=`$!
 trap 'kill "`$core" 2>/dev/null || :; wait || :' EXIT
 for i in `$(seq 1 60); do

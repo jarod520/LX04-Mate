@@ -71,7 +71,7 @@ export LX04_AEC_GAIN=32
         }
         foreach ($entry in $log) {
             if ($entry.device -ne 'lx04-mate' -or $entry.kind -notin 'mic_speech_started','mic_segment_closed','keyword_source','keyword_wake','kws_suspect_wake_dropped') { continue }
-            $events["$($entry.core_epoch):$($entry.seq)"] = $entry | Select-Object seq,ts_ms,ts,core_epoch,kind,reason,close_reason,duration_ms,keyword,fed_ms,lag_ms,kws_tier,wake_dur_ms,max_gap_ms,l2_passed,pre_wake_speech_ms,open_speech_elapsed_ms,provenance
+            $events["$($entry.core_epoch):$($entry.seq)"] = $entry | Select-Object seq,ts_ms,ts,core_epoch,kind,reason,close_reason,duration_ms,keyword,fed_ms,lag_ms,kws_tier,wake_dur_ms,max_gap_ms,l2_passed,pre_wake_speech_ms,wake_level_delta_db,open_speech_elapsed_ms,provenance
         }
         Start-Sleep -Milliseconds 500
     }

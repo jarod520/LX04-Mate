@@ -61,7 +61,7 @@ async function replay(speechBlocks) {
         .filter(event => event.device === device && !previous.has(event.seq));
     console.log(JSON.stringify({ speech_blocks: speechBlocks, events: rows.map(event => ({
         seq: event.seq, kind: event.kind, reason: event.reason,
-        open_speech_elapsed_ms: event.open_speech_elapsed_ms, pre_wake_speech_ms: event.pre_wake_speech_ms,
+        open_speech_elapsed_ms: event.open_speech_elapsed_ms, pre_wake_speech_ms: event.pre_wake_speech_ms, wake_level_delta_db: event.wake_level_delta_db,
     })) }));
     return rows;
 }
@@ -106,7 +106,7 @@ async function replayRecording(path) {
     assert.equal(events.filter(event => event.kind === 'keyword_source').length, candidates.length);
     console.log(JSON.stringify({ samples: pcm.length / 2, events: events.map(event => ({
         kind: event.kind, fed_ms: event.fed_ms, reason: event.reason, duration_ms: event.duration_ms,
-        open_speech_elapsed_ms: event.open_speech_elapsed_ms, pre_wake_speech_ms: event.pre_wake_speech_ms,
+        open_speech_elapsed_ms: event.open_speech_elapsed_ms, pre_wake_speech_ms: event.pre_wake_speech_ms, wake_level_delta_db: event.wake_level_delta_db,
     })) }));
 }
 
