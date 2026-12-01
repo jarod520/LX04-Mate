@@ -56,11 +56,19 @@ run_service() {
         HM_DISCOVERY_DISABLE=1 HM_DATA_DIR="$root/data" HM_BIND=127.0.0.1:31889 \
             HM_GATEWAY_BIND=127.0.0.1:31891 "$bundle/hm-core" > "$root/core.log" 2>&1 8>&- &
         core_pid=$!
+        LX04_SWITCH_KEYWORDS="$root/gateway-state/lx04-switch-keywords.txt" \
+        LX04_OTA_PENDING="$root/ota.pending" \
         "$bundle/lx04-mate-gateway" 31891 "$root/gateway-state" "$bundle/kws" > "$root/gateway.log" 2>&1 8>&- &
         gateway_pid=$!
         while kill -0 "$core_pid" 2>/dev/null && kill -0 "$gateway_pid" 2>/dev/null; do sleep 2; done
         kill "$core_pid" "$gateway_pid" 2>/dev/null || :
-        wait "$core_pid" "$gateway_pid" 2>/dev/null || :
+        gateway_status=0
+        wait "$gateway_pid" 2>/dev/null || gateway_status=$?
+        wait "$core_pid" 2>/dev/null || :
+        if [ "$gateway_status" -eq 80 ] && [ ! -e "$root/ota.pending" ]; then
+            : > "$pin"
+            return 0
+        fi
         core_pid= gateway_pid=
         sleep 5
     done

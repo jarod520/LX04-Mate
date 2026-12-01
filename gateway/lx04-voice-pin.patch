@@ -1,0 +1,27 @@
+diff --git a/crates/gateway/src/firmware/kws.rs b/crates/gateway/src/firmware/kws.rs
+index d65131a..d1c64e9 100644
+--- a/crates/gateway/src/firmware/kws.rs
++++ b/crates/gateway/src/firmware/kws.rs
+@@ -1069,6 +1069,22 @@ fn read_events(
+                 // half-duplex link), and the guard cannot know whether the
+                 // phrase came from our answer's text or from a person.
+                 let suspected = guard.as_ref().map(|g| g()).unwrap_or(false);
++                if keyword.trim() == "切换小爱"
++                    && std::env::var_os("LX04_SWITCH_KEYWORDS").is_some()
++                {
++                    let ota_pending = std::env::var_os("LX04_OTA_PENDING")
++                        .is_some_and(|path| std::path::Path::new(&path).exists());
++                    if !ota_pending
++                        && !suspected
++                        && meta.tier.as_deref() == Some("real")
++                        && meta.l2_passed == Some(true)
++                    {
++                        fwlog!("[lx04] confirmed stock assistant switch");
++                        // The LX04 supervisor persists the mode and stops Core.
++                        std::process::exit(80);
++                    }
++                    continue;
++                }
+                 // v0.2.9 / #47: the level is read HERE, after the model fired,
+                 // over the wake phrase span aligned to `fed_ms` / `lag_ms`
+                 // rather than the full unaligned 1.6 s history buffer.
