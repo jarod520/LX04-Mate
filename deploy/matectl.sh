@@ -189,6 +189,30 @@ update_ota() (
     apply_ota "$root/ota.download"
 )
 
+ota_snapshot_space() {
+    local blocks block_size available required=64 state size usage
+    usage=$(stat -f -c '%a %S' "$root") || return 1
+    read -r blocks block_size <<EOF
+$usage
+EOF
+    case "$blocks:$block_size" in :*|*:|*[!0-9:]*) return 1;; esac
+    [ "$block_size" -gt 0 ] || return 1
+    available=$((blocks * block_size / 1024))
+    for state in data gateway-state; do
+        [ -d "$root/$state" ] || continue
+        usage=$(du -sk "$root/$state") || return 1
+        read -r size _ <<EOF
+$usage
+EOF
+        case "$size" in ''|*[!0-9]*) return 1;; esac
+        required=$((required + size))
+    done
+    if [ "$available" -lt "$required" ]; then
+        printf 'Insufficient OTA snapshot space (available %s KiB, estimate %s KiB)\n' "$available" "$required" >&2
+        return 1
+    fi
+}
+
 apply_ota() {
     local source=$1 previous candidate floor was_running=0 backup=$root/ota.backup
     [ -n "$source" ] || fail 'download directory required'
@@ -204,6 +228,10 @@ apply_ota() {
         fail 'OTA archive verification or staging failed'
     fi
     [ ! -e "$root/releases/$candidate" ] || fail 'release already exists'
+    if ! ota_snapshot_space; then
+        rm -rf "$root/ota.stage"
+        fail 'OTA stopped before switching releases: could not reserve snapshot space'
+    fi
     if running; then was_running=1; fi
     stop_service
     rm -rf "$backup"
