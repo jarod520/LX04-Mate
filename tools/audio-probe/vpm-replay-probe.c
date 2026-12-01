@@ -38,17 +38,20 @@ static void processed(void *ctx, const uint32_t *data) {
 int main(int argc, char **argv) {
     int stock_start = 0;
     int live_fifo = 0;
+    int drain_full = 0;
     const char *config_dir = NULL;
     for (int i = 1; i < argc; ++i) {
         if (!stock_start && strcmp(argv[i], "--stock-start") == 0) {
             stock_start = 1;
         } else if (!live_fifo && strcmp(argv[i], "--live-fifo") == 0) {
             live_fifo = 1;
+        } else if (!drain_full && strcmp(argv[i], "--drain-full") == 0) {
+            drain_full = 1;
         } else if (!config_dir && strcmp(argv[i], "--config-dir") == 0 &&
                    i + 1 < argc && argv[i + 1][0] && argv[i + 1][0] != '-') {
             config_dir = argv[++i];
         } else {
-            fprintf(stderr, "usage: %s [--stock-start] [--config-dir DIR] [--live-fifo]\n", argv[0]);
+            fprintf(stderr, "usage: %s [--stock-start] [--config-dir DIR] [--live-fifo] [--drain-full]\n", argv[0]);
             return 1;
         }
     }
@@ -126,14 +129,27 @@ int main(int argc, char **argv) {
     }
     const int input_ok = bytes == 0 && !ferror(in) && input_blocks > 0;
     fclose(in);
-    usleep(400000);
+    if (drain_full) {
+        const unsigned expected_bytes = atomic_load(&submitted_frames) * sizeof(int16_t);
+        const unsigned bytes_at_eof = atomic_load(&output_bytes);
+        unsigned waited_ms = 0;
+        while (input_ok && waited_ms < 9000 && atomic_load(&output_bytes) < expected_bytes) {
+            usleep(100000);
+            waited_ms += 100;
+        }
+        fprintf(stderr, "drain bytes_at_eof=%u expected_bytes=%u waited_ms=%u\n",
+                bytes_at_eof, expected_bytes, waited_ms);
+    } else {
+        usleep(400000);
+    }
     const unsigned blocks = atomic_load(&calls);
     const unsigned emitted = atomic_load(&output_bytes);
     fprintf(stderr, "input_blocks=%u callbacks=%u bytes=%u\n", input_blocks, blocks, emitted);
     fprintf(stderr, "stock_wakeup_callbacks=%u standard=%u suspect=%u\n",
             atomic_load(&wake_callbacks), atomic_load(&wake_standard), atomic_load(&wake_suspect));
-    if (!input_ok || !blocks) return 4;
+    const int complete = input_ok && blocks &&
+        (!drain_full || emitted == atomic_load(&submitted_frames) * sizeof(int16_t));
     stop();
     release();
-    return 0;
+    return complete ? 0 : 4;
 }

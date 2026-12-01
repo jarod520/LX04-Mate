@@ -1,9 +1,11 @@
 set -eu
 cd "$1"
 runner=$2
+mode=$3
 umask 077
 chmod 700 capture vpm
-mkfifo record.pcm processed.pcm
+mkfifo processed.pcm
+if [ "$mode" = live ]; then mkfifo record.pcm; fi
 pidof MiVpmService > before.log
 pidof xiaonexus-resident >> before.log
 # Keep a writer open while KWS loads and until VPM drains its final buffers.
@@ -16,10 +18,15 @@ for n in $(seq 1 25); do
     sleep 1
 done
 grep -q '"event":"ready"' kws.jsonl
-timeout 30 ./vpm --stock-start --live-fifo 3>&- >vpm.log 2>&1 &
-vpm=$!
-timeout 27 ./capture input-record record.pcm 3>&-
-wait "$vpm"
+if [ "$mode" = live ]; then
+    timeout 38 ./vpm --stock-start --live-fifo --drain-full 3>&- >vpm.log 2>&1 &
+    vpm=$!
+    timeout 27 ./capture input-record record.pcm 3>&-
+    wait "$vpm"
+else
+    printf '%s\n' 'Replaying 20 seconds of three-channel PCM through VPM and KWS'
+    timeout 38 ./vpm --stock-start --drain-full 3>&- >vpm.log 2>&1
+fi
 exec 3>&-
 wait "$kws"
 pidof MiVpmService > after.log
