@@ -69,9 +69,12 @@ foreach ($path in $payload | Where-Object { $_ }) {
         $requiredKiB += 4 * [long][Math]::Ceiling($item.Length / 4096)
     }
 }
-$usage = Invoke-MateAdb shell 'df -k /data' | Select-Object -Last 1
-if ($usage -notmatch '^\S+\s+\d+\s+\d+\s+(\d+)\s+\d+%\s+\S+\s*$') { throw 'Could not determine free space on /data' }
-$availableKiB = [long]$Matches[1]
+# Toybox df can include reserved blocks. Use the filesystem's available block count.
+$usage = Invoke-MateAdb shell "stat -f -c '%a %S' /data" | Select-Object -Last 1
+if ($usage -notmatch '^\s*(\d+)\s+([1-9]\d*)\s*$') { throw 'Could not determine free space on /data' }
+$availableBlocks = [long]$Matches[1]
+$blockSize = [long]$Matches[2]
+$availableKiB = [long][Math]::Floor(($availableBlocks * $blockSize) / 1024)
 if ($availableKiB -lt $requiredKiB) {
     throw "Insufficient space on /data for $Release (available $availableKiB KiB, payload estimate $requiredKiB KiB)"
 }
