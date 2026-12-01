@@ -1,0 +1,26 @@
+diff --git a/crates/gateway/src/firmware/mod.rs b/crates/gateway/src/firmware/mod.rs
+--- a/crates/gateway/src/firmware/mod.rs
++++ b/crates/gateway/src/firmware/mod.rs
+@@ -532,6 +532,10 @@
+         false
+     }
+     fn playback_underruns(&self) -> u64;
++    /// Maximum wait for more PCM while a live channel holds a partial period.
++    fn playback_partial_period_wait_ms(&self, default_ms: u64) -> u64 {
++        default_ms
++    }
+     /// Frames still queued between the application pointer and the DAC
+     /// (M6a). `None` = the platform cannot say — the receipt then reports
+     /// `progress_basis: "written"` instead of inventing a consumption count.
+diff --git a/crates/gateway/src/firmware/playback.rs b/crates/gateway/src/firmware/playback.rs
+--- a/crates/gateway/src/firmware/playback.rs
++++ b/crates/gateway/src/firmware/playback.rs
+@@ -329,7 +329,7 @@
+         let mut starved_out = false;
+         let cmd = if quiet || starving {
+             let wait_ms = if starving {
+-                PLAY_BUFFER as u64 * 500 / PLAY_RATE as u64
++                hw.playback_partial_period_wait_ms(PLAY_BUFFER as u64 * 500 / PLAY_RATE as u64)
+             } else {
+                 20
+             };

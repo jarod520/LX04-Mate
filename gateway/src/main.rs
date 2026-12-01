@@ -215,6 +215,19 @@ impl Hardware for Lx04 {
     fn playback_releases_when_idle(&self) -> bool {
         true
     }
+    fn playback_partial_period_wait_ms(&self, default_ms: u64) -> u64 {
+        // Leave 15 ms for scheduling and preparing the next output period.
+        const FRAMES_PER_MS: u64 = 48;
+        const HEADROOM_MS: u64 = 15;
+        let output = self.output.lock().unwrap();
+        match output.stream.as_ref() {
+            Some(stream) => {
+                let queued_ms = stream.queued_frames().unwrap_or(0) / FRAMES_PER_MS;
+                default_ms.min(queued_ms.saturating_sub(HEADROOM_MS))
+            }
+            None => default_ms,
+        }
+    }
     fn playback_underruns(&self) -> u64 {
         let output = self.output.lock().unwrap();
         output.closed_xruns + output.stream.as_ref().map_or(0, Stream::xruns)
