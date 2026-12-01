@@ -34,7 +34,14 @@ function Select-CompletedCue($events, [long]$after) {
             $_.seq -lt $completion.seq -and $_.ts_ms -le $completion.ts_ms -and
             $_.ts_ms -ge $completion.ts_ms - 3000
         })
-        if ($submissions.Count -eq 1 -and $submissions[0].seq -gt $after) { $completion }
+        if ($submissions.Count -eq 1 -and $submissions[0].seq -gt $after) {
+            $submitted = $submissions[0]
+            [pscustomobject]@{
+                submitted_sequence = $submitted.seq
+                completed_sequence = $completion.seq
+                submit_to_complete_ms = [long]$completion.ts_ms - [long]$submitted.ts_ms
+            }
+        }
     }
 }
 function Invoke-Device {
@@ -89,6 +96,7 @@ try {
                     local_wakes = $local.Count
                     asr_wakes = @($observed | Where-Object kind -eq 'asr_wake_admitted').Count
                     cue_completed = $completed.Count
+                    cue_timings = $completed
                     events = $observed.ToArray()
                 }
             }
