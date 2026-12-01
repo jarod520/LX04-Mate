@@ -19,4 +19,7 @@ $objects = foreach ($name in 'mdf','fftwrap','kiss_fft','kiss_fftr') {
 $binary = Join-Path $build 'audio-probe'
 & $clang -O2 -std=c11 -Wall -Wextra -Werror "-I$speex/include" "$PSScriptRoot/probe.c" @objects -o $binary -laaudio -lm
 if ($LASTEXITCODE -ne 0) { throw 'Probe build failed' }
+$vpm = Join-Path $build 'vpm-replay-probe'
+& $clang -O2 -std=c11 -Wall -Wextra -Werror "$PSScriptRoot/vpm-replay-probe.c" -o $vpm -ldl
+if ($LASTEXITCODE -ne 0) { throw 'VPM probe build failed' }
 Write-Output $binary
