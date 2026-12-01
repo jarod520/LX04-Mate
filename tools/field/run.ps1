@@ -3,11 +3,14 @@ param(
     [Parameter(Mandatory)][string]$Device,
     [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]*$')][string]$Release,
     [ValidateRange(10, 300)][int]$Seconds = 90,
-    [switch]$Preflight, [switch]$StopAfterAnswer, [switch]$WakeOnly, [switch]$RequireWeb, [switch]$RequireFollowUp, [switch]$PrepareWakeAck
+    [switch]$Preflight, [switch]$StopAfterAnswer, [switch]$WakeOnly, [switch]$RequireWeb, [switch]$RequireFollowUp, [switch]$PrepareWakeAck, [switch]$RequireOneShot
 )
 $ErrorActionPreference = 'Stop'
 if (($WakeOnly -and ($StopAfterAnswer -or $RequireFollowUp)) -or ($StopAfterAnswer -and $RequireFollowUp)) {
     throw 'Choose at most one of WakeOnly, StopAfterAnswer and RequireFollowUp'
+}
+if ($RequireOneShot -and ($Preflight -or $WakeOnly -or $StopAfterAnswer -or $RequireFollowUp)) {
+    throw 'RequireOneShot must run in its own field window'
 }
 if ($Preflight -and ($WakeOnly -or $StopAfterAnswer -or $RequireFollowUp)) {
     throw 'Preflight cannot be combined with a timed field test'
@@ -157,6 +160,8 @@ try {
         'wake_ack_after_keyword_window','wake_ack_played','mic_wake_echo_in_window','kws_wake_rejected_by_asr','kws_suspect_wake_dropped')
     if ($WakeOnly) {
         Write-Output "READY $Seconds seconds. Say only the wake word when prompted."
+    } elseif ($RequireOneShot) {
+        Write-Output "READY $Seconds seconds. Say 你好高达 and a complete question in one breath."
     } else {
         Write-Output "READY $Seconds seconds. Say 你好高达, pause briefly, then ask a complete question."
     }
@@ -167,7 +172,7 @@ try {
     $elapsed = [Diagnostics.Stopwatch]::StartNew()
     $previous = $null
     $answers = @()
-    $followUp = $null
+    $followUp = $oneShot = $null
     while ($elapsed.Elapsed.TotalSeconds -lt $Seconds) {
         $mode = Invoke-RestMethod "$base/mode" -TimeoutSec 3
         $speaker = $mode.devices | Where-Object device -eq 'lx04-mate'
@@ -227,6 +232,24 @@ try {
                 }
             }
         })
+        if ($RequireOneShot -and $answers.Count) {
+            foreach ($answer in $answers) {
+                $request = $events | Where-Object { $_.kind -eq 'request_started' -and $_.seq -lt $answer.streamed_seq } | Select-Object -Last 1
+                $wake = $events | Where-Object { $_.kind -in 'keyword_wake','asr_wake_admitted' -and $_.seq -lt $request.seq } | Select-Object -Last 1
+                $admission = $events | Where-Object {
+                    $_.kind -eq 'kws_oneshot_sliced_admitted' -and $_.seq -gt $wake.seq -and $_.seq -lt $request.seq
+                } | Select-Object -Last 1
+                $transfer = $events | Where-Object {
+                    $_.kind -eq 'wake_capture_transferred' -and $_.seq -lt $wake.seq -and $_.input_id -eq $admission.input_id
+                } | Select-Object -Last 1
+                if ($wake.kind -eq 'keyword_wake' -and $admission.input_id -and $transfer -and
+                    !$($events | Where-Object { $_.kind -eq 'request_started' -and $_.seq -gt $wake.seq -and $_.seq -lt $request.seq })) {
+                    $oneShot = [pscustomobject]@{ local_wake_seq = $wake.seq; admitted_seq = $admission.seq; request_seq = $request.seq; play_id = $answer.play_id }
+                    break
+                }
+            }
+            if ($oneShot) { break }
+        }
         if ($StopAfterAnswer -and $answers.Count) { break }
         if ($RequireFollowUp -and $answers.Count -ge 2) {
             $first = $answers[0]
@@ -288,7 +311,7 @@ try {
     $playIds += @($events | Where-Object { $_.device -eq 'lx04-mate' -and $_.kind -eq 'stopped_locally' -and $_.task_id } | ForEach-Object { $_.task_id })
     $events = @($events | Where-Object { $_.kind -notin 'play_stage','stop_stage' -or $_.play_id -cin $playIds })
     $summaryKinds = $wakeEvents + @('participation_decision','mic_segment_closed','mic_transcript_source','request_started',
-        'keyword_stop','reflex_stop','play_stage','play_finished','stopped_locally','stop_stage') + $streamKinds
+        'wake_capture_transferred','kws_oneshot_sliced_admitted','keyword_stop','reflex_stop','play_stage','play_finished','stopped_locally','stop_stage') + $streamKinds
     $events | Sort-Object seq | Where-Object { $_.kind -in $summaryKinds } |
         Select-Object seq,ts_ms,kind,decision,outcome,reason,ack,via,provenance,rms_dbfs,kws_tier,wake_dur_ms,max_gap_ms,l2_passed,duration_ms,close_reason,play,play_id,task_id,stage,stop_outcome,chunks,played_ms,consumed_ms,progress_basis |
         ConvertTo-Json -Depth 4 -Compress
@@ -296,8 +319,10 @@ try {
         streamed_answer = $answers | Select-Object -First 1
         streamed_answers = $answers
         follow_up = $followUp
+        one_shot = $oneShot
     } | ConvertTo-Json -Depth 4 -Compress
     if ($RequireFollowUp -and !$followUp) { throw 'No local wake and follow-window request with two matching playback completions within the field window' }
+    if ($RequireOneShot -and !$oneShot) { throw 'No locally transferred one-shot command with completed streamed playback' }
     if ($StopAfterAnswer -and !$answers.Count) { throw 'No streamed answer with a matching device completion within the field window' }
 } finally {
     try {
