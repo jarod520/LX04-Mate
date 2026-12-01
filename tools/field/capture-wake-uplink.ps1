@@ -5,6 +5,7 @@ param(
     [Parameter(Mandatory)][string]$OutputDirectory,
     [string]$GatewayPath,
     [string]$CorePath,
+    [switch]$PauseInstalledMate,
     [ValidateRange(30, 120)][int]$Seconds = 60
 )
 $ErrorActionPreference = 'Stop'
@@ -16,12 +17,15 @@ function Get-InstalledState {
     Invoke-Device shell '/data/adb/lx04-mate/matectl status; pidof xiaonexus-resident xiaonexus-agent xiaonexus-supervisor xiaonexus-frida || :'
 }
 $baseline = Get-InstalledState
-if ($baseline -notcontains 'stopped') { throw 'Run this isolated capture on a device with installed Mate stopped' }
+$wasRunning = [bool]($baseline -match '^running=\d+$')
+if (!$wasRunning -and $baseline -notcontains 'stopped') { throw 'Cannot determine installed Mate state' }
+if ($wasRunning -and !$PauseInstalledMate) { throw 'Use -PauseInstalledMate to capture while the installed Mate service is active' }
 $output = (New-Item -ItemType Directory -Path $OutputDirectory).FullName
 $bundle = "/data/adb/lx04-mate/releases/$Release"
 $temp = (Invoke-Device shell 'mktemp -d /data/local/tmp/lx04-wake-uplink.XXXXXX').Trim()
 if ($temp -cnotmatch '^/data/local/tmp/lx04-wake-uplink\.[A-Za-z0-9]{6}$') { throw 'Unexpected temporary path' }
 $port = $job = $null
+$restoreMate = $false
 try {
     $port = (Invoke-Device forward tcp:0 tcp:32089).Trim()
     if ($port -notmatch '^\d+$') { throw 'Cannot establish ADB forwarding' }
@@ -56,6 +60,11 @@ wake_trace=1
 export LX04_AEC_GAIN=32
 "@
     $setup = ($setup + "`n" + (Get-Content -Raw -LiteralPath "$PSScriptRoot/capture-oem.sh")) -replace "`r", ''
+    if ($wasRunning) {
+        $restoreMate = $true
+        Invoke-Device shell '/data/adb/lx04-mate/matectl stop'
+        if ((Get-InstalledState) -notcontains 'stopped') { throw 'Installed Mate did not stop' }
+    }
     $job = Start-Job -ArgumentList $AdbPath,$Device,$setup -ScriptBlock {
         param($adb,$device,$setup)
         & $adb -s $device shell $setup
@@ -94,7 +103,9 @@ export LX04_AEC_GAIN=32
     if ((Get-Item -LiteralPath $post).Length -ne $expected) { throw 'Incomplete post-AEC track' }
     $capturedEvents = @($events.Values | Sort-Object seq)
     $alignment = @()
-    if ($GatewayPath) {
+    $hasTimeline = (Invoke-Device shell "if [ -s '$temp/state/aec-measure/uplink.csv' ]; then echo yes; fi") -eq 'yes'
+    if ($GatewayPath -and !$hasTimeline) { throw 'Missing uplink timeline' }
+    if ($hasTimeline) {
         $timeline = Join-Path $output 'uplink.csv'
         Invoke-Device pull "$temp/state/aec-measure/uplink.csv" $timeline
         $rows = @(Import-Csv -LiteralPath $timeline -Header sample,seq,ts_ms,admission)
@@ -115,7 +126,14 @@ export LX04_AEC_GAIN=32
         if ($job) { Remove-Job $job -Force }
         Invoke-Device shell "test ! -L '$temp' && test `$(readlink -f '$temp') = '$temp' && rm -r -- '$temp'"
     } finally {
-        if ($port -match '^\d+$') { Invoke-Device forward --remove "tcp:$port" }
+        try {
+            if ($port -match '^\d+$') { Invoke-Device forward --remove "tcp:$port" }
+        } finally {
+            if ($restoreMate) { Invoke-Device shell '/data/adb/lx04-mate/matectl start' }
+        }
     }
-    if (Compare-Object $baseline (Get-InstalledState)) { throw 'Installed Mate status or XiaoNexus PIDs changed' }
+    $final = Get-InstalledState
+    if (Compare-Object ($baseline -replace '^running=\d+$','running') ($final -replace '^running=\d+$','running') -SyncWindow 0) {
+        throw 'Installed Mate status or XiaoNexus PIDs changed'
+    }
 }
