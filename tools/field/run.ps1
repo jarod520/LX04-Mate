@@ -187,7 +187,7 @@ try {
         }
         foreach ($event in $recent) {
             if (!$seen.Add([long]$event.seq)) { continue }
-            if ($event.device -ne 'lx04-mate' -and $event.kind -ne 'stop_stage') { continue }
+            if ($event.device -ne 'lx04-mate' -and $event.kind -notin 'play_stage','stop_stage') { continue }
             $events.Add($event)
             if ($event.kind -eq 'volume_set') {
                 $gatewayVolumeCommands++
@@ -246,13 +246,15 @@ try {
     $audioRows = @(Invoke-Lx04Adb shell "grep -E '^LX04 AAudio (input (interrupted )?frames=|output samples=|(input|output) [0-9]+Hz)|^\[aec\] LX04: two cancellers' /data/adb/lx04-mate/gateway.log || :")
     [pscustomobject]@{ audio_counters = $audioRows } | ConvertTo-Json -Compress
     if ($WakeOnly) { return }
-    $playIds = @($events | Where-Object { $_.device -eq 'lx04-mate' -and $_.kind -eq 'tts_streamed' -and $_.play } | ForEach-Object { $_.play })
+    # A canceled stream can report its play ID without ever emitting tts_streamed.
+    $streamKinds = @('tts_streamed','tts_stream_closed_for_tools','tts_stream_closed_at_turn_end','tts_stream_cut_on_error')
+    $playIds = @($events | Where-Object { $_.device -eq 'lx04-mate' -and $_.kind -in $streamKinds -and $_.play } | ForEach-Object { $_.play })
     $playIds += @($events | Where-Object { $_.device -eq 'lx04-mate' -and $_.kind -eq 'stopped_locally' -and $_.task_id } | ForEach-Object { $_.task_id })
-    $events = @($events | Where-Object { $_.kind -ne 'stop_stage' -or $_.play_id -cin $playIds })
+    $events = @($events | Where-Object { $_.kind -notin 'play_stage','stop_stage' -or $_.play_id -cin $playIds })
     $summaryKinds = $wakeEvents + @('participation_decision','mic_segment_closed','mic_transcript_source','request_started',
-        'tts_streamed','play_finished','stopped_locally','stop_stage')
+        'keyword_stop','reflex_stop','play_stage','play_finished','stopped_locally','stop_stage') + $streamKinds
     $events | Sort-Object seq | Where-Object { $_.kind -in $summaryKinds } |
-        Select-Object seq,ts_ms,kind,decision,outcome,reason,ack,via,provenance,rms_dbfs,kws_tier,wake_dur_ms,max_gap_ms,l2_passed,duration_ms,close_reason,play,play_id,task_id,stage,chunks,played_ms,consumed_ms,progress_basis |
+        Select-Object seq,ts_ms,kind,decision,outcome,reason,ack,via,provenance,rms_dbfs,kws_tier,wake_dur_ms,max_gap_ms,l2_passed,duration_ms,close_reason,play,play_id,task_id,stage,stop_outcome,chunks,played_ms,consumed_ms,progress_basis |
         ConvertTo-Json -Depth 4 -Compress
     [pscustomobject]@{
         streamed_answer = $answers | Select-Object -First 1
