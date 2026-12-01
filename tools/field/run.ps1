@@ -3,7 +3,7 @@ param(
     [Parameter(Mandatory)][string]$Device,
     [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]*$')][string]$Release,
     [ValidateRange(10, 300)][int]$Seconds = 90,
-    [switch]$Preflight, [switch]$StopAfterAnswer, [switch]$WakeOnly, [switch]$RequireWeb, [switch]$RequireFollowUp
+    [switch]$Preflight, [switch]$StopAfterAnswer, [switch]$WakeOnly, [switch]$RequireWeb, [switch]$RequireFollowUp, [switch]$PrepareWakeAck
 )
 $ErrorActionPreference = 'Stop'
 if (($WakeOnly -and ($StopAfterAnswer -or $RequireFollowUp)) -or ($StopAfterAnswer -and $RequireFollowUp)) {
@@ -100,12 +100,28 @@ try {
     }
     $services = Invoke-RestMethod "$base/config/services" -TimeoutSec 3
     $missing = @(@('asr', 'llm', 'tts') | Where-Object { !$services.$_.configured -or !$services.$_.api_key_set })
+    $wakePhrases = @($speaker.wake_ack.phrases | Where-Object { $_ })
+    $readyWakePhrases = @($wakePhrases | Where-Object { $_ -cin $mode.cue_readiness.ready_phrases })
+    if ($PrepareWakeAck -and $speaker.wake_ack.enabled -and $wakePhrases.Count -and !$readyWakePhrases.Count) {
+        Invoke-RestMethod "$base/mode/lx04-mate" -Method Put -ContentType 'application/json' `
+            -Body '{"wake_ack":{"resynth":true}}' -TimeoutSec 10 | Out-Null
+        $deadline = [Diagnostics.Stopwatch]::StartNew()
+        do {
+            Start-Sleep -Seconds 1
+            $mode = Invoke-RestMethod "$base/mode" -TimeoutSec 3
+            $readyWakePhrases = @($wakePhrases | Where-Object { $_ -cin $mode.cue_readiness.ready_phrases })
+        } until ($readyWakePhrases.Count -or $mode.cue_readiness.last_synthesis -or $deadline.Elapsed.TotalSeconds -ge 55)
+        if (!$readyWakePhrases.Count) { throw 'No wake acknowledgement clip became ready after regeneration' }
+    }
     [pscustomobject]@{
         release = $Release
         kws = $speaker.kws.state
         endpoint = $speaker.mic.vad.endpoint.kind
         frames = $speaker.mic.vad.endpoint.stats.frames
         speaker_volume = $initialAudio.speaker
+        wake_ack_enabled = $speaker.wake_ack.enabled
+        wake_ack_phrase_count = $wakePhrases.Count
+        wake_ack_ready_count = $readyWakePhrases.Count
         follow_window_enabled = $speaker.follow_window_enabled
         follow_window_ms = $speaker.follow_window_ms
         followup_credits = $speaker.followup_credits
@@ -122,8 +138,9 @@ try {
     $seen = [Collections.Generic.HashSet[long]]::new()
     foreach ($event in $before) { $null = $seen.Add([long]$event.seq) }
     $events = [Collections.Generic.List[object]]::new()
+    $wakeEvents = @('keyword_source','keyword_wake','kws_bare_wake_confirmed','asr_wake_admitted','mic_ignored_unwoken',
+        'wake_ack_after_keyword_window','wake_ack_played','mic_wake_echo_in_window','kws_wake_rejected_by_asr','kws_suspect_wake_dropped')
     if ($WakeOnly) {
-        $wakeEvents = @('keyword_source','keyword_wake','kws_bare_wake_confirmed','asr_wake_admitted','mic_ignored_unwoken')
         Write-Output "READY $Seconds seconds. Say only the wake word when prompted."
     } else {
         Write-Output "READY $Seconds seconds. Say 你好高达, pause briefly, then ask a complete question."
@@ -139,7 +156,6 @@ try {
         $counters = $speaker.mic.counters
         $sample = [pscustomobject]@{
             activity = $speaker.activity
-            kws_reported_hits = $speaker.kws.detections
             speech_started = $counters.speech_started
             quiet_closes = $counters.close_quiet
             asr_inflight = $counters.asr_inflight
@@ -158,8 +174,8 @@ try {
             if (!$seen.Add([long]$event.seq)) { continue }
             if ($event.device -ne 'lx04-mate' -and $event.kind -ne 'stop_stage') { continue }
             $events.Add($event)
-            if ($WakeOnly -and $event.kind -in $wakeEvents) {
-                $event | Select-Object seq,ts_ms,kind,provenance,rms_dbfs,kws_tier,wake_dur_ms,max_gap_ms,l2_passed,self_heard |
+            if ($event.kind -in $wakeEvents) {
+                $event | Select-Object seq,ts_ms,kind,provenance,rms_dbfs,kws_tier,wake_dur_ms,max_gap_ms,l2_passed,self_heard,ack,via,reason |
                     ConvertTo-Json -Depth 4 -Compress
             }
         }
@@ -214,8 +230,11 @@ try {
     $playIds = @($events | Where-Object { $_.device -eq 'lx04-mate' -and $_.kind -eq 'tts_streamed' -and $_.play } | ForEach-Object { $_.play })
     $playIds += @($events | Where-Object { $_.device -eq 'lx04-mate' -and $_.kind -eq 'stopped_locally' -and $_.task_id } | ForEach-Object { $_.task_id })
     $events = @($events | Where-Object { $_.kind -ne 'stop_stage' -or $_.play_id -cin $playIds })
-    $events | Sort-Object seq | Where-Object { $_.kind -in 'keyword_source','keyword_wake','asr_wake_admitted','mic_ignored_unwoken','participation_decision','mic_segment_closed','mic_transcript_source','request_started','tts_streamed','play_finished','stopped_locally','stop_stage' } |
-        Select-Object seq,ts_ms,kind,decision,outcome,reason,provenance,rms_dbfs,kws_tier,wake_dur_ms,max_gap_ms,l2_passed,duration_ms,close_reason,play,play_id,task_id,stage,chunks,played_ms,consumed_ms,progress_basis | ConvertTo-Json -Compress
+    $summaryKinds = $wakeEvents + @('participation_decision','mic_segment_closed','mic_transcript_source','request_started',
+        'tts_streamed','play_finished','stopped_locally','stop_stage')
+    $events | Sort-Object seq | Where-Object { $_.kind -in $summaryKinds } |
+        Select-Object seq,ts_ms,kind,decision,outcome,reason,ack,via,provenance,rms_dbfs,kws_tier,wake_dur_ms,max_gap_ms,l2_passed,duration_ms,close_reason,play,play_id,task_id,stage,chunks,played_ms,consumed_ms,progress_basis |
+        ConvertTo-Json -Depth 4 -Compress
     [pscustomobject]@{
         streamed_answer = $answers | Select-Object -First 1
         streamed_answers = $answers
