@@ -90,7 +90,7 @@ Core 管理端口为 `127.0.0.1:31889`，网关端口为 `127.0.0.1:31891`。使
     -Release field-living-room -Preset Standard -Condition Front -DistanceMeters 1 -Trials 5 -WindowSeconds 8
 ```
 
-`-Preset` 可选 `Low`、`Standard`、`High`。`-Condition` 可选 `Front`、`Side`、`Far`、`Quiet`、`TV`、`XiaoAi`。脚本关闭测试实例的唤醒应答，逐窗输出实际时长、本地唤醒、二级复核失败候选与 ASR 兜底事件计数。正面、侧面和远讲可以用 `-DistanceMeters` 记录实测距离，用 `-Background TV` 或 `-Background XiaoAi` 在对应背景声下测试口播。仅测背景误唤醒时，使用 `-Condition Quiet`、`-Condition TV` 或 `-Condition XiaoAi` 并保持无 Mate 唤醒口令。汇总输出包含总窗口数、实际观测时长、命中窗口数及本地命中次数。逐窗也记录语音分段、转写结果状态和未唤醒而未受理的次数。口播对照可据此看到有语音分段的漏唤醒窗口。段中拦截另有计数，事件记录已有语音段时长和估算的口令前语音时长。记录只包含事件和数值。口播轮输出漏唤醒窗口数，背景声对照轮输出误唤醒窗口数。`keyword_stop` 单列，Core 重启或语音日志断档时该组退出。隔离实例无云服务凭据，这次流程用于本地唤醒标定。
+`-Preset` 可选 `Low`、`Standard`、`High`。`-Condition` 可选 `Front`、`Side`、`Far`、`Quiet`、`TV`、`XiaoAi`。脚本关闭测试实例的唤醒应答，逐窗输出实际时长、本地唤醒、二级复核失败候选与 ASR 兜底事件计数。正面、侧面和远讲可以用 `-DistanceMeters` 记录实测距离，用 `-Background TV` 或 `-Background XiaoAi` 在对应背景声下测试口播。油烟机对照使用 `-Background Fan`，电视与油烟机同时运行时使用 `-Background TVAndFan`。单独观察背景声误唤醒时，将 `Quiet`、`TV`、`XiaoAi`、`Fan` 或 `TVAndFan` 作为 `-Condition`，观察期间无 Mate 唤醒口令。汇总输出包含总窗口数、实际观测时长、命中窗口数及本地命中次数。逐窗也记录语音分段、转写结果状态和未唤醒而未受理的次数。口播对照可据此看到有语音分段的漏唤醒窗口。段中拦截另有计数，事件记录已有语音段时长和估算的口令前语音时长。记录只包含事件和数值。口播轮输出漏唤醒窗口数，背景声对照轮输出误唤醒窗口数。`keyword_stop` 单列，Core 重启或语音日志断档时该组退出。隔离实例无云服务凭据，这次流程用于本地唤醒标定。
 
 ## 中间键双击启停试验
 

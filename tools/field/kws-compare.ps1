@@ -3,10 +3,10 @@ param(
     [Parameter(Mandatory)][string]$Device,
     [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]*$')][string]$Release,
     [Parameter(Mandatory)][ValidateSet('Low','Standard','High')][string]$Preset,
-    [Parameter(Mandatory)][ValidateSet('Front','Side','Far','Quiet','TV','XiaoAi')][string]$Condition,
+    [Parameter(Mandatory)][ValidateSet('Front','Side','Far','Quiet','TV','XiaoAi','Fan','TVAndFan')][string]$Condition,
     [ValidateRange(1,20)][int]$Trials = 5,
     [ValidateRange(5,120)][int]$WindowSeconds = 8,
-    [ValidateSet('Quiet','TV','XiaoAi')][string]$Background = 'Quiet',
+    [ValidateSet('Quiet','TV','XiaoAi','Fan','TVAndFan')][string]$Background = 'Quiet',
     [ValidateRange(0.1,20.0)][double]$DistanceMeters
 )
 $ErrorActionPreference = 'Stop'
@@ -28,7 +28,7 @@ $threshold, $score = switch ($Preset) {
 }
 $positive = $Condition -in 'Front','Side','Far'
 if (!$positive -and ($PSBoundParameters.ContainsKey('DistanceMeters') -or $PSBoundParameters.ContainsKey('Background'))) {
-    throw 'Use DistanceMeters and Background with Front, Side or Far. For controls, use Quiet, TV or XiaoAi as the condition.'
+    throw 'Use DistanceMeters and Background with Front, Side or Far. For controls, select the background as Condition.'
 }
 if (!$positive) { $Background = $Condition }
 if (!$positive -and !$PSBoundParameters.ContainsKey('Trials')) { $Trials = 1 }
