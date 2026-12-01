@@ -107,6 +107,14 @@ Core 管理端口为 `127.0.0.1:31889`，网关端口为 `127.0.0.1:31891`。使
 ```powershell
 node ./tools/field/report-reference-tone.mjs <ref.pcm>
 ```
+开发机已停止实装 Mate 时，可使用临时 Subsonic 测试音源回归音乐控制。`-HostAddress` 为开发机可访问的测试电脑局域网 IPv4 地址。脚本在 LX04 的临时目录复用现有云模型配置，仅为这一轮提供生成的测试音轨。默认检查暂停与续播，传入 `-Uninterrupted` 可播放同一条完整音轨作为对照。
+
+```powershell
+./tools/field/media-playback.ps1 -AdbPath $adb -Device $device `
+  -HostAddress $hostIPv4 -Release field-wake-latency
+```
+
+可用 `-GatewayBinary` 指定本地新构建的 ARMv7 网关进行隔离测试。输出包含音频回执、AAudio 计数及实装状态核对结果。
 
 ## 中间键双击启停试验
 
