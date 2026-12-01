@@ -88,7 +88,8 @@ static int64_t monotonic_ns(void) {
 }
 
 int main(int argc, char **argv) {
-    if (argc != 2 || (strcmp(argv[1], "input") && strcmp(argv[1], "input3") && strcmp(argv[1], "output") && strcmp(argv[1], "input-align") && strcmp(argv[1], "output-noise") && strcmp(argv[1], "input-aec") && strcmp(argv[1], "output-aec") && strcmp(argv[1], "input-coexist") && strcmp(argv[1], "cue"))) return 2;
+    const int record = argc == 3 && !strcmp(argv[1], "input-record");
+    if (!record && (argc != 2 || (strcmp(argv[1], "input") && strcmp(argv[1], "input3") && strcmp(argv[1], "output") && strcmp(argv[1], "input-align") && strcmp(argv[1], "output-noise") && strcmp(argv[1], "input-aec") && strcmp(argv[1], "output-aec") && strcmp(argv[1], "input-coexist") && strcmp(argv[1], "cue")))) return 2;
     const double tone_peak = !strcmp(argv[1], "cue") ? 8192.0 : 850.0;
     const int input = strncmp(argv[1], "input", 5) == 0;
     const int align = !strcmp(argv[1], "input-align");
@@ -97,7 +98,7 @@ int main(int argc, char **argv) {
     const int use_noise = !strcmp(argv[1], "output-noise") || aec_output;
     const int coexist = !strcmp(argv[1], "input-coexist");
     if (use_noise) prepare_noise(aec_output ? 4000 : 850);
-    const int wanted_channels = (!strcmp(argv[1], "input3") || align || aec_input || coexist) ? 3 : 2;
+    const int wanted_channels = (!strcmp(argv[1], "input3") || align || aec_input || coexist || record) ? 3 : 2;
     const int rate = input ? 16000 : 48000;
     AAudioStreamBuilder *builder = NULL;
     AAudioStream *stream = NULL;
@@ -122,12 +123,22 @@ int main(int argc, char **argv) {
     printf("stream rate=%d channels=%d format=%d sharing=%d device=%d burst=%d capacity=%d\n",
            actual_rate, channels, format, AAudioStream_getSharingMode(stream), AAudioStream_getDeviceId(stream),
            AAudioStream_getFramesPerBurst(stream), AAudioStream_getBufferCapacityInFrames(stream));
+    FILE *raw = NULL;
     int rc = 5;
     if (actual_rate != rate || channels != wanted_channels || format != AAUDIO_FORMAT_PCM_I16) goto done;
     result = AAudioStream_requestStart(stream);
     printf("start result=%s (%d)\n", AAudio_convertResultToText(result), result);
     if (result != AAUDIO_OK) goto done;
-    const int target = rate * (input ? (coexist ? 30 : aec_input ? 12 : 3) : (aec_output ? 10 : 2));
+    if (record) {
+        raw = fopen(argv[2], "wb");
+        if (!raw) {
+            perror("open recording");
+            goto done;
+        }
+        printf("CAPTURE_READY seconds=20 channels=3 rate=16000\n");
+        fflush(stdout);
+    }
+    const int target = rate * (record ? 20 : input ? (coexist ? 30 : aec_input ? 12 : 3) : (aec_output ? 10 : 2));
     const int block = rate / 50;
     const int ramp = rate / 40;
     int16_t samples[960 * 3];
@@ -155,6 +166,10 @@ int main(int argc, char **argv) {
             printf("io result=%s (%d) frames=%d\n", AAudio_convertResultToText(result), result, frames);
             break;
         }
+        if (raw && fwrite(samples, sizeof(int16_t) * channels, result, raw) != (size_t)result) {
+            perror("write recording");
+            break;
+        }
         if (input) {
             for (int i = 0; i < result; i++) {
                 const int sample_index = frames + i;
@@ -167,12 +182,12 @@ int main(int argc, char **argv) {
                     nonzero[ch] += value != 0;
                     if (abs > peak[ch]) peak[ch] = abs;
                     energy[ch] += (uint64_t)(value * value);
-                    if (!coexist) {
+                    if (!coexist && !record) {
                         tone_sin[ch] += value * sin(angle);
                         tone_cos[ch] += value * cos(angle);
                     }
                 }
-                if (!align && !aec_input && !coexist && (sample_index + 1) % (rate / 5) == 0) {
+                if (!align && !aec_input && !coexist && !record && (sample_index + 1) % (rate / 5) == 0) {
                     const int window = sample_index / (rate / 5);
                     printf("tone window_ms=%d amplitude=%.2f,%.2f,%.2f\n", window * 200,
                            10.0 * hypot(tone_sin[0], tone_cos[0]) / rate,
@@ -207,6 +222,10 @@ int main(int argc, char **argv) {
     printf("stop result=%s (%d)\n", AAudio_convertResultToText(result), result);
     rc = frames == target && result == AAUDIO_OK ? 0 : 6;
 done:
+    if (raw && fclose(raw) != 0) {
+        perror("close recording");
+        rc = 6;
+    }
     result = AAudioStream_close(stream);
     printf("close result=%s (%d)\n", AAudio_convertResultToText(result), result);
     if (align && rc == 0 && result == AAUDIO_OK) report_alignment(rate);
