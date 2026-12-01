@@ -1,0 +1,110 @@
+"""Prepare offline LX04 dual-mic KWS comparisons. Requires NumPy on the host."""
+
+import argparse
+from pathlib import Path
+
+import numpy as np
+
+RATE = 16000
+FFT_SIZE = 512
+HOP = 128
+WINDOW = np.sqrt(np.hanning(FFT_SIZE))
+
+
+def read_pcm(path, channels):
+    data = path.read_bytes()
+    if not data or len(data) % (2 * channels):
+        raise ValueError(f"{path}: expected complete S16LE frames")
+    return np.frombuffer(data, dtype="<i2").reshape(-1, channels).astype(float)
+
+
+def rms(signal):
+    return np.sqrt(np.mean(signal ** 2))
+
+
+def spectrum(signal):
+    padded = np.pad(signal, (FFT_SIZE // 2, FFT_SIZE))
+    frames = np.lib.stride_tricks.sliding_window_view(padded, FFT_SIZE)[::HOP]
+    return np.fft.rfft(frames * WINDOW, axis=1)
+
+
+def reconstruct(spectra, length):
+    frames = np.fft.irfft(spectra, axis=1) * WINDOW
+    signal = np.zeros((len(frames) - 1) * HOP + FFT_SIZE)
+    norm = np.zeros_like(signal)
+    for index, frame in enumerate(frames):
+        region = slice(index * HOP, index * HOP + FFT_SIZE)
+        signal[region] += frame
+        norm[region] += WINDOW ** 2
+    region = slice(FFT_SIZE // 2, FFT_SIZE // 2 + length)
+    return signal[region] / np.maximum(norm[region], 1e-12)
+
+
+def mid_side(mics):
+    return spectrum(mics.mean(axis=1)), spectrum((mics[:, 0] - mics[:, 1]) / 2)
+
+
+def write_pcm(path, signal):
+    rounded = np.rint(signal)
+    if rounded.min() < -32768 or rounded.max() > 32767:
+        raise ValueError(f"{path}: experiment signal clips")
+    rounded.astype("<i2").tofile(path)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("capture", type=Path, help="16 kHz three-channel S16LE with five seconds of TV-only pre-roll")
+    parser.add_argument("wake_fixture", type=Path, help="16 kHz mono S16LE with known wake words")
+    parser.add_argument("output_directory", type=Path, help="new directory for offline replay files")
+    args = parser.parse_args()
+    mics = read_pcm(args.capture, 3)[:, :2]
+    voice = read_pcm(args.wake_fixture, 1)[:, 0]
+    if len(mics) <= 5 * RATE:
+        parser.error("need a five-second TV-only pre-roll and additional capture audio")
+
+    train = mics[:2 * RATE]
+    held_tv = mics[2 * RATE:5 * RATE]
+    voice_level = rms(voice)
+    tv_level = rms(held_tv.mean(axis=1))
+    if min(voice_level, tv_level) == 0:
+        parser.error("need non-silent wake fixture and held-out television audio")
+    mid, side = mid_side(train)
+    cross = np.mean(mid * side.conj(), axis=0)
+    mid_power = np.mean(abs(mid) ** 2, axis=0)
+    side_power = np.mean(abs(side) ** 2, axis=0)
+    weights = {}
+    for label, regularization in (("soft", 0.10), ("strong", 0.025)):
+        weight = cross / (side_power + regularization * mid_power + 1e-12)
+        weights[label] = weight / np.maximum(1, abs(weight) / 2)
+
+    def filtered(microphones, weight):
+        mid, side = mid_side(microphones)
+        return reconstruct(mid - weight * side, len(microphones))
+
+    background = np.tile(held_tv, ((len(voice) + len(held_tv) - 1) // len(held_tv), 1))[:len(voice)]
+    background *= voice_level / rms(background.mean(axis=1))
+    centered = np.column_stack([voice, voice])
+    inputs = {
+        "clean": centered,
+        "tv": background,
+        "plus6": centered + background * 10 ** (-6 / 20),
+        "zero": centered + background,
+        "real": mics,
+    }
+    args.output_directory.mkdir()
+    for label, microphones in inputs.items():
+        write_pcm(args.output_directory / f"{label}-mean.pcm", microphones.mean(axis=1))
+        for method, weight in weights.items():
+            result = filtered(microphones, weight)
+            if label == "clean":
+                if not np.array_equal(np.rint(result), voice):
+                    raise RuntimeError("spatial filter changed the centered wake control")
+                continue  # The control is byte-identical to clean-mean.pcm.
+            write_pcm(args.output_directory / f"{label}-{method}.pcm", result)
+    for method, weight in weights.items():
+        residual = rms(filtered(held_tv, weight))
+        print(f"{method}: held-out TV change {20 * np.log10(residual / tv_level):.2f} dB")
+
+
+if __name__ == "__main__":
+    main()
