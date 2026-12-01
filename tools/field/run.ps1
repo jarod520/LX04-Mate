@@ -3,7 +3,8 @@ param(
     [Parameter(Mandatory)][string]$Device,
     [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]*$')][string]$Release,
     [ValidateRange(10, 300)][int]$Seconds = 90,
-    [switch]$Preflight, [switch]$StopAfterAnswer, [switch]$WakeOnly, [switch]$RequireWeb, [switch]$RequireFollowUp, [switch]$PrepareWakeAck, [switch]$RequireOneShot
+    [switch]$Preflight, [switch]$StopAfterAnswer, [switch]$WakeOnly, [switch]$RequireWeb, [switch]$RequireFollowUp, [switch]$PrepareWakeAck, [switch]$RequireOneShot,
+    [switch]$PauseInstalledMate, [switch]$RequireVpm
 )
 $ErrorActionPreference = 'Stop'
 if (($WakeOnly -and ($StopAfterAnswer -or $RequireFollowUp)) -or ($StopAfterAnswer -and $RequireFollowUp)) {
@@ -44,6 +45,10 @@ function Get-GatewayAudioSnapshot {
     }
     $snapshot | Select-Object volume, muted
 }
+function Get-VpmLog {
+    Invoke-Lx04Adb shell 'grep -F "[vpm]" /data/adb/lx04-mate/gateway.log || :'
+}
+$vpmCheckpointPattern = '\[vpm\] submitted=\d+ received=[1-9]\d* queued_frames=\d+'
 function Get-XiaoNexusPids {
     $output = & $AdbPath -s $Device shell 'pidof xiaonexus-resident xiaonexus-agent xiaonexus-supervisor xiaonexus-frida'
     if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 1) { throw 'Could not read XiaoNexus process state' }
@@ -52,21 +57,33 @@ function Get-XiaoNexusPids {
 
 $initial = Invoke-Lx04Adb shell "$ctl status"
 $oldRelease = $initial | Where-Object { $_ -like 'release=*' } | Select-Object -First 1
-if ($oldRelease -notmatch '^release=([A-Za-z0-9][A-Za-z0-9._-]*)$' -or $initial -notcontains 'stopped') {
-    throw 'Select an existing release and stop Home Mate before field testing'
+if ($oldRelease -notmatch '^release=([A-Za-z0-9][A-Za-z0-9._-]*)$') {
+    throw 'Select an existing release before field testing'
 }
 $oldRelease = $Matches[1]
+$wasRunning = [bool]($initial -match '^running=\d+$')
+if ($initial -contains 'mode=xiaoai-pinned' -or (!$wasRunning -and $initial -notcontains 'stopped')) {
+    throw 'Field testing requires a stopped or running Mate that is not pinned to XiaoAI'
+}
+if ($wasRunning -and !$PauseInstalledMate) { throw 'Stop Mate first or pass -PauseInstalledMate' }
 $initialAudio = Get-MediaVolumeSnapshot
 $initialGatewayAudio = Get-GatewayAudioSnapshot
 if (!$initialAudio.event_log_available) { throw 'Android volume event log is unavailable before the field window' }
 $pids = Get-XiaoNexusPids
+$stockPid = Invoke-Lx04Adb shell 'pidof MiVpmService'
 $port = (Invoke-Lx04Adb forward tcp:0 tcp:31889).Trim()
 if ($port -notmatch '^\d+$') { throw 'Cannot establish ADB forwarding' }
 $origin = "http://127.0.0.1:$port"
 $base = "$origin/api/v0"
 $selected = $false
+$restoreRunning = $false
 $gatewayVolumeCommands = 0
 try {
+    if ($wasRunning) {
+        $restoreRunning = $true
+        Invoke-Lx04Adb shell "$ctl stop"
+        if ((Invoke-Lx04Adb shell "$ctl status") -notcontains 'stopped') { throw 'Installed Mate did not stop' }
+    }
     try {
         Invoke-Lx04Adb shell "$ctl activate $Release"
         $selected = $true
@@ -83,13 +100,15 @@ try {
             $mode = Invoke-RestMethod "$base/mode" -TimeoutSec 2
             $speaker = $mode.devices | Where-Object device -eq 'lx04-mate'
             if ($speaker.kws.state -eq 'running' -and $speaker.mic.vad.endpoint.kind -eq 'silero' -and $speaker.mic.vad.endpoint.stats.frames -gt 0) {
-                $ready = $true
-                break
+                if (!$RequireVpm -or (Get-VpmLog) -match $vpmCheckpointPattern) {
+                    $ready = $true
+                    break
+                }
             }
         } catch { }
         Start-Sleep -Seconds 1
     }
-    if (!$ready) { throw 'KWS or shared capture with Silero did not become ready' }
+    if (!$ready) { throw 'KWS, Silero capture or requested VPM audio did not become ready' }
     if ($RequireWeb) {
         $page = Invoke-WebRequest "$origin/" -UseBasicParsing -TimeoutSec 5
         $assetReferences = [regex]::Matches($page.Content, '(?i)\b(?:src|href)\s*=\s*["''](?<path>/assets/[A-Za-z0-9._/-]+)["'']')
@@ -326,8 +345,22 @@ try {
     if ($StopAfterAnswer -and !$answers.Count) { throw 'No streamed answer with a matching device completion within the field window' }
 } finally {
     try {
-        if ($selected) { Invoke-Lx04Adb shell "$ctl stop && $ctl activate $oldRelease" }
-    } finally { Invoke-Lx04Adb forward --remove "tcp:$port" }
+        if ($selected -and $RequireVpm) {
+            $vpmLog = @(Get-VpmLog)
+            $vpmReady = [bool]($vpmLog -match $vpmCheckpointPattern)
+            $vpmFallback = [bool]($vpmLog -match 'worker stalled or exited|cannot start worker')
+            [pscustomobject]@{
+                vpm_ready = $vpmReady
+                vpm_fallback = $vpmFallback
+                vpm_checkpoints = @($vpmLog -match '\[vpm\] submitted=')
+            } | ConvertTo-Json -Compress
+        }
+    } finally {
+        try {
+            if ($selected) { Invoke-Lx04Adb shell "$ctl stop && $ctl activate $oldRelease" }
+            if ($restoreRunning) { Invoke-Lx04Adb shell "$ctl start" }
+        } finally { Invoke-Lx04Adb forward --remove "tcp:$port" }
+    }
     $finalStatus = Invoke-Lx04Adb shell "$ctl status"
     $finalAudio = Get-MediaVolumeSnapshot
     $finalGatewayAudio = Get-GatewayAudioSnapshot
@@ -338,7 +371,9 @@ try {
             $initialGatewayAudio.muted -eq $finalGatewayAudio.muted
     } elseif ($gatewayAudioPresenceChanged) { $false }
     $finalPids = Get-XiaoNexusPids
-    $statusMatch = ($finalStatus -join "`n") -ceq ($initial -join "`n")
+    $finalStockPid = Invoke-Lx04Adb shell 'pidof MiVpmService'
+    $statusMatch = (($finalStatus -replace '^running=\d+$','running') -join "`n") -ceq
+        (($initial -replace '^running=\d+$','running') -join "`n")
     $volumeLogAvailable = $initialAudio.event_log_available -and $finalAudio.event_log_available
     $newMediaCommands = @($finalAudio.media_commands | Where-Object { $_ -cnotin $initialAudio.media_commands })
     $newDefaultAdjustments = @($finalAudio.default_stream_adjustments | Where-Object { $_ -cnotin $initialAudio.default_stream_adjustments })
@@ -357,10 +392,12 @@ try {
         media_volume_commands = $newMediaCommands.Count
         default_stream_volume_adjustments = $newDefaultAdjustments.Count
         xiaonexus_pid_match = ($finalPids -eq $pids)
+        stock_voice_pid_match = ($finalStockPid -eq $stockPid)
     } | ConvertTo-Json -Compress
-    if (!$statusMatch -or $finalAudio.speaker -ne $initialAudio.speaker -or $finalPids -ne $pids) {
-        throw 'Mate status, speaker volume or XiaoNexus PIDs differed after the field window'
+    if (!$statusMatch -or $finalAudio.speaker -ne $initialAudio.speaker -or $finalPids -ne $pids -or $finalStockPid -ne $stockPid) {
+        throw 'Mate status, speaker volume, stock voice or XiaoNexus PIDs differed after the field window'
     }
+    if ($selected -and $RequireVpm -and (!$vpmReady -or $vpmFallback)) { throw 'VPM did not deliver enhanced audio throughout the field window' }
     if (!$volumeLogAvailable) { throw 'Android volume event log is unavailable after the field window' }
     if ($newMediaCommands.Count) { throw 'Android recorded a media-volume command during the field window' }
     if ($gatewayVolumeCommands) { throw 'Mate recorded a gateway-volume command during the field window' }
