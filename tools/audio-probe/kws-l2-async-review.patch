@@ -1,0 +1,334 @@
+diff --git a/driver.c b/driver.c
+--- a/driver.c
++++ b/driver.c
+@@ -33,2 +33,3 @@
+ #include <poll.h>
++#include <pthread.h>
+ #include <sched.h>
+@@ -177,3 +178,4 @@ static int run_l2_slice_verify(const SherpaOnnxKeywordSpotter *spotter,
+                                int min_ms, int max_ms, int max_gap_ms, struct VerifiedTiming *timing,
+-                               FILE *reference, uint64_t fed) {
++                               FILE *reference, uint64_t fed,
++                               const float *snapshot, size_t snapshot_count) {
+   char l2_line[1024];
+@@ -214,2 +216,5 @@ static int run_l2_slice_verify(const SherpaOnnxKeywordSpotter *spotter,
+     for (size_t i = 0; i < got; i++) g_l2_buf[i] = (float)reference_samples[i] / 32768.0f;
++  } else if (snapshot) {
++    got = snapshot_count < want_samples ? snapshot_count : want_samples;
++    memcpy(g_l2_buf, snapshot + snapshot_count - got, got * sizeof(float));
+   } else {
+@@ -429,1 +434,166 @@ static int parse_args(int argc, char **argv, struct Args *a) {
++// Replay probe. Each worker owns its model and verification stream.
++#define REVIEW_QUEUE_DEPTH 4
++struct ReviewQueue {
++  pthread_mutex_t mutex;
++  pthread_cond_t readable;
++  pthread_t thread;
++  unsigned head, count;
++  int done, cancel;
++  uint64_t discarded;
++  uint64_t detections;
++  const struct Args *args;
++  const SherpaOnnxKeywordSpotter *spotter;
++  FILE *reference;
++  int allow_repair;
++  struct ReviewJob {
++    const struct KwEntry *keyword;
++    uint64_t fed, feed_time;
++    double last_token, duration, max_gap;
++    size_t sample_count;
++    float samples[RING_SAMPLES];
++  } jobs[REVIEW_QUEUE_DEPTH];
++};
++
++static void verify_and_emit(const SherpaOnnxKeywordSpotter *spotter,
++                            const struct Args *args, int l2_enabled, int allow_repair,
++                            FILE *reference, const struct KwEntry *kw, const char *keyword,
++                            uint64_t fed, uint64_t last_feed_ms, double last_ts,
++                            double wake_dur_ms, double max_gap_ms,
++                            const float *snapshot, size_t snapshot_count,
++                            uint64_t *detections) {
++  unsigned long long wake_dur_u64 = (unsigned long long)(wake_dur_ms + 0.5);
++  unsigned long long max_gap_u64 = (unsigned long long)(max_gap_ms + 0.5);
++  int l2_passed = 0;
++  uint64_t l2_ms = 0;
++  const char *tier = NULL;
++  if (kw && kw->token_count >= args->l2_min_tokens) {
++    int dur_ok = wake_dur_ms >= (double)args->min_wake_ms &&
++                 wake_dur_ms <= (double)args->max_wake_ms &&
++                 max_gap_ms <= (double)args->max_token_gap_ms;
++    if (l2_enabled) {
++      // Re-segment only long/gapped candidates that could contain a
++      // complete recent phrase. L2 must pass the normal timing limits.
++      int repair = allow_repair && !dur_ok && wake_dur_ms >= args->min_wake_ms && wake_dur_ms <= 1800.0;
++      if (dur_ok || repair) {
++        struct VerifiedTiming timing = {0};
++        uint64_t l2_t0 = monotonic_ms();
++        // Overlong token gaps are a poor anchor on the primary track.
++        // Check the aligned VPM slice first, then retain the primary check on failure.
++        if (repair && reference) {
++          l2_passed = run_l2_slice_verify(spotter, kw, args->l2_score,
++                                          args->l2_threshold, wake_dur_ms,
++                                          1, args->min_wake_ms, args->max_wake_ms,
++                                          args->max_token_gap_ms, &timing, reference, fed, NULL, 0);
++          fprintf(stderr, "[kws] reference recheck sample=%llu result=%s\n",
++                  (unsigned long long)fed, l2_passed ? "pass" : "fail");
++        }
++        if (!l2_passed) {
++          l2_passed = run_l2_slice_verify(spotter, kw, args->l2_score,
++                                          args->l2_threshold, wake_dur_ms,
++                                          repair, args->min_wake_ms,
++                                          args->max_wake_ms, args->max_token_gap_ms,
++                                          &timing, NULL, fed, snapshot, snapshot_count);
++        }
++        int used_reference_on_failure = 0;
++        if (dur_ok && !l2_passed && reference) {
++          l2_passed = run_l2_slice_verify(spotter, kw, args->l2_score,
++                                          args->l2_threshold, wake_dur_ms,
++                                          1, args->min_wake_ms,
++                                          args->max_wake_ms, args->max_token_gap_ms,
++                                          &timing, reference, fed, NULL, 0);
++          used_reference_on_failure = l2_passed;
++          fprintf(stderr, "[kws] reference fallback sample=%llu result=%s\n",
++                  (unsigned long long)fed, l2_passed ? "pass" : "fail");
++        }
++        l2_ms = monotonic_ms() - l2_t0;
++        if ((repair || used_reference_on_failure) && l2_passed) {
++          wake_dur_u64 = (unsigned long long)(timing.span_ms + 0.5);
++          max_gap_u64 = (unsigned long long)(timing.max_gap_ms + 0.5);
++        }
++      }
++      tier = l2_passed ? "real" : "suspect";
++    } else {
++      // Frame-duration + token-gap acoustic check without duplicating
++      // the same 3.3M Zipformer encoder (~480 ms single-core penalty).
++      l2_passed = dur_ok;
++      tier = dur_ok ? "real" : "suspect";
++    }
++  }
++
++  double fed_ms = (double)fed * 1000.0 / (double)SAMPLE_RATE;
++  double lag_ms = (double)(monotonic_ms() - last_feed_ms);
++  ++*detections;
++  flockfile(stdout);
++  fputs("{\"event\":\"keyword\",\"keyword\":", stdout);
++  print_json_str(keyword);
++  printf(",\"fed_samples\":%llu,"
++         "\"fed_ms\":%.0f,\"last_token_s\":%.3f,\"lag_ms\":%.0f,"
++         "\"wake_dur_ms\":%llu,\"max_gap_ms\":%llu",
++         (unsigned long long)fed, fed_ms, last_ts, lag_ms,
++         wake_dur_u64, max_gap_u64);
++  if (tier) {
++    printf(",\"tier\":\"%s\",\"l2_passed\":%s,\"l2_ms\":%llu",
++           tier, l2_passed ? "true" : "false", (unsigned long long)l2_ms);
++  }
++  printf(",\"wall_ms\":%llu,\"n\":%llu}\n",
++         (unsigned long long)monotonic_ms(), (unsigned long long)*detections);
++  fflush(stdout);
++  funlockfile(stdout);
++  if (tier) {
++    fprintf(stderr,
++            "[kws] HIT %s (fed=%.2fs lag=%.0fms tier=%s dur=%llums gap=%llums l2=%s %llums)\n",
++            keyword, fed_ms / 1000.0, lag_ms, tier, wake_dur_u64,
++            max_gap_u64, l2_passed ? "pass" : "fail", (unsigned long long)l2_ms);
++  } else {
++    fprintf(stderr, "[kws] HIT %s (fed=%.2fs lag=%.0fms dur=%llums gap=%llums)\n",
++            keyword, fed_ms / 1000.0, lag_ms, wake_dur_u64, max_gap_u64);
++  }
++}
++
++static void *review_loop(void *arg) {
++  struct ReviewQueue *review = arg;
++  pthread_mutex_lock(&review->mutex);
++  for (;;) {
++    while (!review->count && !review->done) {
++      pthread_cond_wait(&review->readable, &review->mutex);
++    }
++    if (review->cancel || !review->count) break;
++    const struct ReviewJob *job = &review->jobs[review->head];
++    // Leave the running job in the queue so its PCM stays owned by this worker.
++    pthread_mutex_unlock(&review->mutex);
++    verify_and_emit(review->spotter, review->args, 1, review->allow_repair,
++                    review->reference, job->keyword, job->keyword->label, job->fed,
++                    job->feed_time, job->last_token, job->duration, job->max_gap,
++                    job->samples, job->sample_count, &review->detections);
++    pthread_mutex_lock(&review->mutex);
++    review->head = (review->head + 1) % REVIEW_QUEUE_DEPTH;
++    review->count--;
++  }
++  review->discarded += review->count;
++  pthread_mutex_unlock(&review->mutex);
++  return NULL;
++}
++
++static void queue_review(struct ReviewQueue *review, const struct KwEntry *kw,
++                         uint64_t fed, uint64_t feed_time, double last_token,
++                         double duration, double max_gap) {
++  pthread_mutex_lock(&review->mutex);
++  if (review->count >= REVIEW_QUEUE_DEPTH) {
++    review->discarded++;
++  } else {
++    unsigned tail = (review->head + review->count) % REVIEW_QUEUE_DEPTH;
++    struct ReviewJob *job = &review->jobs[tail];
++    job->keyword = kw;
++    job->fed = fed;
++    job->feed_time = feed_time;
++    job->last_token = last_token;
++    job->duration = duration;
++    job->max_gap = max_gap;
++    job->sample_count = ring_copy_tail(job->samples, RING_SAMPLES);
++    review->count++;
++    pthread_cond_signal(&review->readable);
++  }
++  pthread_mutex_unlock(&review->mutex);
++}
++
+ int main(int argc, char **argv) {
+@@ -474,2 +644,4 @@ int main(int argc, char **argv) {
+   int l2_enabled = args.l2_threshold > 0.0f;
++  const char *async_mode = getenv("LX04_KWS_REPLAY_ASYNC_REVIEW");
++  const int async_review = l2_enabled && async_mode && strcmp(async_mode, "1") == 0;
+   if (l2_enabled && kw_count <= 0) {
+@@ -556,1 +728,21 @@ int main(int argc, char **argv) {
++  static struct ReviewQueue review = {
++    .mutex = PTHREAD_MUTEX_INITIALIZER,
++    .readable = PTHREAD_COND_INITIALIZER,
++  };
++  if (async_review) {
++    review.args = &args;
++    review.reference = reference;
++    review.allow_repair = allow_repair;
++    review.spotter = SherpaOnnxCreateKeywordSpotter(&config);
++    if (!review.spotter || pthread_create(&review.thread, NULL, review_loop, &review) != 0) {
++      fprintf(stderr, "[kws] unable to initialize the replay review worker\n");
++      if (review.spotter) SherpaOnnxDestroyKeywordSpotter(review.spotter);
++      if (reference) fclose(reference);
++      if (vad) SherpaOnnxDestroyVoiceActivityDetector(vad);
++      SherpaOnnxDestroyOnlineStream(stream);
++      SherpaOnnxDestroyKeywordSpotter(spotter);
++      return 2;
++    }
++    load_ms = monotonic_ms() - t0;
++  }
+   fputs("{\"event\":\"ready\",\"name\":", stdout);
+@@ -680,92 +872,14 @@ int main(int argc, char **argv) {
+         double max_gap_ms = max_gap_s * 1000.0;
+-        unsigned long long wake_dur_u64 = (unsigned long long)(wake_dur_ms + 0.5);
+-        unsigned long long max_gap_u64 = (unsigned long long)(max_gap_ms + 0.5);
+-
+         const struct KwEntry *kw = find_kw(kw_entries, kw_count, r->keyword);
+-        int check_wake_tier = kw && kw->token_count >= args.l2_min_tokens;
+-        int l2_passed = 0;
+-        uint64_t l2_ms = 0;
+-        const char *tier = NULL;
+-        if (check_wake_tier) {
+-          int dur_ok = wake_dur_ms >= (double)args.min_wake_ms &&
+-                       wake_dur_ms <= (double)args.max_wake_ms &&
+-                       max_gap_ms <= (double)args.max_token_gap_ms;
+-          if (l2_enabled) {
+-            // Re-segment only long/gapped candidates that could contain a
+-            // complete recent phrase. L2 must pass the normal timing limits.
+-            int repair = allow_repair && !dur_ok && wake_dur_ms >= args.min_wake_ms && wake_dur_ms <= 1800.0;
+-            if (dur_ok || repair) {
+-              struct VerifiedTiming timing = {0};
+-              uint64_t l2_t0 = monotonic_ms();
+-              // Overlong token gaps are a poor anchor on the primary track.
+-              // Check the aligned VPM slice first, then retain the primary check on failure.
+-              if (repair && reference) {
+-                l2_passed = run_l2_slice_verify(spotter, kw, args.l2_score,
+-                                                args.l2_threshold, wake_dur_ms,
+-                                                1, args.min_wake_ms, args.max_wake_ms,
+-                                                args.max_token_gap_ms, &timing, reference, fed);
+-                fprintf(stderr, "[kws] reference recheck sample=%llu result=%s\n",
+-                        (unsigned long long)fed, l2_passed ? "pass" : "fail");
+-              }
+-              if (!l2_passed) {
+-                l2_passed = run_l2_slice_verify(spotter, kw, args.l2_score,
+-                                                args.l2_threshold, wake_dur_ms,
+-                                                repair, args.min_wake_ms,
+-                                                args.max_wake_ms, args.max_token_gap_ms,
+-                                                &timing, NULL, fed);
+-              }
+-              int used_reference_on_failure = 0;
+-              if (dur_ok && !l2_passed && reference) {
+-                l2_passed = run_l2_slice_verify(spotter, kw, args.l2_score,
+-                                                args.l2_threshold, wake_dur_ms,
+-                                                1, args.min_wake_ms,
+-                                                args.max_wake_ms, args.max_token_gap_ms,
+-                                                &timing, reference, fed);
+-                used_reference_on_failure = l2_passed;
+-                fprintf(stderr, "[kws] reference fallback sample=%llu result=%s\n",
+-                        (unsigned long long)fed, l2_passed ? "pass" : "fail");
+-              }
+-              l2_ms = monotonic_ms() - l2_t0;
+-              if ((repair || used_reference_on_failure) && l2_passed) {
+-                wake_dur_u64 = (unsigned long long)(timing.span_ms + 0.5);
+-                max_gap_u64 = (unsigned long long)(timing.max_gap_ms + 0.5);
+-              }
+-            }
+-            tier = l2_passed ? "real" : "suspect";
+-          } else {
+-            // Frame-duration + token-gap acoustic check without duplicating
+-            // the same 3.3M Zipformer encoder (~480 ms single-core penalty).
+-            l2_passed = dur_ok;
+-            tier = dur_ok ? "real" : "suspect";
+-          }
+-        }
+-
+-        // Device-side freshness: how stale the newest audio was when the model
+-        // produced this result. Not the model's algorithmic delay (that is not
+-        // observable here — see the note at the top of this file).
+-        double fed_ms = (double)fed * 1000.0 / (double)SAMPLE_RATE;
+-        double lag_ms = (double)(monotonic_ms() - last_feed_ms);
+-        detections++;
+-        fputs("{\"event\":\"keyword\",\"keyword\":", stdout);
+-        print_json_str(r->keyword);
+-        printf(",\"fed_samples\":%llu,"
+-               "\"fed_ms\":%.0f,\"last_token_s\":%.3f,\"lag_ms\":%.0f,"
+-               "\"wake_dur_ms\":%llu,\"max_gap_ms\":%llu",
+-               (unsigned long long)fed, fed_ms, last_ts, lag_ms,
+-               wake_dur_u64, max_gap_u64);
+-        if (tier) {
+-          printf(",\"tier\":\"%s\",\"l2_passed\":%s,\"l2_ms\":%llu",
+-                 tier, l2_passed ? "true" : "false", (unsigned long long)l2_ms);
+-        }
+-        printf(",\"wall_ms\":%llu,\"n\":%llu}\n",
+-               (unsigned long long)monotonic_ms(), (unsigned long long)detections);
+-        fflush(stdout);
+-        if (tier) {
+-          fprintf(stderr,
+-                  "[kws] HIT %s (fed=%.2fs lag=%.0fms tier=%s dur=%llums gap=%llums l2=%s %llums)\n",
+-                  r->keyword, fed_ms / 1000.0, lag_ms, tier, wake_dur_u64,
+-                  max_gap_u64, l2_passed ? "pass" : "fail", (unsigned long long)l2_ms);
++        if (async_review && kw) {
++          queue_review(&review, kw, fed, last_feed_ms, last_ts, wake_dur_ms, max_gap_ms);
++        } else if (async_review) {
++          // L1's explicit keyword table is also the source of every queued label.
++          pthread_mutex_lock(&review.mutex);
++          review.discarded++;
++          pthread_mutex_unlock(&review.mutex);
+         } else {
+-          fprintf(stderr, "[kws] HIT %s (fed=%.2fs lag=%.0fms dur=%llums gap=%llums)\n",
+-                  r->keyword, fed_ms / 1000.0, lag_ms, wake_dur_u64, max_gap_u64);
++          verify_and_emit(spotter, &args, l2_enabled, allow_repair, reference, kw,
++                          r->keyword, fed, last_feed_ms, last_ts, wake_dur_ms, max_gap_ms,
++                          NULL, 0, &detections);
+         }
+@@ -780,4 +894,16 @@ int main(int argc, char **argv) {
++  uint64_t input_ms = monotonic_ms() - exit_ms;
++  if (async_review) {
++    pthread_mutex_lock(&review.mutex);
++    review.done = 1;
++    review.cancel = g_stop;
++    pthread_cond_signal(&review.readable);
++    pthread_mutex_unlock(&review.mutex);
++    pthread_join(review.thread, NULL);
++    detections = review.detections;
++    SherpaOnnxDestroyKeywordSpotter(review.spotter);
++  }
+   printf("{\"event\":\"exit\",\"fed_samples\":%llu,\"detections\":%llu,"
+-         "\"uptime_ms\":%llu}\n",
++         "\"input_ms\":%llu,\"review_dropped\":%llu,\"uptime_ms\":%llu}\n",
+          (unsigned long long)fed, (unsigned long long)detections,
++         (unsigned long long)input_ms, (unsigned long long)review.discarded,
+          (unsigned long long)(monotonic_ms() - exit_ms));
