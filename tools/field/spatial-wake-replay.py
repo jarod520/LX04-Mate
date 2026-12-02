@@ -71,13 +71,68 @@ def write_pcm(path, signal):
     rounded.astype("<i2").tofile(path)
 
 
+def fit_weights(noise):
+    mid, side = mid_side(noise)
+    cross = np.mean(mid * side.conj(), axis=0)
+    mid_power = np.mean(abs(mid) ** 2, axis=0)
+    side_power = np.mean(abs(side) ** 2, axis=0)
+    weights = {}
+    for label, regularization in (("soft", 0.10), ("strong", 0.025)):
+        weight = cross / (side_power + regularization * mid_power + 1e-12)
+        weights[label] = weight / np.maximum(1, abs(weight) / 2)
+    return weights
+
+
+def filtered(microphones, weight):
+    mid, side = mid_side(microphones)
+    return reconstruct(mid - weight * side, len(microphones))
+
+
+def prepare_field_tracks(mics, vpm, control, output):
+    if len(mics) != len(vpm) or len(mics) < 20 * RATE:
+        raise ValueError("field capture and VPM track must have the same length and 20 seconds of TV-only pre-roll")
+    weight = fit_weights(mics[2 * RATE:12 * RATE])["soft"]
+    held_tv = slice(12 * RATE, 20 * RATE)
+    mono = {"mean": mics.mean(axis=1), "soft": filtered(mics, weight)}
+    target_rms = rms(vpm[held_tv])
+    if target_rms == 0 or any(rms(track[held_tv]) == 0 for track in mono.values()):
+        raise ValueError("field TV-only calibration window is silent")
+    gains = {name: target_rms / rms(track[held_tv]) for name, track in mono.items()}
+    batches = {"field": mono}
+    if control is not None:
+        batches["control"] = {"mean": control.mean(axis=1), "soft": filtered(control, weight)}
+    output.mkdir()
+    for name, tracks in batches.items():
+        for kind, track in tracks.items():
+            scaled = np.rint(track * gains[kind])
+            clipped = np.count_nonzero((scaled < -32768) | (scaled > 32767))
+            write_pcm(output / f"{name}-{kind}.pcm", np.clip(scaled, -32768, 32767))
+            print(f"{name}-{kind} samples={len(track)} gain={gains[kind]:.6f} clipped={clipped}")
+        measured = held_tv if name == "field" else slice(None)
+        soft_rms, mean_rms = (rms(tracks[kind][measured]) for kind in ("soft", "mean"))
+        if soft_rms > 0 and mean_rms > 0:
+            print(f"{name} TV residual change {20 * np.log10(soft_rms / mean_rms):.2f} dB before gain")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("capture", type=Path, help="16 kHz three-channel S16LE with five seconds of TV-only pre-roll")
-    parser.add_argument("wake_fixture", type=Path, help="16 kHz mono S16LE with known wake words")
+    parser.add_argument("capture", type=Path, help="16 kHz three-channel S16LE with a TV-only pre-roll")
+    parser.add_argument("wake_fixture", nargs="?", type=Path, help="16 kHz mono S16LE with known wake words")
     parser.add_argument("output_directory", type=Path, help="new directory for offline replay files")
     parser.add_argument("--delay-sum", action="store_true", help="also reproduce the xiaoai-doubao two-mic comparison")
+    parser.add_argument("--field-vpm", type=Path, help="matched VPM mono track for a capture with 20 seconds of TV-only pre-roll")
+    parser.add_argument("--control", type=Path, help="separate three-channel control capture to process with the same field filter and gain")
     args = parser.parse_args()
+    if args.field_vpm:
+        if args.wake_fixture or args.delay_sum:
+            parser.error("--field-vpm replaces the wake fixture and --delay-sum")
+        mics = read_pcm(args.capture, 3)[:, :2]
+        vpm = read_pcm(args.field_vpm, 1)[:, 0]
+        control = read_pcm(args.control, 3)[:, :2] if args.control else None
+        prepare_field_tracks(mics, vpm, control, args.output_directory)
+        return
+    if args.wake_fixture is None or args.control:
+        parser.error("supply a wake fixture or use --field-vpm [--control PCM]")
     mics = read_pcm(args.capture, 3)[:, :2]
     voice = read_pcm(args.wake_fixture, 1)[:, 0]
     if len(mics) <= 5 * RATE:
@@ -89,18 +144,7 @@ def main():
     tv_level = rms(held_tv.mean(axis=1))
     if min(voice_level, tv_level) == 0:
         parser.error("need non-silent wake fixture and held-out television audio")
-    mid, side = mid_side(train)
-    cross = np.mean(mid * side.conj(), axis=0)
-    mid_power = np.mean(abs(mid) ** 2, axis=0)
-    side_power = np.mean(abs(side) ** 2, axis=0)
-    weights = {}
-    for label, regularization in (("soft", 0.10), ("strong", 0.025)):
-        weight = cross / (side_power + regularization * mid_power + 1e-12)
-        weights[label] = weight / np.maximum(1, abs(weight) / 2)
-
-    def filtered(microphones, weight):
-        mid, side = mid_side(microphones)
-        return reconstruct(mid - weight * side, len(microphones))
+    weights = fit_weights(train)
 
     background = np.tile(held_tv, ((len(voice) + len(held_tv) - 1) // len(held_tv), 1))[:len(voice)]
     background *= voice_level / rms(background.mean(axis=1))
