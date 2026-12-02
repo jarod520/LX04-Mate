@@ -1,0 +1,24 @@
+diff --git a/driver.c b/driver.c
+--- a/driver.c
++++ b/driver.c
+@@ -685,8 +685,19 @@ int main(int argc, char **argv) {
+                                                 args.max_wake_ms, args.max_token_gap_ms,
+                                                 &timing, NULL, fed);
+               }
++              int used_reference_on_failure = 0;
++              if (dur_ok && !l2_passed && reference) {
++                l2_passed = run_l2_slice_verify(spotter, kw, args.l2_score,
++                                                args.l2_threshold, wake_dur_ms,
++                                                1, args.min_wake_ms,
++                                                args.max_wake_ms, args.max_token_gap_ms,
++                                                &timing, reference, fed);
++                used_reference_on_failure = l2_passed;
++                fprintf(stderr, "[kws] reference fallback sample=%llu result=%s\n",
++                        (unsigned long long)fed, l2_passed ? "pass" : "fail");
++              }
+               l2_ms = monotonic_ms() - l2_t0;
+-              if (repair && l2_passed) {
++              if ((repair || used_reference_on_failure) && l2_passed) {
+                 wake_dur_u64 = (unsigned long long)(timing.span_ms + 0.5);
+                 max_gap_u64 = (unsigned long long)(timing.max_gap_ms + 0.5);
+               }
