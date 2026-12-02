@@ -10,10 +10,53 @@
 #include <unistd.h>
 #include <time.h>
 #include <inttypes.h>
+#include <pthread.h>
 
 static _Atomic unsigned calls, output_bytes, wake_callbacks, submitted_frames;
 static _Atomic unsigned wake_standard, wake_suspect;
 static FILE *out;
+// Measured delay from input microphone samples to enhanced PCM on LX04.
+#define LX04_ALIGNMENT_FRAMES 1920u
+#define REFERENCE_RING_FRAMES 16000u
+static int paired_output;
+static int16_t reference_ring[REFERENCE_RING_FRAMES];
+static pthread_mutex_t reference_lock = PTHREAD_MUTEX_INITIALIZER;
+static uint64_t reference_written;
+static uint64_t paired_frames;
+
+static void save_reference(const int16_t *input, unsigned frames) {
+    pthread_mutex_lock(&reference_lock);
+    for (unsigned i = 0; i < frames; ++i) {
+        const int32_t mean = ((int32_t)input[3*i] + input[3*i+1]) / 2;
+        reference_ring[reference_written++ % REFERENCE_RING_FRAMES] = (int16_t)mean;
+    }
+    pthread_mutex_unlock(&reference_lock);
+}
+
+static void write_paired(const int16_t *enhanced, unsigned frames) {
+    // Existing callback validation caps the payload at 32,000 samples.
+    static int16_t output[64000];
+    flockfile(out);
+    pthread_mutex_lock(&reference_lock);
+    for (unsigned i = 0; i < frames; ++i) {
+        const uint64_t position = paired_frames + i;
+        int16_t reference = 0;
+        if (position >= LX04_ALIGNMENT_FRAMES) {
+            const uint64_t index = position - LX04_ALIGNMENT_FRAMES;
+            if (index >= reference_written || reference_written - index > REFERENCE_RING_FRAMES) {
+                fprintf(stderr, "[vpm] aligned reference unavailable at %" PRIu64 "\n", index);
+                _exit(8);
+            }
+            reference = reference_ring[index % REFERENCE_RING_FRAMES];
+        }
+        output[2*i] = enhanced[i];
+        output[2*i+1] = reference;
+    }
+    paired_frames += frames;
+    pthread_mutex_unlock(&reference_lock);
+    if (fwrite(output, sizeof(int16_t) * 2, frames, out) != frames) _exit(5);
+    funlockfile(out);
+}
 static void ignore_event(void *ctx, const void *data) { (void)ctx; (void)data; }
 static int wakeup(void *ctx, const void *data, int kind) {
     (void)ctx;
@@ -36,7 +79,11 @@ static void log_event(int level, const char *tag, const char *fmt, ...) {
 static void processed(void *ctx, const uint32_t *data) {
     (void)ctx;
     if (!data || data[0] != 1 || !data[6] || !data[2] || data[2] > 64000 || data[2] % 2) return;
-    if (fwrite((const void *)(uintptr_t)data[6], 1, data[2], out) != data[2]) _exit(5);
+    if (paired_output) {
+        write_paired((const int16_t *)(uintptr_t)data[6], data[2] / sizeof(int16_t));
+    } else if (fwrite((const void *)(uintptr_t)data[6], 1, data[2], out) != data[2]) {
+        _exit(5);
+    }
     ++calls;
     output_bytes += data[2];
 }
@@ -58,6 +105,8 @@ int main(int argc, char **argv) {
             stream = 1;
         } else if (!drain_full && strcmp(argv[i], "--drain-full") == 0) {
             drain_full = 1;
+        } else if (!paired_output && strcmp(argv[i], "--paired-output") == 0) {
+            paired_output = 1;
         } else if (!trace_feed && strcmp(argv[i], "--trace-feed") == 0) {
             trace_feed = 1;
         } else if (!custom_pace && strcmp(argv[i], "--pace-us") == 0 && i + 1 < argc) {
@@ -74,9 +123,13 @@ int main(int argc, char **argv) {
                    i + 1 < argc && argv[i + 1][0] && argv[i + 1][0] != '-') {
             config_dir = argv[++i];
         } else {
-            fprintf(stderr, "usage: %s [--stock-start] [--config-dir DIR] [--live-fifo | --stdio] [--drain-full] [--pace-us N] [--trace-feed]\n", argv[0]);
+            fprintf(stderr, "usage: %s [--stock-start] [--config-dir DIR] [--live-fifo | --stdio] [--drain-full] [--pace-us N] [--trace-feed] [--paired-output]\n", argv[0]);
             return 1;
         }
+    }
+    if (paired_output && (!stock_start || !live_fifo)) {
+        fprintf(stderr, "--paired-output requires --stock-start and --live-fifo\n");
+        return 1;
     }
     if (!config_dir) config_dir = "/vendor/etc/hrsc";
     if (stream && (!stock_start || live_fifo || drain_full)) return 1;
@@ -171,6 +224,7 @@ int main(int argc, char **argv) {
             fprintf(stderr, "feed realtime=%" PRId64 ".%09ld submitted_frames=%u\n",
                     (int64_t)stamp.tv_sec, stamp.tv_nsec, atomic_load(&submitted_frames));
         }
+        if (paired_output) save_reference(frame, sizeof(frame) / (3 * sizeof(frame[0])));
         feed(input);
         ++input_blocks;
         if (drain_full && input_blocks % 500 == 0) {
