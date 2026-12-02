@@ -35,6 +35,8 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'LX04 uplink trace patch failed' }
     & git -C $upstream apply --ignore-space-change "$PSScriptRoot/lx04-dual-kws.patch"
     if ($LASTEXITCODE -ne 0) { throw 'LX04 dual wake input patch failed' }
+    & git -C $upstream apply --ignore-space-change "$PSScriptRoot/lx04-dual-kws-reload.patch"
+    if ($LASTEXITCODE -ne 0) { throw 'LX04 dual wake reload patch failed' }
     $buildId = & git -C $source rev-parse --short=12 HEAD
     if ($LASTEXITCODE -ne 0) { throw 'Gateway version lookup failed' }
     $previousBuildId = $env:HM_FIRMWARE_BUILD

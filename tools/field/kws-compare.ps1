@@ -83,7 +83,7 @@ done
     Wait-Speaker
     $json = @{ kws_threshold = $threshold; kws_score = $score; wake_ack = @{ enabled = $false } } | ConvertTo-Json -Compress
     Invoke-RestMethod "$base/mode/lx04-mate" -Method Put -ContentType 'application/json' -Body $json -TimeoutSec 10 | Out-Null
-    Invoke-RestMethod "$base/reflex/deploy" -Method Post -ContentType 'application/json' -Body '{"device":"lx04-mate"}' -TimeoutSec 35 | Out-Null
+    Invoke-RestMethod "$base/reflex/deploy" -Method Post -ContentType 'application/json' -Body '{"device":"lx04-mate"}' -TimeoutSec 70 | Out-Null
     Wait-Speaker -Applied
     [pscustomobject]@{ release=$Release; preset=$Preset; condition=$Condition; threshold=$threshold; score=$score;
         background=$Background; distance_m=if ($PSBoundParameters.ContainsKey('DistanceMeters')) { $DistanceMeters };

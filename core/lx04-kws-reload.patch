@@ -1,0 +1,81 @@
+diff --git a/crates/hm-core/src/config_delivery/fleet.rs b/crates/hm-core/src/config_delivery/fleet.rs
+index 27a1bef..559959c 100644
+--- a/crates/hm-core/src/config_delivery/fleet.rs
++++ b/crates/hm-core/src/config_delivery/fleet.rs
+@@ -10,10 +10,9 @@ use std::time::Duration;
+ const DEFAULT_INVITATION_TTL_MS: u64 = 10 * 60 * 1000;
+ const MAX_INVITATION_TTL_MS: u64 = 24 * 60 * 60 * 1000;
+ const READBACK_TIMEOUT_MS: u64 = 5_000;
+-/// Blocks that dispatch `ConfigBlock::Kws` (`reflex`, `mode`, `node`) wait up
+-/// to `KWS_APPLY_TIMEOUT` (25s) on the target Core while `hm-kws` reloads on
+-/// Dot2/LX06; keep fleet readback strictly above that budget.
+-const KWS_READBACK_TIMEOUT_MS: u64 = 30_000;
++/// Blocks that dispatch `ConfigBlock::Kws` can wait 60 seconds for an LX04
++/// gateway receipt. Fleet readback allows an additional five seconds.
++const KWS_READBACK_TIMEOUT_MS: u64 = 65_000;
+ const READBACK_POLL_MS: u64 = 20;
+-
++
+ pub(super) fn readback_timeout_for(required_blocks: &[String]) -> Duration {
+diff --git a/crates/hm-core/src/config_delivery/gateway_dispatch.rs b/crates/hm-core/src/config_delivery/gateway_dispatch.rs
+index 518c7e9..81ab450 100644
+--- a/crates/hm-core/src/config_delivery/gateway_dispatch.rs
++++ b/crates/hm-core/src/config_delivery/gateway_dispatch.rs
+@@ -17,11 +17,8 @@ use std::time::Duration;
+ const DEFAULT_PREFLIGHT_TIMEOUT: Duration = Duration::from_secs(3);
+ const DEFAULT_APPLY_TIMEOUT: Duration = Duration::from_secs(5);
+-/// Real `hm-kws` sidecar cold reload takes ~6.8s on Dot2 and ~11.8s on LX06
+-/// (+ up to 1.5s kill grace), and the Linux Gateway enforces a 20s reload
+-/// deadline (`KWS_RELOAD_TIMEOUT_MS`). Keep Core's `ConfigBlock::Kws` wait
+-/// strictly above Gateway's timeout so Gateway reports deterministic
+-/// `Failed(kws_reload_timeout)` rather than Core spuriously timing out first.
+-const KWS_APPLY_TIMEOUT: Duration = Duration::from_secs(25);
++/// The LX04 dual KWS gateway allows 55 seconds for both ARMv7 processes to
++/// confirm a reload. Keep the Core wait above that gateway deadline.
++const KWS_APPLY_TIMEOUT: Duration = Duration::from_secs(60);
+-
++
+ pub(super) fn apply_timeout_for(block: ConfigBlock) -> Duration {
+     match block {
+diff --git a/crates/hm-core/src/config_delivery/gateway_dispatch_tests.rs b/crates/hm-core/src/config_delivery/gateway_dispatch_tests.rs
+index a333144..c922b44 100644
+--- a/crates/hm-core/src/config_delivery/gateway_dispatch_tests.rs
++++ b/crates/hm-core/src/config_delivery/gateway_dispatch_tests.rs
+@@ -17,8 +17,8 @@ use tokio::sync::Notify;
+ fn apply_timeout_budget_allows_slow_kws_reloads_and_keeps_fast_blocks_at_5s() {
+     assert_eq!(
+         apply_timeout_for(ConfigBlock::Kws),
+-        Duration::from_secs(25),
+-        "ConfigBlock::Kws must exceed Linux Gateway's 20s KWS_RELOAD_TIMEOUT_MS"
++        Duration::from_secs(60),
++        "KWS apply must exceed the LX04 dual gateway's 55-second deadline"
+     );
+     for fast in [
+         ConfigBlock::AudioEq,
+@@ -35,10 +35,10 @@ fn fleet_readback_timeout_tracks_kws_touching_blocks_and_rollback() {
+     for kws_block in ["reflex", "mode", "node"] {
+         assert_eq!(
+             readback_timeout_for(&[kws_block.to_string()]),
+-            Duration::from_secs(30)
++            Duration::from_secs(65)
+         );
+     }
+-    assert_eq!(readback_timeout_for(&[]), Duration::from_secs(30));
++    assert_eq!(readback_timeout_for(&[]), Duration::from_secs(65));
+     assert_eq!(
+         readback_timeout_for(&["audio_eq".into(), "device_led_configs".into()]),
+         Duration::from_secs(5)
+@@ -371,10 +371,10 @@ async fn dispatch_block_v2_led_times_out_at_5s_and_kws_times_out_at_25s() {
+     tokio::time::sleep(Duration::from_millis(30)).await;
+-
++
+     tokio::time::pause();
+-    tokio::time::advance(Duration::from_secs(20)).await;
++    tokio::time::advance(Duration::from_secs(55)).await;
+     assert!(
+         !kws_task.is_finished(),
+-        "KWS block must remain pending at 20s (Gateway KWS_RELOAD_TIMEOUT_MS)"
++        "KWS block must remain pending at the LX04 dual gateway deadline"
+     );
+     tokio::time::advance(Duration::from_secs(6)).await;
+     tokio::time::resume();

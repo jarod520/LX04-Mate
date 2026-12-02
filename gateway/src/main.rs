@@ -356,6 +356,11 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         aec,
         aec_measure,
         aec_measure_secs: aec_measure_secs.unwrap_or(24),
+        kws_reload_timeout_ms: if dual_kws {
+            55_000
+        } else {
+            home_mate_device_gateway::firmware::KWS_RELOAD_TIMEOUT_MS
+        },
         ..FirmwareConfig::default()
     };
     if let Some(dir) = kws_dir {

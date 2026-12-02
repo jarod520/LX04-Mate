@@ -18,7 +18,9 @@ $patch = "$PSScriptRoot/lx04-wake-cue.patch"
 $patchId = (Get-FileHash -LiteralPath $patch -Algorithm SHA256).Hash.Substring(0, 12).ToLowerInvariant()
 $levelPatch = "$PSScriptRoot/lx04-wake-level.patch"
 $levelPatchId = (Get-FileHash -LiteralPath $levelPatch -Algorithm SHA256).Hash.Substring(0, 12).ToLowerInvariant()
-$buildId = "$upstreamId-lx04-$patchId-$levelPatchId"
+$reloadPatch = "$PSScriptRoot/lx04-kws-reload.patch"
+$reloadPatchId = (Get-FileHash -LiteralPath $reloadPatch -Algorithm SHA256).Hash.Substring(0, 12).ToLowerInvariant()
+$buildId = "$upstreamId-lx04-$patchId-$levelPatchId-$reloadPatchId"
 $vars = @{
     CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER = "$bin/armv7a-linux-androideabi27-clang.cmd"
     CC_armv7_linux_androideabi = "$bin/armv7a-linux-androideabi27-clang.cmd"
@@ -49,6 +51,8 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'LX04 wake cue patch does not apply' }
     git -C $stage apply $levelPatch
     if ($LASTEXITCODE -ne 0) { throw 'LX04 wake level patch does not apply' }
+    git -C $stage apply $reloadPatch
+    if ($LASTEXITCODE -ne 0) { throw 'LX04 KWS reload patch does not apply' }
     & rustup run $RustToolchain cargo build --locked --manifest-path "$stage/Cargo.toml" --target-dir $out --target armv7-linux-androideabi --release -p hm-core --features silero-vad
     if ($LASTEXITCODE -ne 0) { throw 'LX04 Core build failed' }
     $model = "$out/silero_vad.onnx"

@@ -1,0 +1,104 @@
+diff --git a/crates/gateway/src/firmware/role.rs b/crates/gateway/src/firmware/role.rs
+index 9579729..5de5fb5 100644
+--- a/crates/gateway/src/firmware/role.rs
++++ b/crates/gateway/src/firmware/role.rs
+@@ -48,6 +48,76 @@ fn dual_kws_sink(north: kws::NorthSink, recent: RecentKwsHits, peer: bool) -> kw
+     })
+ }
+-
++
++// A successful dual reload proves that both children loaded the same
++// generation and settings. A failure on either lane keeps the reply terminal.
++fn dual_kws_lifecycle(
++    north: kws::KwsLifecycleSink,
++) -> (kws::KwsLifecycleSink, kws::KwsLifecycleSink) {
++    use kws::KwsLifecycleEvent::{Failed, Ready, Unavailable};
++
++    let readiness = Arc::new(Mutex::new([None, None]));
++    let sink = |lane: usize| -> kws::KwsLifecycleSink {
++        let readiness = readiness.clone();
++        let north = north.clone();
++        Arc::new(move |event| {
++            let mut lanes = readiness.lock().unwrap_or_else(|err| err.into_inner());
++            match event {
++                Ready { reload_gen, .. } => {
++                    lanes[lane] = Some(event);
++                    let [Some(Ready {
++                        reload_gen: primary_generation,
++                        load_ms: primary_load_ms,
++                        threshold: primary_threshold,
++                        score: primary_score,
++                        loaded_hash: primary_hash,
++                        local_exit,
++                    }), Some(Ready {
++                        reload_gen: peer_generation,
++                        load_ms: peer_load_ms,
++                        threshold: peer_threshold,
++                        score: peer_score,
++                        loaded_hash: peer_hash,
++                        ..
++                    })] = &*lanes else {
++                        return;
++                    };
++                    if primary_generation != peer_generation {
++                        return;
++                    }
++                    let matched = primary_hash.is_some()
++                        && primary_hash == peer_hash
++                        && primary_threshold.is_some()
++                        && primary_threshold == peer_threshold
++                        && primary_score.is_some()
++                        && primary_score == peer_score;
++                    if matched {
++                        fwlog!("[kws-dual] both sidecars ready (reload_gen={reload_gen})");
++                        north(Ready {
++                            reload_gen,
++                            load_ms: *primary_load_ms.max(peer_load_ms),
++                            threshold: *primary_threshold,
++                            score: *primary_score,
++                            loaded_hash: primary_hash.clone(),
++                            local_exit: *local_exit,
++                        });
++                    } else {
++                        north(Failed {
++                            reload_gen,
++                            error_code: "kws_dual_settings_mismatch",
++                            detail: "AEC and VPM sidecars did not confirm matching vocabulary and tuning".into(),
++                        });
++                    }
++                }
++                Failed { .. } | Unavailable => {
++                    lanes[lane] = None;
++                    north(event);
++                }
++            }
++        })
++    };
++    (sink(0), sink(1))
++}
++
+ /// Bounded capacity of the uplink audio channel (~2 s at 80 ms/chunk).
+ pub const UPLINK_AUDIO_CAP: usize = 25;
+ /// Bounded capacity of the decode worker queue.
+@@ -926,6 +996,12 @@ impl Firmware {
+             };
+             // The two sidecars share a vocabulary directory and restart together.
+             // Keep the primary as the authority for status, VAD and local exits.
++            let (on_lifecycle, peer_lifecycle) = if hw.dual_kws() {
++                let (primary, peer) = dual_kws_lifecycle(on_lifecycle);
++                (primary, Some(peer))
++            } else {
++                (on_lifecycle, None)
++            };
+             let (north, peer_north) = if hw.dual_kws() {
+                 let recent = Arc::new(Mutex::new([None, None]));
+                 let primary = dual_kws_sink(north.clone(), recent.clone(), false);
+@@ -946,7 +1022,7 @@ impl Firmware {
+                     Some(level.clone()),
+                     None,
+                     Some(admit),
+-                    None,
++                    peer_lifecycle,
+                     journal_kws_floor.clone(),
+                     true,
+                 )
