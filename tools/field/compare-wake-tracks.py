@@ -43,11 +43,50 @@ def compare(primary, reference, tolerance_samples):
     return {"paired": paired, "primary_only": primary_only, "reference_only": remaining}
 
 
+
+def score_marked_replay(path, frames, primary, reference):
+    manifest = json.loads(path.read_text(encoding="utf-8-sig"))
+    keyword = manifest["keyword"]
+    prompts = manifest["prompts"]
+    schedule = [(i + 1, (20 + i * 8) * RATE) for i in range(10)]
+    window_seconds = 6
+    if (manifest["sample_rate"] != RATE or manifest["frames"] != frames or frames != 120 * RATE
+            or not isinstance(keyword, str) or not keyword.strip()
+            or [(prompt["attempt"], prompt["frame"]) for prompt in prompts] != schedule):
+        raise ValueError(f"{path}: expected the 120-second marked wake capture schedule")
+
+    tracks = {}
+    matched = set()
+    for name, hits in (("primary", primary), ("reference", reference)):
+        track_matched, unprompted, duplicates, other = set(), [], [], []
+        for hit in hits:
+            if hit["keyword"] != keyword:
+                other.append(hit)
+                continue
+            cursor = hit["fed_samples"]
+            attempt = next(
+                (number for number, start in schedule if start <= cursor < start + window_seconds * RATE), None
+            )
+            if attempt is None:
+                unprompted.append(hit)
+            elif attempt in track_matched:
+                duplicates.append(hit)
+            else:
+                track_matched.add(attempt)
+        tracks[name] = {"matched_attempts": sorted(track_matched), "unprompted": unprompted,
+                        "duplicates": duplicates, "other_keywords": other}
+        matched.update(track_matched)
+    return {"keyword": keyword, "matched_attempts": sorted(matched),
+            "missed_attempts": [number for number, _ in schedule if number not in matched],
+            "response_window_ms": window_seconds * 1000, **tracks}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("primary", type=Path)
     parser.add_argument("reference", type=Path)
     parser.add_argument("--tolerance-ms", type=int, default=750, help="maximum cursor difference for matching the same keyword")
+    parser.add_argument("--prompts", type=Path, help="score against the ten-attempt capture manifest")
     args = parser.parse_args()
     if args.tolerance_ms < 0:
         parser.error("tolerance must be nonnegative")
@@ -57,11 +96,14 @@ def main():
         if frames != reference_frames:
             raise ValueError("replays must cover the same number of audio frames")
         matches = compare(primary, reference, args.tolerance_ms * RATE // 1000)
-    except (OSError, KeyError, ValueError) as error:
+        marked = score_marked_replay(args.prompts, frames, primary, reference) if args.prompts else None
+    except (OSError, KeyError, TypeError, ValueError) as error:
         parser.error(str(error))
     report = {"frames": frames, "tolerance_ms": args.tolerance_ms,
               "primary_candidates": primary_candidates, "reference_candidates": reference_candidates,
               "accepted_positions": sum(len(group) for group in matches.values()), **matches}
+    if marked is not None:
+        report["marked_replay"] = marked
     print(json.dumps(report, ensure_ascii=False, indent=2))
 
 
