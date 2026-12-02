@@ -89,8 +89,9 @@ static int64_t monotonic_ns(void) {
 }
 
 int main(int argc, char **argv) {
-    const int record = (argc == 3 || argc == 4) && !strcmp(argv[1], "input-record");
-    int record_seconds = 20;
+    const int marked_record = argc == 3 && !strcmp(argv[1], "input-record-wake");
+    const int record = marked_record || ((argc == 3 || argc == 4) && !strcmp(argv[1], "input-record"));
+    int record_seconds = marked_record ? 120 : 20;
     if (record && argc == 4) {
         char *end;
         const long seconds = strtol(argv[3], &end, 10);
@@ -208,12 +209,15 @@ int main(int argc, char **argv) {
                 }
             }
         }
-        if (record && record_seconds == 20) {
-            const int prompt_seconds[] = {5, 9, 13};
-            for (size_t i = 0; i < sizeof(prompt_seconds) / sizeof(prompt_seconds[0]); i++) {
-                const int marker_frame = rate * prompt_seconds[i];
+        if (record && (marked_record || record_seconds == 20)) {
+            const int count = marked_record ? 10 : 3;
+            const int first_seconds = marked_record ? 20 : 5;
+            const int interval_seconds = marked_record ? 8 : 4;
+            for (int i = 0; i < count; i++) {
+                const int seconds = first_seconds + i * interval_seconds;
+                const int marker_frame = rate * seconds;
                 if (frames < marker_frame && frames + result >= marker_frame) {
-                    printf("SAY_WAKE attempt=%zu frame=%d seconds=%d\n", i + 1, marker_frame, prompt_seconds[i]);
+                    printf("SAY_WAKE attempt=%d frame=%d seconds=%d\n", i + 1, marker_frame, seconds);
                     fflush(stdout);
                 }
             }
