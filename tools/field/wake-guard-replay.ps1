@@ -11,7 +11,7 @@ function Invoke-Device {
     if ($LASTEXITCODE) { throw "ADB failed with exit code $LASTEXITCODE" }
 }
 function Get-InstalledState {
-    Invoke-Device shell '/data/adb/lx04-mate/matectl status; pidof xiaonexus-resident xiaonexus-agent xiaonexus-supervisor xiaonexus-frida || :'
+    Invoke-Device shell '/data/adb/lx04-mate/matectl status; for name in MiVpmService xiaonexus-resident xiaonexus-agent xiaonexus-supervisor xiaonexus-frida; do echo "$name=$(pidof "$name" | tr " " "\n" | sort -n | tr "\n" " ")"; done'
 }
 $baseline = Get-InstalledState
 if ($baseline -notcontains 'stopped') { throw 'Use a development LX04 with its installed Mate stopped' }
@@ -71,5 +71,9 @@ done
         if ($httpPort -match '^\d+$') { Invoke-Device forward --remove "tcp:$httpPort" }
         if ($gatewayPort -match '^\d+$') { Invoke-Device forward --remove "tcp:$gatewayPort" }
     }
-    if (Compare-Object $baseline (Get-InstalledState)) { throw 'Installed Mate status or XiaoNexus PIDs changed' }
+    $stateChanges = @(Compare-Object $baseline (Get-InstalledState))
+    if ($stateChanges.Count) {
+        $details = ($stateChanges | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" }) -join ', '
+        throw "Installed service state changed ($details)"
+    }
 }

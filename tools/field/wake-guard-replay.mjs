@@ -111,8 +111,12 @@ async function replayRecording(path) {
     assert(mic.vad.endpoint.stats.frames > 0, 'Silero did not process the recording');
     const keep = new Set(['keyword_source', 'keyword_wake', 'kws_suspect_wake_dropped',
         'mic_speech_started', 'mic_segment_closed']);
-    const events = (await get('voice/log')).events.filter(event => event.device === device && keep.has(event.kind));
-    assert.equal(events.filter(event => event.kind === 'keyword_source').length, candidates.length);
+    // Longer recordings can push early candidates out of the 100-event UI log.
+    const journal = await get('voice/events');
+    assert(!journal.error, journal.error);
+    const events = journal.events.filter(event => event.device === device && keep.has(event.kind));
+    const received = events.filter(event => event.kind === 'keyword_source').map(event => event.fed_ms);
+    assert.deepEqual(received, candidates.map(event => event.fed_ms), 'Keyword inputs recorded by Core');
     console.log(JSON.stringify({ samples: pcm.length / 2, events: events.map(event => ({
         kind: event.kind, fed_ms: event.fed_ms, reason: event.reason, duration_ms: event.duration_ms,
         open_speech_elapsed_ms: event.open_speech_elapsed_ms, pre_wake_speech_ms: event.pre_wake_speech_ms, wake_level_delta_db: event.wake_level_delta_db,
