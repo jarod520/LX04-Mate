@@ -1,0 +1,87 @@
+diff --git a/driver.c b/driver.c
+index 92653ae..0732ac4 100644
+--- a/driver.c
++++ b/driver.c
+@@ -171,7 +171,8 @@ static int run_l2_slice_verify(const SherpaOnnxKeywordSpotter *spotter,
+                                const struct KwEntry *kw,
+                                float l2_score, float l2_threshold,
+                                double wake_dur_ms, int require_timing,
+-                               int min_ms, int max_ms, int max_gap_ms, struct VerifiedTiming *timing) {
++                               int min_ms, int max_ms, int max_gap_ms, struct VerifiedTiming *timing,
++                               FILE *reference, uint64_t fed) {
+   char l2_line[512];
+   snprintf(l2_line, sizeof(l2_line), "%s :%.2f #%.3f @%s\n",
+            kw->tokens, l2_score, l2_threshold, kw->label);
+@@ -186,7 +187,20 @@ static int run_l2_slice_verify(const SherpaOnnxKeywordSpotter *spotter,
+   if (want_ms < 1500.0) want_ms = 1500.0;
+   if (want_ms > 2200.0) want_ms = 2200.0;
+   size_t want_samples = (size_t)(want_ms * (double)(SAMPLE_RATE / 1000));
+-  size_t got = ring_copy_tail(g_l2_buf, want_samples);
++  size_t got;
++  if (reference) {
++    static int16_t reference_samples[RING_SAMPLES];
++    got = fed < want_samples ? (size_t)fed : want_samples;
++    if (fseeko(reference, (off_t)((fed - got) * sizeof(int16_t)), SEEK_SET) != 0 ||
++        fread(reference_samples, sizeof(int16_t), got, reference) != got) {
++      fprintf(stderr, "[kws] reference clip unavailable at %llu\n", (unsigned long long)fed);
++      SherpaOnnxDestroyOnlineStream(l2);
++      return 0;
++    }
++    for (size_t i = 0; i < got; i++) g_l2_buf[i] = (float)reference_samples[i] / 32768.0f;
++  } else {
++    got = ring_copy_tail(g_l2_buf, want_samples);
++  }
+   memset(g_l2_buf + got, 0, L2_TAIL_PAD_SAMPLES * sizeof(float));
+
+   SherpaOnnxOnlineStreamAcceptWaveform(l2, SAMPLE_RATE, g_l2_buf,
+@@ -401,6 +415,13 @@ int main(int argc, char **argv) {
+     return 2;
+   }
+
++  const char *reference_path = getenv("LX04_KWS_REPLAY_REFERENCE");
++  FILE *reference = reference_path ? fopen(reference_path, "rb") : NULL;
++  if (reference_path && !reference) {
++    perror("open replay reference");
++    return 2;
++  }
++
+   signal(SIGTERM, on_signal);
+   signal(SIGINT, on_signal);
+   signal(SIGPIPE, SIG_IGN);  // writer gone = EOF on read, not a crash
+@@ -647,11 +668,23 @@ int main(int argc, char **argv) {
+             if (dur_ok || repair) {
+               struct VerifiedTiming timing = {0};
+               uint64_t l2_t0 = monotonic_ms();
+-              l2_passed = run_l2_slice_verify(spotter, kw, args.l2_score,
+-                                              args.l2_threshold, wake_dur_ms,
+-                                              repair, args.min_wake_ms,
+-                                              args.max_wake_ms, args.max_token_gap_ms,
+-                                              &timing);
++              // Overlong token gaps are a poor anchor on the primary track.
++              // Check the aligned VPM slice first, then retain the primary check on failure.
++              if (repair && reference) {
++                l2_passed = run_l2_slice_verify(spotter, kw, args.l2_score,
++                                                args.l2_threshold, wake_dur_ms,
++                                                1, args.min_wake_ms, args.max_wake_ms,
++                                                args.max_token_gap_ms, &timing, reference, fed);
++                fprintf(stderr, "[kws] reference recheck sample=%llu result=%s\n",
++                        (unsigned long long)fed, l2_passed ? "pass" : "fail");
++              }
++              if (!l2_passed) {
++                l2_passed = run_l2_slice_verify(spotter, kw, args.l2_score,
++                                                args.l2_threshold, wake_dur_ms,
++                                                repair, args.min_wake_ms,
++                                                args.max_wake_ms, args.max_token_gap_ms,
++                                                &timing, NULL, fed);
++              }
+               l2_ms = monotonic_ms() - l2_t0;
+               if (repair && l2_passed) {
+                 wake_dur_u64 = (unsigned long long)(timing.span_ms + 0.5);
+@@ -709,6 +742,7 @@ int main(int argc, char **argv) {
+          (unsigned long long)fed, (unsigned long long)detections,
+          (unsigned long long)(monotonic_ms() - exit_ms));
+   fflush(stdout);
++  if (reference) fclose(reference);
+   if (vad) SherpaOnnxDestroyVoiceActivityDetector(vad);
+   SherpaOnnxDestroyOnlineStream(stream);
+   SherpaOnnxDestroyKeywordSpotter(spotter);
