@@ -49,7 +49,7 @@ async function feed(count, speech, pcm = speech ? voice : silence) {
     }
 }
 
-async function replay(speechBlocks, louderBlocks = 0) {
+async function replay(speechBlocks, louderBlocks = 0, holdAfterWakeBlocks = 0) {
     const previous = new Set((await get('voice/log')).events.map(event => event.seq));
     await feed(18, false);
     await feed(speechBlocks - louderBlocks, true);
@@ -70,6 +70,18 @@ async function replay(speechBlocks, louderBlocks = 0) {
         if (!decision) await delay(50);
     }
     assert(decision, 'Core did not record a keyword decision before the quiet tail');
+    if (holdAfterWakeBlocks) {
+        assert.equal(decision.kind, 'keyword_wake');
+        await feed(holdAfterWakeBlocks, true);
+        const mic = (await get('mode')).devices.find(item => item.device === device)?.mic;
+        assert.equal(mic?.in_speech, true, 'The continued speech must keep the capture open');
+        const afterHold = (await get('voice/log')).events
+            .filter(event => event.device === device && event.seq > decision.seq);
+        assert(!afterHold.some(event => ['mic_segment_closed', 'wake_ack', 'wake_ack_after_keyword_window'].includes(event.kind)),
+            'The current wake cue path should remain deferred while the capture is open');
+        console.log(JSON.stringify({ local_wake_seq: decision.seq, held_capture_ms: holdAfterWakeBlocks * blockMs,
+            capture_open: true, cue_dispatched: false }));
+    }
     await feed(15, false);
     const rows = (await get('voice/log')).events
         .filter(event => event.device === device && !previous.has(event.seq));
@@ -166,6 +178,11 @@ try {
         const admitted = await replay(10);
         assert(admitted.some(event => event.kind === 'keyword_wake'), 'The short case did not open a wake');
         assert(admitted.some(event => event.kind === 'kws_bare_wake_confirmed'), 'The short case did not confirm bare wake');
+
+        const held = await replay(10, 0, 30);
+        const closed = held.find(event => event.kind === 'mic_segment_closed');
+        const cue = held.find(event => event.kind === 'wake_ack_after_keyword_window');
+        assert(closed && cue && cue.seq > closed.seq, 'The deferred cue must follow capture closure');
     }
 } finally {
     lines.close();
