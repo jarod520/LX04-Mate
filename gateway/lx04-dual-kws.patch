@@ -1,0 +1,245 @@
+diff --git a/crates/gateway/src/firmware/capture.rs b/crates/gateway/src/firmware/capture.rs
+index 8b4d575..271f636 100644
+--- a/crates/gateway/src/firmware/capture.rs
++++ b/crates/gateway/src/firmware/capture.rs
+@@ -149,4 +149,5 @@ pub(super) fn capture_thread(
+     loopback_probe: bool,
+     kws_feed: Option<kws::KwsFeed>,
++    kws_peer: Option<kws::KwsFeed>,
+     barge: Option<Arc<std::sync::Mutex<bargein::Detector>>>,
+     nearend: Arc<std::sync::Mutex<nearend::NearEndEvaluator>>,
+@@ -660,5 +661,6 @@ pub(super) fn capture_thread(
+             || {
+                 if let Some(feed) = &kws_feed {
+-                    let audio = if hw.kws_frontend(&buf, &mut kws_enhanced) {
++                    let enhanced = hw.kws_frontend(&buf, &mut kws_enhanced);
++                    let audio = if enhanced && kws_peer.is_none() {
+                         &kws_enhanced
+                     } else {
+@@ -668,4 +670,9 @@ pub(super) fn capture_thread(
+                         feed.feed(slice);
+                     }
++                    if let Some(peer) = kws_peer.as_ref().filter(|_| enhanced) {
++                        for slice in kws_enhanced.chunks(KWS_SLICE) {
++                            peer.feed(slice);
++                        }
++                    }
+                 }
+             },
+diff --git a/crates/gateway/src/firmware/kws.rs b/crates/gateway/src/firmware/kws.rs
+index d65131a..c8fb629 100644
+--- a/crates/gateway/src/firmware/kws.rs
++++ b/crates/gateway/src/firmware/kws.rs
+@@ -298,3 +298,4 @@ pub struct KwsControl {
+     reload_gen: Arc<AtomicU64>,
+     wake: Arc<(Mutex<u64>, std::sync::Condvar)>,
++    peer: Option<Box<KwsControl>>,
+ }
+@@ -305,4 +306,15 @@ impl KwsControl {
+     /// next start).
+     pub fn restart(&self) -> bool {
++        let restarted = self.restart_one();
++        let peer_restarted = self.peer.as_ref().is_some_and(|peer| peer.restart_one());
++        restarted || peer_restarted
++    }
++
++    pub(super) fn with_peer(mut self, peer: Option<KwsControl>) -> Self {
++        self.peer = peer.map(Box::new);
++        self
++    }
++
++    fn restart_one(&self) -> bool {
+         let pid = self.pid.load(Ordering::SeqCst);
+         if pid == 0 {
+@@ -320,4 +332,7 @@ impl KwsControl {
+     /// signal any running sidecar to restart. Returns `(target_gen, signalled)`.
+     pub fn request_reload(&self) -> (u64, bool) {
++        if let Some(peer) = &self.peer {
++            peer.request_reload();
++        }
+         let target = self.reload_gen.fetch_add(1, Ordering::SeqCst) + 1;
+         let (lock, cv) = &*self.wake;
+@@ -326,5 +341,5 @@ impl KwsControl {
+             cv.notify_all();
+         }
+-        let signalled = self.restart();
++        let signalled = self.restart_one();
+         (target, signalled)
+     }
+@@ -505,5 +520,5 @@ pub fn spawn(
+ ) -> KwsFeed {
+     spawn_with_admission(
+-        dir, cpu, device, north, guard, level, retreat, None, None, None,
++        dir, cpu, device, north, guard, level, retreat, None, None, None, false,
+     )
+ }
+@@ -556,4 +571,5 @@ pub(super) fn spawn_with_admission(
+     lifecycle: Option<KwsLifecycleSink>,
+     bundle_floor: Option<(Option<String>, u64)>,
++    is_vpm_peer: bool,
+ ) -> KwsFeed {
+     let (init_id, init_gen) =
+@@ -580,4 +596,5 @@ pub(super) fn spawn_with_admission(
+         reload_gen: reload_gen.clone(),
+         wake: wake.clone(),
++        peer: None,
+     };
+     let feed = KwsFeed {
+@@ -615,4 +632,5 @@ pub(super) fn spawn_with_admission(
+                 vad_state,
+                 bundle_floor,
++                is_vpm_peer,
+             )
+         })
+@@ -668,4 +686,5 @@ fn supervise(
+     vad_state: Arc<AtomicU8>,
+     bundle_floor: Option<(Option<String>, u64)>,
++    is_vpm_peer: bool,
+ ) {
+     let mut attempt = 0usize;
+@@ -760,4 +779,7 @@ fn supervise(
+         let mut cmd = Command::new(&script);
+         cmd.current_dir(&dir).env("KWS_CPU", cpu.to_string());
++        if is_vpm_peer {
++            cmd.env("LX04_KWS_VPM_PEER", "1");
++        }
+         if let Some((t, s)) = tuning {
+             cmd.env("KWS_THRESHOLD", format!("{t:.3}"))
+diff --git a/crates/gateway/src/firmware/mod.rs b/crates/gateway/src/firmware/mod.rs
+index 81b8861..99d1691 100644
+--- a/crates/gateway/src/firmware/mod.rs
++++ b/crates/gateway/src/firmware/mod.rs
+@@ -529,4 +529,7 @@ pub trait Hardware: Send + Sync + 'static {
+     }
+     fn reset_kws_frontend(&self) {}
++    fn dual_kws(&self) -> bool {
++        false
++    }
+     /// Blocking interleaved playback write (`frames` stereo S16 frames).
+     fn playback_write(&self, stereo: &[i16], frames: u32) -> io::Result<u32>;
+diff --git a/crates/gateway/src/firmware/role.rs b/crates/gateway/src/firmware/role.rs
+index 9a66de0..d1c2058 100644
+--- a/crates/gateway/src/firmware/role.rs
++++ b/crates/gateway/src/firmware/role.rs
+@@ -1,4 +1,52 @@
+ use super::*;
+-
++
++// A small window on the estimated capture clock, shared by the two readers.
++// Same-track repeats still go through the existing Core and playback gates.
++const DUAL_KWS_DUPLICATE_MS: u64 = 750;
++type RecentKwsHits = Arc<Mutex<[Option<(String, u64)>; 2]>>;
++
++fn dual_kws_sink(north: kws::NorthSink, recent: RecentKwsHits, peer: bool) -> kws::NorthSink {
++    Arc::new(move |frame| {
++        if let GatewayFrame::Keyword {
++            keyword,
++            ts,
++            lag_ms,
++            self_heard,
++            kws_tier,
++            l2_passed,
++            ..
++        } = &frame
++        {
++            let verified = kws_tier.as_deref() == Some("real") && *l2_passed == Some(true);
++            if peer && (!verified || *self_heard) {
++                return;
++            }
++            if verified && !self_heard {
++                let track = usize::from(peer);
++                let timestamp = ts.saturating_sub(lag_ms.unwrap_or(0));
++                let mut hits = recent.lock().unwrap_or_else(|e| e.into_inner());
++                if hits[1 - track].as_ref().is_some_and(|(word, previous)| {
++                    word == keyword && timestamp.abs_diff(*previous) <= DUAL_KWS_DUPLICATE_MS
++                }) {
++                    fwlog!(
++                        "[kws-dual] duplicate ignored source={}",
++                        if peer { "vpm" } else { "aec" }
++                    );
++                    return;
++                }
++                hits[track] = Some((keyword.clone(), timestamp));
++                fwlog!(
++                    "[kws-dual] verified source={} lag_ms={:?}",
++                    if peer { "vpm" } else { "aec" },
++                    lag_ms
++                );
++            }
++        } else if peer {
++            return;
++        }
++        north(frame);
++    })
++}
++
+ /// Bounded capacity of the uplink audio channel (~2 s at 80 ms/chunk).
+ pub const UPLINK_AUDIO_CAP: usize = 25;
+@@ -798,5 +846,5 @@ impl Firmware {
+         // The echo guard (D/T5) suppresses hits the microphone heard FROM
+         // THE SPEAKERS: playback live + mic-vs-reference correlation high.
+-        let kws_feed = if cfg.kws {
++        let (kws_feed, kws_peer) = if cfg.kws {
+             let shared_north = shared.clone();
+             let north: kws::NorthSink = Arc::new(move |frame: GatewayFrame| {
+@@ -877,4 +925,31 @@ impl Firmware {
+                 (gen > 0 || id.is_some()).then_some((id, gen))
+             };
++            // The two sidecars share a vocabulary directory and restart together.
++            // Keep the primary as the authority for status, VAD and local exits.
++            let (north, peer_north) = if hw.dual_kws() {
++                let recent = Arc::new(Mutex::new([None, None]));
++                let primary = dual_kws_sink(north.clone(), recent.clone(), false);
++                let peer = dual_kws_sink(north, recent, true);
++                (primary, Some(peer))
++            } else {
++                (north, None)
++            };
++            let peer = peer_north.map(|sink| {
++                let admit: kws::HitAdmission =
++                    Arc::new(|_, suspected, local_exit| !suspected && !local_exit);
++                kws::spawn_with_admission(
++                    cfg.kws_dir.clone(),
++                    cfg.kws_cpu.saturating_sub(1),
++                    cfg.device_id.clone(),
++                    sink,
++                    Some(guard.clone()),
++                    Some(level.clone()),
++                    None,
++                    Some(admit),
++                    None,
++                    journal_kws_floor.clone(),
++                    true,
++                )
++            });
+             let feed = kws::spawn_with_admission(
+                 cfg.kws_dir.clone(),
+@@ -888,4 +963,5 @@ impl Firmware {
+                 Some(on_lifecycle),
+                 journal_kws_floor,
++                false,
+             );
+             fwlog!(
+@@ -897,10 +973,13 @@ impl Firmware {
+                 let mut sh = shared.lock().unwrap_or_else(|e| e.into_inner());
+                 sh.kws_status = Some(feed.status());
+-                sh.kws_control = Some(feed.control());
++                sh.kws_control = Some(
++                    feed.control()
++                        .with_peer(peer.as_ref().map(kws::KwsFeed::control)),
++                );
+             }
+-            Some(feed)
++            (Some(feed), peer)
+         } else {
+             fwlog!("[kws] sidecar disabled (--kws to enable keyword interruption)");
+-            None
++            (None, None)
+         };
+         // D/T5 debt #1: boot capture health sentinel (clock-free, observes
+@@ -938,4 +1017,5 @@ impl Firmware {
+                     loopback_probe,
+                     kws_feed,
++                    kws_peer,
+                     barge,
+                     nearend,

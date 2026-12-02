@@ -48,6 +48,7 @@ struct Capture {
 struct Lx04 {
     input: Mutex<Capture>,
     vpm: Mutex<Option<vpm::Vpm>>,
+    dual_kws: bool,
     output: Mutex<Playback>,
 }
 
@@ -98,6 +99,10 @@ impl Hardware for Lx04 {
             .unwrap()
             .as_mut()
             .is_some_and(|vpm| vpm.process(raw, enhanced))
+    }
+
+    fn dual_kws(&self) -> bool {
+        self.dual_kws
     }
 
     fn reset_kws_frontend(&self) {
@@ -287,7 +292,7 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     }
     let core_port: u16 = args
         .next()
-        .ok_or("usage: lx04-mate-gateway CORE_PORT STATE_DIR [KWS_DIR] [--experimental-playback-gain] [--experimental-barge-in] [--experimental-vpm WORKER] [--aec | --aec-measure [--aec-measure-secs SECONDS]] | --audio-smoke")?
+        .ok_or("usage: lx04-mate-gateway CORE_PORT STATE_DIR [KWS_DIR] [--experimental-playback-gain] [--experimental-barge-in] [--experimental-vpm WORKER] [--experimental-dual-kws] [--aec | --aec-measure [--aec-measure-secs SECONDS]] | --audio-smoke")?
         .parse()?;
     let state_dir = args.next().ok_or("missing STATE_DIR")?.into();
     let mut kws_dir = None;
@@ -297,6 +302,7 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let mut experimental_playback_gain = false;
     let mut experimental_barge_in = false;
     let mut vpm_worker = None;
+    let mut dual_kws = false;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--experimental-playback-gain" if !experimental_playback_gain => {
@@ -308,6 +314,7 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                     args.next().ok_or("missing VPM worker path")?,
                 )?);
             }
+            "--experimental-dual-kws" if !dual_kws => dual_kws = true,
             "--aec" if !aec => aec = true,
             "--aec-measure" if !aec => {
                 aec = true;
@@ -360,7 +367,13 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     }
     cfg.profile.model = cfg.model.clone();
     cfg.profile.unit_id = cfg.device_id.clone();
-    let hardware = Lx04::default();
+    if dual_kws && vpm_worker.is_none() {
+        return Err("--experimental-dual-kws requires --experimental-vpm".into());
+    }
+    let hardware = Lx04 {
+        dual_kws,
+        ..Lx04::default()
+    };
     if let Some(path) = vpm_worker {
         if !cfg.kws || !cfg.aec {
             return Err("--experimental-vpm requires KWS_DIR and --aec".into());
