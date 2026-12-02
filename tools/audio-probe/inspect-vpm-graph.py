@@ -5,6 +5,7 @@ import argparse
 import hashlib
 import json
 import struct
+from collections import Counter
 from pathlib import Path
 
 
@@ -53,14 +54,38 @@ def parse_graph(data):
     }
 
 
+def score_links(nodes):
+    """List the three-node chains affected by the LX04 score-slot replay."""
+    links = Counter()
+    for node in nodes:
+        if node["flags"] not in (0x40, 0x48) or not 0 <= node["value"] < 8:
+            continue
+        if len(node["successors"]) != 1:
+            continue
+        bridge = nodes[node["successors"][0]]
+        if bridge["flags"] not in (0x02, 0x0A) or len(bridge["successors"]) != 1:
+            continue
+        tail = nodes[bridge["successors"][0]]
+        if tail["flags"] not in (0x10, 0x14, 0x1C):
+            continue
+        links[node["value"], tail["value"], tail["flags"]] += 1
+    return [
+        {"score_slot": slot, "target_value": value, "target_flags": flags, "chain_count": count}
+        for (slot, value, flags), count in sorted(links.items())
+    ]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("graph", type=Path)
+    parser.add_argument("--score-links", action="store_true", help="show observed score-slot chains")
     args = parser.parse_args()
     try:
         graph = parse_graph(args.graph.read_bytes())
     except (ValueError, OSError) as exc:
         parser.error(str(exc))
+    if args.score_links:
+        graph["score_links"] = score_links(graph.pop("nodes"))
     print(json.dumps(graph, indent=2))
 
 
