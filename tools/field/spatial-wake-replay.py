@@ -95,7 +95,7 @@ def limit_peaks(signal, knee):
     return np.sign(signal) * (np.minimum(magnitude, knee) - headroom * np.expm1(-excess / headroom))
 
 
-def prepare_field_tracks(mics, vpm, control, output, gain_scale, limiter_knee):
+def prepare_field_tracks(mics, vpm, control, output, gain_scale, limiter_knee, export_profile):
     if len(mics) != len(vpm) or len(mics) < 20 * RATE:
         raise ValueError("field capture and VPM track must have the same length and 20 seconds of TV-only pre-roll")
     weight = fit_weights(mics[2 * RATE:12 * RATE])["soft"]
@@ -109,6 +109,13 @@ def prepare_field_tracks(mics, vpm, control, output, gain_scale, limiter_knee):
     if control is not None:
         batches["control"] = {"mean": control.mean(axis=1), "soft": filtered(control, weight)}
     output.mkdir()
+    if export_profile:
+        if gains["soft"] > 2048:
+            raise ValueError("soft reference gain exceeds the probe profile limit")
+        # Match the ARMv7 probe format: 257 complex float32 weights, gain, knee.
+        profile = np.concatenate((np.column_stack((weight.real, weight.imag)).ravel(),
+                                  [gains["soft"], limiter_knee]))
+        profile.astype("<f4").tofile(output / "soft-reference.f32")
     for name, tracks in batches.items():
         for kind, track in tracks.items():
             scaled = track * gains[kind]
@@ -134,7 +141,11 @@ def main():
     parser.add_argument("--control", type=Path, help="separate three-channel control capture to process with the same field filter and gain")
     parser.add_argument("--field-gain-scale", type=float, help="fraction of the matched TV RMS gain in field mode")
     parser.add_argument("--field-limiter-knee", type=int, help="start soft peak compression at this S16 amplitude in field mode")
+    parser.add_argument("--export-spatial-profile", action="store_true",
+                        help="write soft-reference.f32 for the ARMv7 paired audio probe")
     args = parser.parse_args()
+    if args.export_spatial_profile and (args.field_vpm is None or args.field_limiter_knee is None):
+        parser.error("--export-spatial-profile requires --field-vpm and --field-limiter-knee")
     if args.field_vpm:
         if args.wake_fixture or args.delay_sum:
             parser.error("--field-vpm replaces the wake fixture and --delay-sum")
@@ -146,7 +157,8 @@ def main():
             parser.error("--field-gain-scale must be greater than 0 and at most 1")
         if args.field_limiter_knee is not None and not 0 < args.field_limiter_knee < 32760:
             parser.error("--field-limiter-knee must be between 1 and 32759")
-        prepare_field_tracks(mics, vpm, control, args.output_directory, gain_scale, args.field_limiter_knee)
+        prepare_field_tracks(mics, vpm, control, args.output_directory, gain_scale,
+                             args.field_limiter_knee, args.export_spatial_profile)
         return
     if (args.wake_fixture is None or args.control or args.field_gain_scale is not None
             or args.field_limiter_knee is not None):

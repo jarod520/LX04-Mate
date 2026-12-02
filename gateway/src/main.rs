@@ -49,6 +49,7 @@ struct Lx04 {
     input: Mutex<Capture>,
     vpm: Mutex<Option<vpm::Vpm>>,
     dual_kws: bool,
+    spatial_kws: bool,
     output: Mutex<Playback>,
 }
 
@@ -93,16 +94,20 @@ impl Lx04 {
 }
 
 impl Hardware for Lx04 {
-    fn kws_frontend(&self, raw: &[u8], enhanced: &mut Vec<i16>) -> bool {
+    fn kws_frontend(&self, raw: &[u8], enhanced: &mut Vec<i16>, reference: &mut Vec<i16>) -> bool {
         self.vpm
             .lock()
             .unwrap()
             .as_mut()
-            .is_some_and(|vpm| vpm.process(raw, enhanced))
+            .is_some_and(|vpm| vpm.process(raw, enhanced, reference))
     }
 
     fn dual_kws(&self) -> bool {
         self.dual_kws
+    }
+
+    fn spatial_kws(&self) -> bool {
+        self.spatial_kws
     }
 
     fn reset_kws_frontend(&self) {
@@ -292,7 +297,7 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     }
     let core_port: u16 = args
         .next()
-        .ok_or("usage: lx04-mate-gateway CORE_PORT STATE_DIR [KWS_DIR] [--experimental-playback-gain] [--experimental-barge-in] [--experimental-vpm WORKER] [--experimental-dual-kws] [--aec | --aec-measure [--aec-measure-secs SECONDS]] | --audio-smoke")?
+        .ok_or("usage: lx04-mate-gateway CORE_PORT STATE_DIR [KWS_DIR] [--experimental-playback-gain] [--experimental-barge-in] [--experimental-vpm WORKER] [--experimental-dual-kws | --experimental-spatial-kws PROFILE] [--aec | --aec-measure [--aec-measure-secs SECONDS]] | --audio-smoke")?
         .parse()?;
     let state_dir = args.next().ok_or("missing STATE_DIR")?.into();
     let mut kws_dir = None;
@@ -303,6 +308,7 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let mut experimental_barge_in = false;
     let mut vpm_worker = None;
     let mut dual_kws = false;
+    let mut spatial_profile = None;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--experimental-playback-gain" if !experimental_playback_gain => {
@@ -315,6 +321,9 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                 )?);
             }
             "--experimental-dual-kws" if !dual_kws => dual_kws = true,
+            "--experimental-spatial-kws" if spatial_profile.is_none() => {
+                spatial_profile = Some(PathBuf::from(args.next().ok_or("missing spatial profile path")?));
+            }
             "--aec" if !aec => aec = true,
             "--aec-measure" if !aec => {
                 aec = true;
@@ -342,6 +351,11 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     if experimental_barge_in && !aec {
         return Err("--experimental-barge-in requires --aec or --aec-measure".into());
     }
+    if dual_kws && spatial_profile.is_some() {
+        return Err("choose one dual wake input mode".into());
+    }
+    let spatial_kws = spatial_profile.is_some();
+    let dual_kws = dual_kws || spatial_kws;
     let mut cfg = FirmwareConfig {
         core_addr: format!("127.0.0.1:{core_port}"),
         device_id: "lx04-mate".into(),
@@ -377,13 +391,14 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     }
     let hardware = Lx04 {
         dual_kws,
+        spatial_kws,
         ..Lx04::default()
     };
     if let Some(path) = vpm_worker {
         if !cfg.kws || !cfg.aec {
             return Err("--experimental-vpm requires KWS_DIR and --aec".into());
         }
-        *hardware.vpm.lock().unwrap() = Some(vpm::Vpm::new(path)?);
+        *hardware.vpm.lock().unwrap() = Some(vpm::Vpm::new(path, spatial_profile)?);
     }
     if experimental_playback_gain {
         hardware.output.lock().unwrap().gain = Some(playback_gain::PlaybackGain::new());

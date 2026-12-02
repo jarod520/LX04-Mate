@@ -11,12 +11,13 @@ const CALLBACK_SAMPLES: usize = 256;
 
 pub struct Vpm {
     program: PathBuf,
+    spatial_profile: Option<PathBuf>,
     worker: Option<Worker>,
     disabled: bool,
 }
 
 impl Vpm {
-    pub fn new(program: PathBuf) -> io::Result<Self> {
+    pub fn new(program: PathBuf, spatial_profile: Option<PathBuf>) -> io::Result<Self> {
         let hash = Command::new("/system/bin/sha256sum")
             .arg("/system/lib/libvpm.so")
             .output()?;
@@ -27,6 +28,7 @@ impl Vpm {
         }
         Ok(Self {
             program,
+            spatial_profile,
             worker: None,
             disabled: false,
         })
@@ -36,28 +38,42 @@ impl Vpm {
         self.worker = None;
     }
 
-    pub fn process(&mut self, raw: &[u8], enhanced: &mut Vec<i16>) -> bool {
+    pub fn process(
+        &mut self,
+        raw: &[u8],
+        enhanced: &mut Vec<i16>,
+        reference: &mut Vec<i16>,
+    ) -> bool {
         enhanced.clear();
+        reference.clear();
         if self.disabled {
             return false;
         }
         if self.worker.is_none() {
-            match Worker::start(&self.program) {
+            match Worker::start(&self.program, self.spatial_profile.as_deref()) {
                 Ok(worker) => self.worker = Some(worker),
                 Err(error) => {
                     eprintln!("[vpm] cannot start worker: {error}");
-                    self.disabled = true;
+                    self.disable_failed_mode();
                     return false;
                 }
             }
         }
-        if self.worker.as_mut().unwrap().process(raw, enhanced) {
+        if self.worker.as_mut().unwrap().process(raw, enhanced, reference) {
             true
         } else {
-            eprintln!("[vpm] worker stalled or exited; using existing LX04 KWS audio");
-            self.reset();
-            self.disabled = true;
+            self.disable_failed_mode();
             false
+        }
+    }
+
+    fn disable_failed_mode(&mut self) {
+        self.reset();
+        if self.spatial_profile.take().is_some() {
+            eprintln!("[vpm] spatial worker unavailable; reverting to single-track VPM");
+        } else {
+            eprintln!("[vpm] worker unavailable; reverting to existing LX04 KWS audio");
+            self.disabled = true;
         }
     }
 }
@@ -65,16 +81,23 @@ impl Vpm {
 struct Worker {
     child: Child,
     input: SyncSender<Vec<u8>>,
-    output: Receiver<[i16; CALLBACK_SAMPLES]>,
+    output: Receiver<[i16; CALLBACK_SAMPLES * 2]>,
+    channels: usize,
     submitted: usize,
     received: usize,
 }
 
 impl Worker {
-    fn start(program: &Path) -> io::Result<Self> {
-        let mut child = Command::new(program)
-            .args(["--stock-start", "--stdio"])
-            .stdin(Stdio::piped())
+    fn start(program: &Path, spatial_profile: Option<&Path>) -> io::Result<Self> {
+        let mut command = Command::new(program);
+        command.args(["--stock-start", "--stdio"]);
+        let channels = if let Some(profile) = spatial_profile {
+            command.args(["--paired-output", "--spatial-reference-profile"]).arg(profile);
+            2
+        } else {
+            1
+        };
+        let mut child = command.stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()?;
         let mut stdin = child.stdin.take().unwrap();
@@ -89,8 +112,8 @@ impl Worker {
             }
         });
         thread::spawn(move || {
-            let mut bytes = [0; CALLBACK_SAMPLES * 2];
-            while stdout.read_exact(&mut bytes).is_ok() {
+            let mut bytes = [0; CALLBACK_SAMPLES * 4];
+            while stdout.read_exact(&mut bytes[..CALLBACK_SAMPLES * channels * 2]).is_ok() {
                 let chunk =
                     std::array::from_fn(|i| i16::from_le_bytes([bytes[i * 2], bytes[i * 2 + 1]]));
                 if incoming.try_send(chunk).is_err() {
@@ -98,17 +121,18 @@ impl Worker {
                 }
             }
         });
-        eprintln!("[vpm] LX04 worker started");
+        eprintln!("[vpm] LX04 worker started channels={channels}");
         Ok(Self {
             child,
             input,
             output,
+            channels,
             submitted: 0,
             received: 0,
         })
     }
 
-    fn process(&mut self, raw: &[u8], enhanced: &mut Vec<i16>) -> bool {
+    fn process(&mut self, raw: &[u8], enhanced: &mut Vec<i16>, reference: &mut Vec<i16>) -> bool {
         let mut bytes = Vec::with_capacity(raw.len() / 27 * 6);
         for row in raw.chunks_exact(27) {
             for (slot, shift) in [(0, 4), (1, 4), (8, 8)] {
@@ -123,7 +147,16 @@ impl Worker {
         self.submitted += raw.len() / 27;
         loop {
             match self.output.try_recv() {
-                Ok(chunk) => enhanced.extend_from_slice(&chunk),
+                Ok(chunk) => {
+                    if self.channels == 1 {
+                        enhanced.extend_from_slice(&chunk[..CALLBACK_SAMPLES]);
+                    } else {
+                        for frame in chunk.chunks_exact(2) {
+                            enhanced.push(frame[0]);
+                            reference.push(frame[1]);
+                        }
+                    }
+                }
                 Err(TryRecvError::Empty) => break,
                 Err(TryRecvError::Disconnected) => return false,
             }

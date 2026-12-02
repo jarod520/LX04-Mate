@@ -12,6 +12,8 @@
 #include <inttypes.h>
 #include <pthread.h>
 
+#include "spatial-reference.h"
+
 static _Atomic unsigned calls, output_bytes, wake_callbacks, submitted_frames;
 static _Atomic unsigned wake_standard, wake_suspect;
 static FILE *out;
@@ -23,14 +25,38 @@ static int16_t reference_ring[REFERENCE_RING_FRAMES];
 static pthread_mutex_t reference_lock = PTHREAD_MUTEX_INITIALIZER;
 static uint64_t reference_written;
 static uint64_t paired_frames;
+static struct spatial_reference spatial;
+static int spatial_enabled;
+static uint64_t spatial_processing_ns, spatial_max_block_ns;
+
+static uint64_t time_ns(void) {
+    struct timespec stamp;
+    if (clock_gettime(CLOCK_MONOTONIC, &stamp)) _exit(7);
+    return (uint64_t)stamp.tv_sec * UINT64_C(1000000000) + (uint64_t)stamp.tv_nsec;
+}
 
 static void save_reference(const int16_t *input, unsigned frames) {
+    const uint64_t start = spatial_enabled ? time_ns() : 0;
     pthread_mutex_lock(&reference_lock);
     for (unsigned i = 0; i < frames; ++i) {
-        const int32_t mean = ((int32_t)input[3*i] + input[3*i+1]) / 2;
-        reference_ring[reference_written++ % REFERENCE_RING_FRAMES] = (int16_t)mean;
+        const int16_t left = input[3*i], right = input[3*i+1];
+        if (spatial_enabled) {
+            int16_t filtered[SPATIAL_HOP];
+            const unsigned count = spatial_push(&spatial, left, right, filtered);
+            for (unsigned j = 0; j < count; ++j) {
+                reference_ring[reference_written++ % REFERENCE_RING_FRAMES] = filtered[j];
+            }
+        } else {
+            const int32_t mean = ((int32_t)left + right) / 2;
+            reference_ring[reference_written++ % REFERENCE_RING_FRAMES] = (int16_t)mean;
+        }
     }
     pthread_mutex_unlock(&reference_lock);
+    if (spatial_enabled) {
+        const uint64_t elapsed = time_ns() - start;
+        spatial_processing_ns += elapsed;
+        if (elapsed > spatial_max_block_ns) spatial_max_block_ns = elapsed;
+    }
 }
 
 static void write_paired(const int16_t *enhanced, unsigned frames) {
@@ -96,6 +122,7 @@ int main(int argc, char **argv) {
     unsigned pace_us = 20000;
     int custom_pace = 0;
     const char *config_dir = NULL;
+    const char *spatial_profile = NULL;
     for (int i = 1; i < argc; ++i) {
         if (!stock_start && strcmp(argv[i], "--stock-start") == 0) {
             stock_start = 1;
@@ -107,6 +134,8 @@ int main(int argc, char **argv) {
             drain_full = 1;
         } else if (!paired_output && strcmp(argv[i], "--paired-output") == 0) {
             paired_output = 1;
+        } else if (!spatial_profile && strcmp(argv[i], "--spatial-reference-profile") == 0 && i + 1 < argc) {
+            spatial_profile = argv[++i];
         } else if (!trace_feed && strcmp(argv[i], "--trace-feed") == 0) {
             trace_feed = 1;
         } else if (!custom_pace && strcmp(argv[i], "--pace-us") == 0 && i + 1 < argc) {
@@ -123,13 +152,20 @@ int main(int argc, char **argv) {
                    i + 1 < argc && argv[i + 1][0] && argv[i + 1][0] != '-') {
             config_dir = argv[++i];
         } else {
-            fprintf(stderr, "usage: %s [--stock-start] [--config-dir DIR] [--live-fifo | --stdio] [--drain-full] [--pace-us N] [--trace-feed] [--paired-output]\n", argv[0]);
+            fprintf(stderr, "usage: %s [--stock-start] [--config-dir DIR] [--live-fifo | --stdio] [--drain-full] [--pace-us N] [--trace-feed] [--paired-output [--spatial-reference-profile FILE]]\n", argv[0]);
             return 1;
         }
     }
-    if (paired_output && (!stock_start || !live_fifo)) {
-        fprintf(stderr, "--paired-output requires --stock-start and --live-fifo\n");
+    if (paired_output && (!stock_start || (!live_fifo && !stream))) {
+        fprintf(stderr, "--paired-output requires --stock-start and --live-fifo or --stdio\n");
         return 1;
+    }
+    if (spatial_profile) {
+        if (!paired_output || spatial_init(&spatial, spatial_profile)) {
+            fprintf(stderr, "[vpm] spatial profile invalid or paired output unavailable\n");
+            return 1;
+        }
+        spatial_enabled = 1;
     }
     if (!config_dir) config_dir = "/vendor/etc/hrsc";
     if (stream && (!stock_start || live_fifo || drain_full)) return 1;
@@ -253,9 +289,15 @@ int main(int argc, char **argv) {
     fprintf(stderr, "input_blocks=%u callbacks=%u bytes=%u\n", input_blocks, blocks, emitted);
     fprintf(stderr, "stock_wakeup_callbacks=%u standard=%u suspect=%u\n",
             atomic_load(&wake_callbacks), atomic_load(&wake_standard), atomic_load(&wake_suspect));
+    if (spatial_enabled && input_blocks) {
+        fprintf(stderr, "spatial ready_frames=%" PRIu64 " mean_ms_per_input_block=%.3f max_ms_per_input_block=%.3f\n",
+                reference_written, spatial_processing_ns / (1000000.0 * input_blocks),
+                spatial_max_block_ns / 1000000.0);
+    }
     const int complete = input_ok && blocks &&
         (!drain_full || emitted == atomic_load(&submitted_frames) * sizeof(int16_t));
     stop();
     release();
+    if (spatial_enabled) spatial_release(&spatial);
     return complete ? 0 : 4;
 }

@@ -1,6 +1,6 @@
 --- a/crates/hm-core/src/voice/reflex.rs
 +++ b/crates/hm-core/src/voice/reflex.rs
-@@ -1129,7 +1129,7 @@
+@@ -1129,7 +1129,7 @@ impl VoicePipeline {
                  } else {
                      None
                  };
@@ -9,7 +9,7 @@
                      let mut states = crate::lock_or_recover(&self.states, "voice.states");
                      let Some(st) = states.get_mut(device) else {
                          return;
-@@ -1176,6 +1176,16 @@
+@@ -1176,6 +1176,16 @@ impl VoicePipeline {
                          && last_close_ms.is_some_and(|closed_ms| {
                              now.saturating_sub(closed_ms) <= bare_wake_close_window_ms
                          });
@@ -26,7 +26,7 @@
                      st.participation.opened_by = Some("keyword");
                      st.last_wake = Some((
                          "kws".into(),
-@@ -1183,7 +1193,7 @@
+@@ -1183,7 +1193,7 @@ impl VoicePipeline {
                          st.participation.generation(),
                      ));
                      st.follow_close_pending_at = None;
@@ -35,7 +35,7 @@
                          None
                      } else {
                          Some("keyword")
-@@ -1208,7 +1218,7 @@
+@@ -1208,7 +1218,7 @@ impl VoicePipeline {
                          stop_epoch: st.stop_epoch,
                          request: None,
                      };
@@ -44,7 +44,7 @@
                  };
                  self.claim_sovereignty(device, now);
                  if !bookmark.is_null() {
-@@ -1234,9 +1244,8 @@
+@@ -1234,9 +1244,8 @@ impl VoicePipeline {
                  // the ack must NOT wait for the ASR confirmation. The music
                  // stops within ~300 ms, so the silence before 「来了」 is what
                  // the person reads as slowness. Likewise, when a bare wake's
@@ -56,16 +56,41 @@
                  if content.media {
                      let pipe = self.clone();
                      let ack_device = device.to_string();
-@@ -1248,7 +1257,7 @@
+@@ -1248,7 +1257,32 @@ impl VoicePipeline {
                                      "why": "media was playing: the ack belongs to the takeover, not to the ASR confirmation" }),
                          );
                      });
 -                } else if bare_wake_closed_during_arbitration {
++                } else if !was_playing
++                    && !ack_without_capture
++                    && device == "lx04-mate"
++                    && !self_heard
++                    && acoustics.tier.as_deref() == Some("real")
++                    && acoustics.l2_passed == Some(true)
++                    && std::env::var("HM_LX04_CUE_DURING_CAPTURE").is_ok_and(|value| value == "1")
++                {
++                    let input_id = crate::lock_or_recover(&self.states, "voice.states")
++                        .get(device)
++                        .and_then(|st| st.last_wake_transferred_input_id);
++                    if let Some(input_id) = input_id {
++                        let pipe = self.clone();
++                        let ack_device = device.to_string();
++                        tokio::spawn(async move {
++                            tokio::time::sleep(std::time::Duration::from_millis(650)).await;
++                            let ack = pipe
++                                .speak_wake_ack_with_input(&ack_device, permit, Some(input_id))
++                                .await;
++                            pipe.note(
++                                "lx04_wake_ack_during_capture",
++                                json!({"device": ack_device, "input_id": input_id, "ack": ack.label()}),
++                            );
++                        });
++                    }
 +                } else if ack_without_capture {
                      let pipe = self.clone();
                      let ack_device = device.to_string();
                      tokio::spawn(async move {
-@@ -1256,7 +1265,7 @@
+@@ -1256,7 +1290,7 @@ impl VoicePipeline {
                          pipe.note(
                              "wake_ack_after_keyword_window",
                              json!({ "device": ack_device, "ack": ack.label(),
@@ -173,15 +198,23 @@
                          self.note(
 --- a/crates/hm-core/src/voice/mod.rs
 +++ b/crates/hm-core/src/voice/mod.rs
-@@ -105,6 +105,7 @@
+@@ -105,6 +105,7 @@ struct MicTranscript {
      /// True when Tier-2 timeline slicing physically removed the wake word prefix
      /// before ASR so the post-wake command does not need to repeat the wake word (#261).
      wake_sliced: bool,
 +    early_wake_ack: bool,
      enqueued_at: std::time::Instant,
  }
- 
-@@ -1656,6 +1657,7 @@
+
+@@ -470,6 +471,7 @@ struct DeviceVoiceState {
+     /// voice play are self-echo tails.
+     self_play_blind_until_ms: u64,
+     wake_ack_play: Option<String>,
++    lx04_early_wake_ack_generation: Option<u64>,
+     wake_ack_tail_until_ms: u64,
+     other_voice_tail_until_ms: u64,
+     current_task: Option<String>,
+@@ -1656,6 +1658,7 @@ impl VoicePipeline {
              window_epoch,
              control_only: false,
              wake_sliced: false,
@@ -244,7 +277,7 @@
 +        early_wake_ack: false,
          enqueued_at: std::time::Instant::now(),
      };
- 
+
 @@ -767,6 +769,7 @@
          window_epoch: 0,
          control_only: false,
@@ -252,4 +285,82 @@
 +        early_wake_ack: false,
          enqueued_at: std::time::Instant::now(),
      };
- 
+
+--- a/crates/hm-core/src/voice/playback.rs
++++ b/crates/hm-core/src/voice/playback.rs
+@@ -223,6 +223,17 @@ impl VoicePipeline {
+         phrase: &str,
+         kind: &str,
+         permit: OutputPermit,
++    ) -> Option<crate::gateway::PlayTicket> {
++        self.play_local_ack_inner(device, phrase, kind, permit, None)
++    }
++
++    fn play_local_ack_inner(
++        &self,
++        device: &str,
++        phrase: &str,
++        kind: &str,
++        permit: OutputPermit,
++        early_input: Option<u64>,
+     ) -> Option<crate::gateway::PlayTicket> {
+         if !crate::lock_or_recover(&self.states, "voice.states")
+             .get(device)
+@@ -277,6 +288,21 @@ impl VoicePipeline {
+             );
+             return None;
+         }
++        if device == "lx04-mate" && kind == "wake_ack" {
++            let st = states.get(device)?;
++            if st.lx04_early_wake_ack_generation == Some(permit.generation)
++                || early_input.is_some_and(|id| {
++                    st.window_opener != Some("keyword")
++                        || !st.session_open(id::now_ms())
++                        || !st.input.as_ref().is_some_and(|input| {
++                            input.id == id && !input.recognizing && input.valid(st)
++                        })
++                        || st.wake_ack_play.is_some()
++                })
++            {
++                return None;
++            }
++        }
+         let submitted = match self.hub.play(req) {
+             Err(e) => {
+                 self.note(
+@@ -293,6 +319,9 @@ impl VoicePipeline {
+                     let now = id::now_ms();
+                     if kind == "wake_ack" {
+                         st.wake_ack_play = Some(ticket.play_id.clone());
++                        if early_input.is_some() {
++                            st.lx04_early_wake_ack_generation = Some(permit.generation);
++                        }
+                     }
+                     st.outputs.insert(
+                         ticket.play_id.clone(),
+@@ -329,6 +358,15 @@ impl VoicePipeline {
+         submitted
+     }
+     pub(super) async fn speak_wake_ack(&self, device: &str, permit: OutputPermit) -> AckOutcome {
++        self.speak_wake_ack_with_input(device, permit, None).await
++    }
++
++    pub(super) async fn speak_wake_ack_with_input(
++        &self,
++        device: &str,
++        permit: OutputPermit,
++        early_input: Option<u64>,
++    ) -> AckOutcome {
+         if !crate::lock_or_recover(&self.settings, "voice.settings")
+             .effective_for(device)
+             .wake_ack
+@@ -339,7 +377,8 @@ impl VoicePipeline {
+         let Some(phrase) = self.pick_ack_phrase_for(device) else {
+             return AckOutcome::NotPlayed;
+         };
+-        let Some(ticket) = self.play_local_ack_at(device, &phrase, "wake_ack", permit) else {
++        let Some(ticket) = self.play_local_ack_inner(device, &phrase, "wake_ack", permit, early_input)
++        else {
+             return AckOutcome::NotPlayed;
+         };
+         let outcome = match tokio::time::timeout(
