@@ -30,7 +30,9 @@ Copy-Item -LiteralPath $driver -Destination $stagedDriver
 try {
     & git -C $repo apply --no-index "--directory=$relativeOut" "$PSScriptRoot/lx04-l2-timing.patch"
     if ($LASTEXITCODE -ne 0) { throw 'LX04 keyword spotter timing patch does not apply' }
-    & $clang -O2 -Wall -Wextra '-I' (Split-Path -Parent $driver) $stagedDriver "-L$out" -lsherpa-onnx-c-api -o "$out/hm-kws"
+    & git -C $repo apply --no-index --ignore-space-change "--directory=$relativeOut" "$PSScriptRoot/lx04-async-review.patch"
+    if ($LASTEXITCODE -ne 0) { throw 'LX04 asynchronous keyword review patch does not apply' }
+    & $clang -O2 -Wall -Wextra -Werror -pthread '-I' (Split-Path -Parent $driver) $stagedDriver "-L$out" -lsherpa-onnx-c-api -o "$out/hm-kws"
     if ($LASTEXITCODE -ne 0) { throw 'Keyword spotter build failed' }
 } finally {
     Remove-Item -LiteralPath $stagedDriver

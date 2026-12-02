@@ -1,0 +1,328 @@
+diff --git a/driver.c b/driver.c
+index d98e045..6246190 100644
+--- a/driver.c
++++ b/driver.c
+@@ -31,6 +31,8 @@
+ #define _GNU_SOURCE
+ #include <errno.h>
+ #include <poll.h>
++#include <pthread.h>
++#include <stdatomic.h>
+ #include <sched.h>
+ #include <signal.h>
+ #include <stdint.h>
+@@ -168,7 +170,9 @@ static const struct KwEntry *find_kw(const struct KwEntry *entries, int n, const
+ static int run_l2_slice_verify(const SherpaOnnxKeywordSpotter *spotter,
+                                const struct KwEntry *kw,
+                                float l2_score, float l2_threshold,
+-                               double wake_dur_ms) {
++                               double wake_dur_ms, const float *snapshot,
++                               size_t snapshot_count, const atomic_bool *cancel) {
++  if (cancel && atomic_load(cancel)) return 0;
+   char l2_line[512];
+   snprintf(l2_line, sizeof(l2_line), "%s :%.2f #%.3f @%s\n",
+            kw->tokens, l2_score, l2_threshold, kw->label);
+@@ -183,14 +187,20 @@ static int run_l2_slice_verify(const SherpaOnnxKeywordSpotter *spotter,
+   if (want_ms < 1500.0) want_ms = 1500.0;
+   if (want_ms > 2200.0) want_ms = 2200.0;
+   size_t want_samples = (size_t)(want_ms * (double)(SAMPLE_RATE / 1000));
+-  size_t got = ring_copy_tail(g_l2_buf, want_samples);
++  size_t got;
++  if (snapshot) {
++    got = snapshot_count < want_samples ? snapshot_count : want_samples;
++    memcpy(g_l2_buf, snapshot + snapshot_count - got, got * sizeof(float));
++  } else {
++    got = ring_copy_tail(g_l2_buf, want_samples);
++  }
+   memset(g_l2_buf + got, 0, L2_TAIL_PAD_SAMPLES * sizeof(float));
+-
++
+   SherpaOnnxOnlineStreamAcceptWaveform(l2, SAMPLE_RATE, g_l2_buf,
+                                        (int32_t)(got + L2_TAIL_PAD_SAMPLES));
+   SherpaOnnxOnlineStreamInputFinished(l2);
+   int matched = 0;
+-  while (SherpaOnnxIsKeywordStreamReady(spotter, l2)) {
++  while ((!cancel || !atomic_load(cancel)) && SherpaOnnxIsKeywordStreamReady(spotter, l2)) {
+     SherpaOnnxDecodeKeywordStream(spotter, l2);
+     const SherpaOnnxKeywordResult *lr = SherpaOnnxGetKeywordResult(spotter, l2);
+     if (lr && lr->keyword && strcmp(lr->keyword, kw->label) == 0) {
+@@ -375,6 +385,141 @@ static int parse_args(int argc, char **argv, struct Args *a) {
+   return 0;
+ }
+-
++
++// The capture reader owns the main stream and ring. One review worker owns
++// a separate model and the L2 scratch buffer while asynchronous review is on.
++#define REVIEW_CAPACITY 4
++struct ReviewJob {
++  const struct KwEntry *keyword;
++  uint64_t fed, input_ms;
++  double last_token, duration, max_gap;
++  size_t count;
++  float audio[RING_SAMPLES];
++};
++
++struct ReviewQueue {
++  pthread_mutex_t lock;
++  pthread_cond_t wake;
++  pthread_t thread;
++  unsigned head, count;
++  int closed;
++  atomic_bool cancel;
++  uint64_t dropped;
++  const struct Args *args;
++  const SherpaOnnxKeywordSpotter *spotter;
++  uint64_t *detections;
++  struct ReviewJob jobs[REVIEW_CAPACITY];
++};
++
++static void verify_and_report(const SherpaOnnxKeywordSpotter *spotter,
++                              const struct Args *args, const struct KwEntry *kw,
++                              const char *keyword, uint64_t fed, uint64_t last_feed_ms,
++                              double last_ts, double wake_dur_ms, double max_gap_ms,
++                              const float *snapshot, size_t snapshot_count,
++                              const atomic_bool *cancel, uint64_t *detections) {
++  unsigned long long wake_dur_u64 = (unsigned long long)(wake_dur_ms + 0.5);
++  unsigned long long max_gap_u64 = (unsigned long long)(max_gap_ms + 0.5);
++
++  int check_wake_tier = kw && kw->token_count >= args->l2_min_tokens;
++  int l2_passed = 0;
++  uint64_t l2_ms = 0;
++  const char *tier = NULL;
++  if (check_wake_tier) {
++    int dur_ok = wake_dur_ms >= (double)args->min_wake_ms &&
++                 wake_dur_ms <= (double)args->max_wake_ms &&
++                 max_gap_ms <= (double)args->max_token_gap_ms;
++    if (spotter && dur_ok) {
++      uint64_t l2_t0 = monotonic_ms();
++      l2_passed = run_l2_slice_verify(spotter, kw, args->l2_score,
++                                      args->l2_threshold, wake_dur_ms,
++                                      snapshot, snapshot_count, cancel);
++      l2_ms = monotonic_ms() - l2_t0;
++      tier = (dur_ok && l2_passed) ? "real" : "suspect";
++    } else {
++      // Frame-duration + token-gap acoustic check without duplicating
++      // the same 3.3M Zipformer encoder (~480 ms single-core penalty).
++      l2_passed = dur_ok;
++      tier = dur_ok ? "real" : "suspect";
++    }
++  }
++
++  // Device-side freshness: how stale the newest audio was when the model
++  // produced this result. Not the model's algorithmic delay (that is not
++  // observable here — see the note at the top of this file).
++  double fed_ms = (double)fed * 1000.0 / (double)SAMPLE_RATE;
++  double lag_ms = (double)(monotonic_ms() - last_feed_ms);
++  if (cancel && atomic_load(cancel)) return;
++  flockfile(stdout);
++  ++*detections;
++  fputs("{\"event\":\"keyword\",\"keyword\":", stdout);
++  print_json_str(keyword);
++  printf(",\"fed_samples\":%llu,"
++         "\"fed_ms\":%.0f,\"last_token_s\":%.3f,\"lag_ms\":%.0f,"
++         "\"wake_dur_ms\":%llu,\"max_gap_ms\":%llu",
++         (unsigned long long)fed, fed_ms, last_ts, lag_ms,
++         wake_dur_u64, max_gap_u64);
++  if (tier) {
++    printf(",\"tier\":\"%s\",\"l2_passed\":%s,\"l2_ms\":%llu",
++           tier, l2_passed ? "true" : "false", (unsigned long long)l2_ms);
++  }
++  printf(",\"wall_ms\":%llu,\"n\":%llu}\n",
++         (unsigned long long)monotonic_ms(), (unsigned long long)*detections);
++  fflush(stdout);
++  funlockfile(stdout);
++  if (tier) {
++    fprintf(stderr,
++            "[kws] HIT %s (fed=%.2fs lag=%.0fms tier=%s dur=%llums gap=%llums l2=%s %llums)\n",
++            keyword, fed_ms / 1000.0, lag_ms, tier, wake_dur_u64,
++            max_gap_u64, l2_passed ? "pass" : "fail", (unsigned long long)l2_ms);
++  } else {
++    fprintf(stderr, "[kws] HIT %s (fed=%.2fs lag=%.0fms dur=%llums gap=%llums)\n",
++            keyword, fed_ms / 1000.0, lag_ms, wake_dur_u64, max_gap_u64);
++  }
++}
++
++static void *review_candidates(void *opaque) {
++  struct ReviewQueue *queue = opaque;
++  pthread_mutex_lock(&queue->lock);
++  while (!atomic_load(&queue->cancel)) {
++    if (queue->count == 0) {
++      if (queue->closed) break;
++      pthread_cond_wait(&queue->wake, &queue->lock);
++      continue;
++    }
++    const struct ReviewJob *job = &queue->jobs[queue->head];
++    pthread_mutex_unlock(&queue->lock);
++    verify_and_report(queue->spotter, queue->args, job->keyword, job->keyword->label,
++                      job->fed, job->input_ms, job->last_token, job->duration, job->max_gap,
++                      job->audio, job->count, &queue->cancel, queue->detections);
++    pthread_mutex_lock(&queue->lock);
++    queue->head = (queue->head + 1) % REVIEW_CAPACITY;
++    queue->count--;
++  }
++  queue->dropped += queue->count;
++  pthread_mutex_unlock(&queue->lock);
++  return NULL;
++}
++
++static void submit_review(struct ReviewQueue *queue, const struct KwEntry *keyword,
++                          uint64_t fed, uint64_t input_ms, double last_token,
++                          double duration, double max_gap) {
++  pthread_mutex_lock(&queue->lock);
++  if (queue->count == REVIEW_CAPACITY) {
++    queue->dropped++;
++  } else {
++    struct ReviewJob *job = &queue->jobs[(queue->head + queue->count) % REVIEW_CAPACITY];
++    job->keyword = keyword;
++    job->fed = fed;
++    job->input_ms = input_ms;
++    job->last_token = last_token;
++    job->duration = duration;
++    job->max_gap = max_gap;
++    job->count = ring_copy_tail(job->audio, RING_SAMPLES);
++    queue->count++;
++    pthread_cond_signal(&queue->wake);
++  }
++  pthread_mutex_unlock(&queue->lock);
++}
++
+ int main(int argc, char **argv) {
+   struct Args args;
+   int rc = parse_args(argc, argv, &args);
+@@ -440,7 +585,7 @@ int main(int argc, char **argv) {
+   uint64_t t0 = monotonic_ms();
+   const SherpaOnnxKeywordSpotter *spotter = SherpaOnnxCreateKeywordSpotter(&config);
+-  uint64_t load_ms = monotonic_ms() - t0;
+   if (!spotter) {
++    uint64_t load_ms = monotonic_ms() - t0;
+     fprintf(stderr, "[kws] model load failed (encoder=%s)\n", args.encoder);
+     printf("{\"event\":\"error\",\"stage\":\"load\",\"load_ms\":%llu}\n",
+            (unsigned long long)load_ms);
+@@ -458,6 +603,27 @@ int main(int argc, char **argv) {
+     return 2;
+   }
+-
++
++  const char *async_flag = getenv("LX04_KWS_ASYNC_REVIEW");
++  const int async = l2_enabled && async_flag && strcmp(async_flag, "1") == 0;
++  uint64_t detections = 0;
++  static struct ReviewQueue review = {
++    .lock = PTHREAD_MUTEX_INITIALIZER, .wake = PTHREAD_COND_INITIALIZER,
++  };
++  if (async) {
++    review.args = &args;
++    review.detections = &detections;
++    review.spotter = SherpaOnnxCreateKeywordSpotter(&config);
++    if (!review.spotter || pthread_create(&review.thread, NULL, review_candidates, &review) != 0) {
++      if (review.spotter) SherpaOnnxDestroyKeywordSpotter(review.spotter);
++      SherpaOnnxDestroyOnlineStream(stream);
++      SherpaOnnxDestroyKeywordSpotter(spotter);
++      fputs("{\"event\":\"error\",\"stage\":\"review\"}\n", stdout);
++      fflush(stdout);
++      return 2;
++    }
++  }
++  uint64_t load_ms = monotonic_ms() - t0;
++
+   const SherpaOnnxVoiceActivityDetector *vad = NULL;
+   if (args.vad_model && args.vad_model[0] != '\0') {
+     SherpaOnnxVadModelConfig vad_cfg;
+@@ -505,7 +671,6 @@ int main(int argc, char **argv) {
+   float samples[BLOCK_SAMPLES];
+   float vad_samples[BLOCK_SAMPLES];
+   uint64_t fed = 0;
+-  uint64_t detections = 0;
+   int last_vad = -1;
+   uint64_t vad_buffer_samples = 0;
+   uint64_t exit_ms = monotonic_ms();
+@@ -610,60 +775,13 @@ int main(int argc, char **argv) {
+             ? (last_ts - first_ts) * 1000.0 + 80.0
+             : 0.0;
+         double max_gap_ms = max_gap_s * 1000.0;
+-        unsigned long long wake_dur_u64 = (unsigned long long)(wake_dur_ms + 0.5);
+-        unsigned long long max_gap_u64 = (unsigned long long)(max_gap_ms + 0.5);
+-
+         const struct KwEntry *kw = find_kw(kw_entries, kw_count, r->keyword);
+-        int check_wake_tier = kw && kw->token_count >= args.l2_min_tokens;
+-        int l2_passed = 0;
+-        uint64_t l2_ms = 0;
+-        const char *tier = NULL;
+-        if (check_wake_tier) {
+-          int dur_ok = wake_dur_ms >= (double)args.min_wake_ms &&
+-                       wake_dur_ms <= (double)args.max_wake_ms &&
+-                       max_gap_ms <= (double)args.max_token_gap_ms;
+-          if (l2_enabled && dur_ok) {
+-            uint64_t l2_t0 = monotonic_ms();
+-            l2_passed = run_l2_slice_verify(spotter, kw, args.l2_score,
+-                                            args.l2_threshold, wake_dur_ms);
+-            l2_ms = monotonic_ms() - l2_t0;
+-            tier = (dur_ok && l2_passed) ? "real" : "suspect";
+-          } else {
+-            // Frame-duration + token-gap acoustic check without duplicating
+-            // the same 3.3M Zipformer encoder (~480 ms single-core penalty).
+-            l2_passed = dur_ok;
+-            tier = dur_ok ? "real" : "suspect";
+-          }
+-        }
+-
+-        // Device-side freshness: how stale the newest audio was when the model
+-        // produced this result. Not the model's algorithmic delay (that is not
+-        // observable here — see the note at the top of this file).
+-        double fed_ms = (double)fed * 1000.0 / (double)SAMPLE_RATE;
+-        double lag_ms = (double)(monotonic_ms() - last_feed_ms);
+-        detections++;
+-        fputs("{\"event\":\"keyword\",\"keyword\":", stdout);
+-        print_json_str(r->keyword);
+-        printf(",\"fed_samples\":%llu,"
+-               "\"fed_ms\":%.0f,\"last_token_s\":%.3f,\"lag_ms\":%.0f,"
+-               "\"wake_dur_ms\":%llu,\"max_gap_ms\":%llu",
+-               (unsigned long long)fed, fed_ms, last_ts, lag_ms,
+-               wake_dur_u64, max_gap_u64);
+-        if (tier) {
+-          printf(",\"tier\":\"%s\",\"l2_passed\":%s,\"l2_ms\":%llu",
+-                 tier, l2_passed ? "true" : "false", (unsigned long long)l2_ms);
+-        }
+-        printf(",\"wall_ms\":%llu,\"n\":%llu}\n",
+-               (unsigned long long)monotonic_ms(), (unsigned long long)detections);
+-        fflush(stdout);
+-        if (tier) {
+-          fprintf(stderr,
+-                  "[kws] HIT %s (fed=%.2fs lag=%.0fms tier=%s dur=%llums gap=%llums l2=%s %llums)\n",
+-                  r->keyword, fed_ms / 1000.0, lag_ms, tier, wake_dur_u64,
+-                  max_gap_u64, l2_passed ? "pass" : "fail", (unsigned long long)l2_ms);
++        if (async && kw && kw->token_count >= args.l2_min_tokens) {
++          submit_review(&review, kw, fed, last_feed_ms, last_ts, wake_dur_ms, max_gap_ms);
+         } else {
+-          fprintf(stderr, "[kws] HIT %s (fed=%.2fs lag=%.0fms dur=%llums gap=%llums)\n",
+-                  r->keyword, fed_ms / 1000.0, lag_ms, wake_dur_u64, max_gap_u64);
++          verify_and_report(l2_enabled ? spotter : NULL, &args, kw, r->keyword,
++                            fed, last_feed_ms, last_ts, wake_dur_ms, max_gap_ms,
++                            NULL, 0, NULL, &detections);
+         }
+         // Reset so the same phrase can trigger again; the stream keeps its
+         // feature pipeline, the decoder state restarts.
+@@ -673,10 +791,21 @@ int main(int argc, char **argv) {
+     }
+   }
+-
++
++  const uint64_t input_ms = monotonic_ms() - exit_ms;
++  if (async) {
++    pthread_mutex_lock(&review.lock);
++    review.closed = 1;
++    atomic_store(&review.cancel, g_stop != 0);
++    pthread_cond_signal(&review.wake);
++    pthread_mutex_unlock(&review.lock);
++    pthread_join(review.thread, NULL);
++    SherpaOnnxDestroyKeywordSpotter(review.spotter);
++  }
+   printf("{\"event\":\"exit\",\"fed_samples\":%llu,\"detections\":%llu,"
+-         "\"uptime_ms\":%llu}\n",
++         "\"uptime_ms\":%llu,\"review_dropped\":%llu,\"input_ms\":%llu}\n",
+          (unsigned long long)fed, (unsigned long long)detections,
+-         (unsigned long long)(monotonic_ms() - exit_ms));
++         (unsigned long long)(monotonic_ms() - exit_ms),
++         (unsigned long long)review.dropped, (unsigned long long)input_ms);
+   fflush(stdout);
+   if (vad) SherpaOnnxDestroyVoiceActivityDetector(vad);
+   SherpaOnnxDestroyOnlineStream(stream);
