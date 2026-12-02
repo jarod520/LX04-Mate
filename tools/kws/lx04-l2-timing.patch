@@ -1,0 +1,12 @@
+diff --git a/driver.c b/driver.c
+--- a/driver.c
++++ b/driver.c
+@@ -622,7 +622,7 @@ int main(int argc, char **argv) {
+           int dur_ok = wake_dur_ms >= (double)args.min_wake_ms &&
+                        wake_dur_ms <= (double)args.max_wake_ms &&
+                        max_gap_ms <= (double)args.max_token_gap_ms;
+-          if (l2_enabled) {
++          if (l2_enabled && dur_ok) {
+             uint64_t l2_t0 = monotonic_ms();
+             l2_passed = run_l2_slice_verify(spotter, kw, args.l2_score,
+                                             args.l2_threshold, wake_dur_ms);
