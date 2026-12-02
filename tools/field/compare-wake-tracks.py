@@ -78,6 +78,7 @@ def score_marked_replay(path, frames, primary, reference):
         matched.update(track_matched)
     return {"keyword": keyword, "matched_attempts": sorted(matched),
             "missed_attempts": [number for number, _ in schedule if number not in matched],
+            "reference_kind": "capture_prompt_schedule",
             "response_window_ms": window_seconds * 1000, **tracks}
 
 
@@ -86,7 +87,7 @@ def main():
     parser.add_argument("primary", type=Path)
     parser.add_argument("reference", type=Path)
     parser.add_argument("--tolerance-ms", type=int, default=750, help="maximum cursor difference for matching the same keyword")
-    parser.add_argument("--prompts", type=Path, help="score against the ten-attempt capture manifest")
+    parser.add_argument("--prompts", type=Path, help="measure overlap with scheduled prompts, whose times are not speech annotations")
     args = parser.parse_args()
     if args.tolerance_ms < 0:
         parser.error("tolerance must be nonnegative")
