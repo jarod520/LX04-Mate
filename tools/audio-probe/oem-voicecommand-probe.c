@@ -36,12 +36,23 @@ int main(int argc, char **argv) {
     int (*init)(int, const char *, const char *) =
         (int (*)(int, const char *, const char *))dlsym(library, "wakeupTrainingInit_str");
     void *const *model = dlsym(library, "speakerModel4Train");
-    if (init == NULL || model == NULL) return 4;
+    int (*feed)(int16_t *) = (int (*)(int16_t *))dlsym(library, "wakeupTrainEndpointDetectionWrap");
+    const int *enrolled = dlsym(library, "MCCleanUtt4TrainingNum");
+    if (init == NULL || model == NULL || feed == NULL || enrolled == NULL) return 4;
     char directory[480];
     if (getcwd(directory, sizeof(directory) - 2) == NULL) return 5;
     strcat(directory, "/");
     const char *ubm = "/vendor/etc/voicecommand/training/ubmfile/";
     const int result = init(0, ubm, directory);
     printf("training_init=%d speaker_model=%s\n", result, *model ? "allocated" : "absent");
-    return result == 1 && *model ? 0 : 6;
+    if (result != 1 || *model == NULL) return 6;
+
+    // One call reads 160 signed samples in this build.
+    unsigned transitions = 0;
+    for (unsigned i = 0; i < 100; ++i) {
+        int16_t silence[160] = {0};
+        if (feed(silence) != 0) ++transitions;
+    }
+    printf("silent_frames=100 nonzero_returns=%u enrolled_utterances=%d\n", transitions, *enrolled);
+    return *enrolled == 0 ? 0 : 7;
 }
