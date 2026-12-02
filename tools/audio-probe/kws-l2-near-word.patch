@@ -1,0 +1,40 @@
+diff --git a/driver.c b/driver.c
+--- a/driver.c
++++ b/driver.c
+@@ -170 +170,4 @@ struct VerifiedTiming { double span_ms; double max_gap_ms; };
++static const char *g_contrast_label;
++static const char *g_contrast_tokens;
++
+ static int run_l2_slice_verify(const SherpaOnnxKeywordSpotter *spotter,
+@@ -175,5 +178,12 @@ static int run_l2_slice_verify(const SherpaOnnxKeywordSpotter *spotter,
+                                FILE *reference, uint64_t fed) {
+-  char l2_line[512];
++  char l2_line[1024];
+   snprintf(l2_line, sizeof(l2_line), "%s :%.2f #%.3f @%s\n",
+            kw->tokens, l2_score, l2_threshold, kw->label);
++  const int contrast = g_contrast_label && g_contrast_tokens &&
++                       strcmp(kw->label, g_contrast_label) == 0;
++  if (contrast) {
++    const size_t used = strlen(l2_line);
++    snprintf(l2_line + used, sizeof(l2_line) - used, "%s :%.2f #%.3f @__lx04_contrast__\n",
++             g_contrast_tokens, l2_score, l2_threshold);
++  }
+   const SherpaOnnxOnlineStream *l2 = SherpaOnnxCreateKeywordStreamWithKeywords(spotter, l2_line);
+@@ -212,2 +222,7 @@ static int run_l2_slice_verify(const SherpaOnnxKeywordSpotter *spotter,
+     const SherpaOnnxKeywordResult *lr = SherpaOnnxGetKeywordResult(spotter, l2);
++    if (contrast && lr && lr->keyword && strcmp(lr->keyword, "__lx04_contrast__") == 0) {
++      fprintf(stderr, "[kws] contrast matched at %llu\n", (unsigned long long)fed);
++      SherpaOnnxDestroyKeywordResult(lr);
++      break;
++    }
+     if (lr && lr->keyword && strcmp(lr->keyword, kw->label) == 0) {
+@@ -418 +433,9 @@ int main(int argc, char **argv) {
++  g_contrast_label = getenv("LX04_KWS_REPLAY_CONTRAST_LABEL");
++  g_contrast_tokens = getenv("LX04_KWS_REPLAY_CONTRAST_TOKENS");
++  if ((g_contrast_label || g_contrast_tokens) &&
++      (!g_contrast_label || !*g_contrast_label || !g_contrast_tokens || !*g_contrast_tokens ||
++       strlen(g_contrast_tokens) > 255 || strpbrk(g_contrast_tokens, "\r\n@:#"))) {
++    fprintf(stderr, "[kws] invalid replay contrast keyword\n");
++    return 2;
++  }
+   const char *reference_path = getenv("LX04_KWS_REPLAY_REFERENCE");
