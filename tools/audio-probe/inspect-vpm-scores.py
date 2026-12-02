@@ -12,6 +12,8 @@ from pathlib import Path
 # Observed on the clean stock wake phrase on firmware 1763530915.
 # Slot zero also dominated the clean out-of-vocabulary controls.
 STOCK_SEQUENCE = (1, 2, 3, 4, 5, 6, 1, 7)
+FRAME_SAMPLES = 160
+FRAME_MS = 10
 
 
 def score_batches(trace, trace_cursors=False):
@@ -42,7 +44,7 @@ def score_batches(trace, trace_cursors=False):
     return batches
 
 
-def timed_scores(identifier, rows, batches):
+def timed_scores(identifier, rows, batches, input_delay_samples=None):
     if len(rows) != len(batches) * 2:
         raise ValueError(f"session {identifier}: unexpected score row count for trace batches")
     stream = identifier >> 24
@@ -50,11 +52,15 @@ def timed_scores(identifier, rows, batches):
         if first != second:
             raise ValueError(f"session {identifier}, frame {start}: expected paired score rows")
         for frame in range(start, start + count):
-            yield {"stream": stream, "session_id": identifier, "decoder_frame": frame,
-                   "decoder_time_ms": frame * 10, "scores": first, **metadata}
+            record = {"stream": stream, "session_id": identifier, "decoder_frame": frame,
+                      "decoder_time_ms": frame * FRAME_MS, "scores": first, **metadata}
+            if input_delay_samples is not None:
+                input_frame = frame * FRAME_SAMPLES - input_delay_samples
+                record["input_pcm_frame"] = input_frame if input_frame >= 0 else None
+            yield record
 
 
-def inspect(directory, trace=None, dimensions=8, *, trace_cursors=False):
+def inspect(directory, trace=None, dimensions=8, *, trace_cursors=False, input_delay_samples=None):
     paths = sorted(directory.glob("ams_*.txt"))
     if not paths:
         raise ValueError(f"{directory}: no score files")
@@ -85,7 +91,8 @@ def inspect(directory, trace=None, dimensions=8, *, trace_cursors=False):
             tied_frames += scores.count(highest) > 1
             winners.append(scores.index(highest))
         if trace:
-            records.extend(timed_scores(identifier, rows, batches.pop(identifier, [])))
+            records.extend(timed_scores(identifier, rows, batches.pop(identifier, []),
+                                        input_delay_samples))
             continue
         if not winners:
             continue
@@ -129,13 +136,18 @@ def main():
                         help="use 256 with --trace for the relu3 diagnostic graph")
     parser.add_argument("--trace-cursors", action="store_true",
                         help="include SDK batch feature and waveform cursors with --trace")
+    parser.add_argument("--input-delay-samples", type=int,
+                        help="subtract a measured delay to add the input PCM frame index with --trace")
     args = parser.parse_args()
+    if args.input_delay_samples is not None and (not args.trace or args.input_delay_samples < 0):
+        parser.error("--input-delay-samples requires --trace and a non-negative delay")
     if args.trace_cursors and not args.trace:
         parser.error("--trace-cursors requires --trace")
     if args.dimensions != 8 and not args.trace:
         parser.error("--dimensions 256 requires --trace")
     try:
-        result = inspect(args.scores, args.trace, args.dimensions, trace_cursors=args.trace_cursors)
+        result = inspect(args.scores, args.trace, args.dimensions, trace_cursors=args.trace_cursors,
+                         input_delay_samples=args.input_delay_samples)
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
     if args.trace:
