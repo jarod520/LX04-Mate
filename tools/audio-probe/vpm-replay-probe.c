@@ -8,6 +8,8 @@
 #include <sys/prctl.h>
 #include <signal.h>
 #include <unistd.h>
+#include <time.h>
+#include <inttypes.h>
 
 static _Atomic unsigned calls, output_bytes, wake_callbacks, submitted_frames;
 static _Atomic unsigned wake_standard, wake_suspect;
@@ -43,6 +45,7 @@ int main(int argc, char **argv) {
     int live_fifo = 0;
     int drain_full = 0;
     int stream = 0;
+    int trace_feed = 0;
     unsigned pace_us = 20000;
     int custom_pace = 0;
     const char *config_dir = NULL;
@@ -55,6 +58,8 @@ int main(int argc, char **argv) {
             stream = 1;
         } else if (!drain_full && strcmp(argv[i], "--drain-full") == 0) {
             drain_full = 1;
+        } else if (!trace_feed && strcmp(argv[i], "--trace-feed") == 0) {
+            trace_feed = 1;
         } else if (!custom_pace && strcmp(argv[i], "--pace-us") == 0 && i + 1 < argc) {
             const char *value = argv[++i];
             char *end;
@@ -69,7 +74,7 @@ int main(int argc, char **argv) {
                    i + 1 < argc && argv[i + 1][0] && argv[i + 1][0] != '-') {
             config_dir = argv[++i];
         } else {
-            fprintf(stderr, "usage: %s [--stock-start] [--config-dir DIR] [--live-fifo | --stdio] [--drain-full] [--pace-us N]\n", argv[0]);
+            fprintf(stderr, "usage: %s [--stock-start] [--config-dir DIR] [--live-fifo | --stdio] [--drain-full] [--pace-us N] [--trace-feed]\n", argv[0]);
             return 1;
         }
     }
@@ -77,6 +82,10 @@ int main(int argc, char **argv) {
     if (stream && (!stock_start || live_fifo || drain_full)) return 1;
     if (custom_pace && (live_fifo || stream)) {
         fprintf(stderr, "--pace-us is only available for file replay\n");
+        return 1;
+    }
+    if (trace_feed && (live_fifo || stream)) {
+        fprintf(stderr, "--trace-feed is only available for file replay\n");
         return 1;
     }
     if (live_fifo) {
@@ -156,6 +165,12 @@ int main(int argc, char **argv) {
     while ((bytes = fread(frame, 1, sizeof(frame), in)) == sizeof(frame)) {
         // Publish the input cursor before feed, which may invoke callbacks synchronously.
         atomic_fetch_add(&submitted_frames, sizeof(frame) / (3 * sizeof(frame[0])));
+        if (trace_feed) {
+            struct timespec stamp;
+            if (clock_gettime(CLOCK_REALTIME, &stamp)) return 7;
+            fprintf(stderr, "feed realtime=%" PRId64 ".%09ld submitted_frames=%u\n",
+                    (int64_t)stamp.tv_sec, stamp.tv_nsec, atomic_load(&submitted_frames));
+        }
         feed(input);
         ++input_blocks;
         if (drain_full && input_blocks % 500 == 0) {
