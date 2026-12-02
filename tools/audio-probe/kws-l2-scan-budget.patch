@@ -1,0 +1,13 @@
+diff --git a/driver.c b/driver.c
+--- a/driver.c
++++ b/driver.c
+@@ -418,2 +418,4 @@ int main(int argc, char **argv) {
+   const char *reference_path = getenv("LX04_KWS_REPLAY_REFERENCE");
++  const char *skip_repair = getenv("LX04_KWS_REPLAY_SKIP_REPAIR");
++  int allow_repair = !skip_repair || strcmp(skip_repair, "1") != 0;
+   FILE *reference = reference_path ? fopen(reference_path, "rb") : NULL;
+@@ -666,3 +668,3 @@ int main(int argc, char **argv) {
+             // complete recent phrase. L2 must pass the normal timing limits.
+-            int repair = !dur_ok && wake_dur_ms >= args.min_wake_ms && wake_dur_ms <= 1800.0;
++            int repair = allow_repair && !dur_ok && wake_dur_ms >= args.min_wake_ms && wake_dur_ms <= 1800.0;
+             if (dur_ok || repair) {
