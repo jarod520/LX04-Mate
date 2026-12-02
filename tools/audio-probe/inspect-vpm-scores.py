@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Summarize the LX04 stock SDK's eight-column diagnostic score files."""
+"""Summarize LX04 stock scores or align diagnostic vectors to decoder time."""
 
 import argparse
 import json
@@ -46,7 +46,7 @@ def timed_scores(identifier, rows, batches):
                    "decoder_time_ms": frame * 10, "scores": first}
 
 
-def inspect(directory, trace=None):
+def inspect(directory, trace=None, dimensions=8):
     paths = sorted(directory.glob("ams_*.txt"))
     if not paths:
         raise ValueError(f"{directory}: no score files")
@@ -66,16 +66,19 @@ def inspect(directory, trace=None):
                 continue
             try:
                 scores = tuple(map(int, line.split()))
-                if len(scores) != 8:
+                if len(scores) != dimensions:
                     raise ValueError
             except ValueError as exc:
-                raise ValueError(f"{path}:{line_number}: expected eight integer scores") from exc
+                raise ValueError(f"{path}:{line_number}: expected {dimensions} integer scores") from exc
             rows.append(scores)
+            if trace:
+                continue
             highest = max(scores)
             tied_frames += scores.count(highest) > 1
             winners.append(scores.index(highest))
         if trace:
             records.extend(timed_scores(identifier, rows, batches.pop(identifier, [])))
+            continue
         if not winners:
             continue
         counts = Counter(winners)
@@ -94,10 +97,10 @@ def inspect(directory, trace=None):
         })
     if batches:
         raise ValueError(f"{directory}: missing score files for sessions {sorted(batches)}")
+    if trace and records:
+        return records
     if not streams:
         raise ValueError(f"{directory}: no score frames")
-    if trace:
-        return records
     return {
         "stock_sequence": STOCK_SEQUENCE,
         "streams": {stream: {
@@ -114,9 +117,13 @@ def main():
     parser.add_argument("scores", type=Path)
     parser.add_argument("--trace", type=Path,
                         help="decoder log from the same replay; emit timed JSONL instead of summary")
+    parser.add_argument("--dimensions", type=int, choices=(8, 256), default=8,
+                        help="use 256 with --trace for the relu3 diagnostic graph")
     args = parser.parse_args()
+    if args.dimensions != 8 and not args.trace:
+        parser.error("--dimensions 256 requires --trace")
     try:
-        result = inspect(args.scores, args.trace)
+        result = inspect(args.scores, args.trace, args.dimensions)
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
     if args.trace:
