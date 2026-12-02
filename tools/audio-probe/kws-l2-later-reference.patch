@@ -1,0 +1,134 @@
+diff --git a/driver.c b/driver.c
+index b197bdd..7ffe123 100644
+--- a/driver.c
++++ b/driver.c
+@@ -68,10 +68,12 @@ static void ring_push(const float *samples, const int16_t *paired, size_t n) {
+   g_ring_total += n;
+ }
+ 
+-static size_t ring_copy_tail(const float *ring, float *dst, size_t want) {
++static size_t ring_copy_tail(const float *ring, float *dst, size_t want, size_t skip) {
+   uint64_t avail = g_ring_total < RING_SAMPLES ? g_ring_total : RING_SAMPLES;
++  if (skip >= avail) return 0;
++  avail -= skip;
+   size_t n = want < (size_t)avail ? want : (size_t)avail;
+-  size_t start = (g_ring_pos + RING_SAMPLES - n) % RING_SAMPLES;
++  size_t start = (g_ring_pos + RING_SAMPLES - n - skip) % RING_SAMPLES;
+   if (start + n <= RING_SAMPLES) {
+     memcpy(dst, ring + start, n * sizeof(float));
+   } else {
+@@ -220,7 +222,7 @@ static int run_l2_slice_verify(const SherpaOnnxKeywordSpotter *spotter,
+     got = snapshot_count < want_samples ? snapshot_count : want_samples;
+     memcpy(g_l2_buf, snapshot + snapshot_count - got, got * sizeof(float));
+   } else {
+-    got = ring_copy_tail(g_ring, g_l2_buf, want_samples);
++    got = ring_copy_tail(g_ring, g_l2_buf, want_samples, 0);
+   }
+   memset(g_l2_buf + got, 0, L2_TAIL_PAD_SAMPLES * sizeof(float));
+ 
+@@ -448,12 +450,13 @@ struct ReviewQueue {
+   const struct Args *args;
+   const SherpaOnnxKeywordSpotter *spotter;
+   FILE *reference;
+-  int allow_repair, paired_input;
++  int allow_repair, paired_input, later_reference;
+   struct ReviewJob {
+     const struct KwEntry *keyword;
+     uint64_t fed, feed_time;
+     double last_token, duration, max_gap;
+     size_t sample_count;
++    int ready;
+     float samples[RING_SAMPLES];
+     float reference_samples[RING_SAMPLES];
+   } jobs[REVIEW_QUEUE_DEPTH];
+@@ -568,7 +571,7 @@ static void *review_loop(void *arg) {
+   struct ReviewQueue *review = arg;
+   pthread_mutex_lock(&review->mutex);
+   for (;;) {
+-    while (!review->count && !review->done) {
++    while ((!review->count || !review->jobs[review->head].ready) && !review->done) {
+       pthread_cond_wait(&review->readable, &review->mutex);
+     }
+     if (review->cancel || !review->count) break;
+@@ -596,6 +599,30 @@ static void *review_loop(void *arg) {
+   return NULL;
+ }
+ 
++#define REFERENCE_LOOKAHEAD_FRAMES 2048u
++
++// Only the input thread reads the rings. The worker can start once both
++// snapshots belong to its queue slot.
++static void complete_reference_windows(struct ReviewQueue *review) {
++  pthread_mutex_lock(&review->mutex);
++  for (unsigned i = 0; i < review->count; ++i) {
++    struct ReviewJob *job = &review->jobs[(review->head + i) % REVIEW_QUEUE_DEPTH];
++    const uint64_t end = job->fed + REFERENCE_LOOKAHEAD_FRAMES;
++    if (job->ready || g_ring_total < end) continue;
++    const size_t skip = (size_t)(g_ring_total - end);
++    const size_t available = ring_copy_tail(g_reference_ring, job->reference_samples,
++                                            job->sample_count, skip);
++    if (available < job->sample_count) {
++      const size_t gap = job->sample_count - available;
++      memmove(job->reference_samples + gap, job->reference_samples, available * sizeof(float));
++      memset(job->reference_samples, 0, gap * sizeof(float));
++    }
++    job->ready = 1;
++    pthread_cond_signal(&review->readable);
++  }
++  pthread_mutex_unlock(&review->mutex);
++}
++
+ static void queue_review(struct ReviewQueue *review, const struct KwEntry *kw,
+                          uint64_t fed, uint64_t feed_time, double last_token,
+                          double duration, double max_gap) {
+@@ -611,9 +638,10 @@ static void queue_review(struct ReviewQueue *review, const struct KwEntry *kw,
+     job->last_token = last_token;
+     job->duration = duration;
+     job->max_gap = max_gap;
+-    job->sample_count = ring_copy_tail(g_ring, job->samples, RING_SAMPLES);
++    job->sample_count = ring_copy_tail(g_ring, job->samples, RING_SAMPLES, 0);
+     if (review->paired_input)
+-      ring_copy_tail(g_reference_ring, job->reference_samples, job->sample_count);
++      ring_copy_tail(g_reference_ring, job->reference_samples, job->sample_count, 0);
++    job->ready = !review->later_reference;
+     review->count++;
+     pthread_cond_signal(&review->readable);
+   }
+@@ -675,6 +703,13 @@ int main(int argc, char **argv) {
+     if (reference) fclose(reference);
+     return 2;
+   }
++  const char *later_mode = getenv("LX04_KWS_REPLAY_LATER_REFERENCE");
++  const int later_reference = later_mode && strcmp(later_mode, "1") == 0;
++  if (later_reference && !paired_input) {
++    fprintf(stderr, "[kws] later reference requires paired input\n");
++    if (reference) fclose(reference);
++    return 2;
++  }
+   const char *age_text = getenv("LX04_KWS_REPLAY_REVIEW_MAX_AGE_MS");
+   uint64_t max_review_age_ms = 0;
+   if (age_text) {
+@@ -779,6 +814,7 @@ int main(int argc, char **argv) {
+     review.max_age_ms = max_review_age_ms;
+     review.reference = reference;
+     review.paired_input = paired_input;
++    review.later_reference = later_reference;
+     review.allow_repair = allow_repair;
+     review.spotter = SherpaOnnxCreateKeywordSpotter(&config);
+     if (!review.spotter || pthread_create(&review.thread, NULL, review_loop, &review) != 0) {
+@@ -873,6 +909,7 @@ int main(int argc, char **argv) {
+     size_t nsamp = got / frame_bytes;
+     for (size_t i = 0; i < nsamp; i++) samples[i] = (float)block[i * stride] / 32768.0f;
+     ring_push(samples, paired_input ? block : NULL, nsamp);
++    if (later_reference) complete_reference_windows(&review);
+     if (vad) {
+       for (size_t i = 0; i < nsamp; i++) {
+         float x = samples[i] * args.vad_gain;
+@@ -951,6 +988,7 @@ int main(int argc, char **argv) {
+   uint64_t input_ms = monotonic_ms() - exit_ms;
+   if (async_review) {
+     pthread_mutex_lock(&review.mutex);
++    // At EOF a pending job uses its original, already captured reference.
+     review.done = 1;
+     review.cancel = g_stop;
+     pthread_cond_signal(&review.readable);
