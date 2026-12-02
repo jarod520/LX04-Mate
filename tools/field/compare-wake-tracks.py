@@ -82,12 +82,64 @@ def score_marked_replay(path, frames, primary, reference):
             "response_window_ms": window_seconds * 1000, **tracks}
 
 
+def score_reviewed_replay(path, frames, primary, reference):
+    manifest = json.loads(path.read_text(encoding="utf-8-sig"))
+    keyword = manifest["keyword"]
+    windows = manifest["windows"]
+    tail_ms = manifest.get("response_tail_ms", 400)
+    if (manifest["sample_rate"] != RATE or manifest["frames"] != frames
+            or not isinstance(keyword, str) or not keyword.strip()
+            or type(tail_ms) is not int or not 0 <= tail_ms <= 6000):
+        raise ValueError(f"{path}: invalid reviewed capture metadata")
+    previous_end = 0
+    ranges = []
+    for index, window in enumerate(windows, 1):
+        start, end = window["start_frame"], window["end_frame"]
+        kind = window["kind"]
+        if (type(start) is not int or type(end) is not int
+                or not previous_end <= start < end <= frames
+                or kind not in ("speech", "background")):
+            raise ValueError(f"{path}: invalid reviewed window {index}")
+        previous_end = end
+        ranges.append((start, end, kind))
+    speech_ids = [i for i, (_, _, kind) in enumerate(ranges, 1) if kind == "speech"]
+    tail_frames = tail_ms * RATE // 1000
+    results = {}
+    for name, hits in (("primary", primary), ("reference", reference)):
+        matched, duplicates, background, unreviewed = set(), [], [], []
+        other_keywords = []
+        for hit in hits:
+            if hit["keyword"] != keyword:
+                other_keywords.append(hit)
+                continue
+            cursor = hit["fed_samples"]
+            for index, (start, end, kind) in enumerate(ranges, 1):
+                next_start = ranges[index][0] if index < len(ranges) else frames + 1
+                if kind == "speech" and start <= cursor < min(end + tail_frames, next_start):
+                    if index in matched:
+                        duplicates.append(hit)
+                    matched.add(index)
+                    break
+                if kind == "background" and start <= cursor < end:
+                    background.append(hit)
+                    break
+            else:
+                unreviewed.append(hit)
+        results[name] = {"matched_windows": sorted(matched),
+                         "missed_windows": [i for i in speech_ids if i not in matched],
+                         "duplicate_hits": duplicates, "background_hits": background,
+                         "unreviewed_hits": unreviewed, "other_keywords": other_keywords}
+    return {"keyword": keyword, "reference_kind": "reviewed_audio_windows",
+            "speech_windows": speech_ids, "response_tail_ms": tail_ms, **results}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("primary", type=Path)
     parser.add_argument("reference", type=Path)
     parser.add_argument("--tolerance-ms", type=int, default=750, help="maximum cursor difference for matching the same keyword")
     parser.add_argument("--prompts", type=Path, help="measure overlap with scheduled prompts, whose times are not speech annotations")
+    parser.add_argument("--reviewed", type=Path, help="score independently reviewed speech and background windows")
     args = parser.parse_args()
     if args.tolerance_ms < 0:
         parser.error("tolerance must be nonnegative")
@@ -98,6 +150,7 @@ def main():
             raise ValueError("replays must cover the same number of audio frames")
         matches = compare(primary, reference, args.tolerance_ms * RATE // 1000)
         marked = score_marked_replay(args.prompts, frames, primary, reference) if args.prompts else None
+        reviewed = score_reviewed_replay(args.reviewed, frames, primary, reference) if args.reviewed else None
     except (OSError, KeyError, TypeError, ValueError) as error:
         parser.error(str(error))
     report = {"frames": frames, "tolerance_ms": args.tolerance_ms,
@@ -105,6 +158,8 @@ def main():
               "accepted_positions": sum(len(group) for group in matches.values()), **matches}
     if marked is not None:
         report["marked_replay"] = marked
+    if reviewed is not None:
+        report["reviewed_replay"] = reviewed
     print(json.dumps(report, ensure_ascii=False, indent=2))
 
 
