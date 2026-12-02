@@ -14,13 +14,14 @@ from pathlib import Path
 STOCK_SEQUENCE = (1, 2, 3, 4, 5, 6, 1, 7)
 
 
-def score_batches(trace):
+def score_batches(trace, trace_cursors=False):
     starts = {}
     batches = defaultdict(list)
     events = re.compile(r"decodermain\.cpp:\d+\]\[(\d+)\]"
-                        r"(AC_score seg_start = |ACScore_BatchEval:)(\d+)")
+                        r"(AC_score seg_start = |ACScore_BatchEval:)(\d+)([^\r\n]*)")
+    cursors = re.compile(r"\bfeatFrame:(\d+),wavFrame:(\d+)\b")
     for match in events.finditer(trace.read_text(encoding="utf-8", errors="replace")):
-        identifier, event, value = match.groups()
+        identifier, event, value, suffix = match.groups()
         identifier, value = int(identifier), int(value)
         if event.startswith("AC_score "):
             starts[identifier] = value
@@ -28,7 +29,14 @@ def score_batches(trace):
         start = starts.pop(identifier, None)
         if start is None or value not in (1, 2):
             raise ValueError(f"{trace}: unsupported score batch for session {identifier}")
-        batches[identifier].append((start, value))
+        metadata = {}
+        if trace_cursors:
+            cursor_match = cursors.search(suffix)
+            if not cursor_match:
+                raise ValueError(f"{trace}: missing trace cursors for session {identifier}, frame {start}")
+            feat_frame, wav_frame = map(int, cursor_match.groups())
+            metadata = {"batch_feature_cursor_frame": feat_frame, "batch_wave_cursor_frame": wav_frame}
+        batches[identifier].append((start, value, metadata))
     if not batches:
         raise ValueError(f"{trace}: no acoustic score batch records")
     return batches
@@ -38,21 +46,21 @@ def timed_scores(identifier, rows, batches):
     if len(rows) != len(batches) * 2:
         raise ValueError(f"session {identifier}: unexpected score row count for trace batches")
     stream = identifier >> 24
-    for (start, count), first, second in zip(batches, rows[::2], rows[1::2]):
+    for (start, count, metadata), first, second in zip(batches, rows[::2], rows[1::2]):
         if first != second:
             raise ValueError(f"session {identifier}, frame {start}: expected paired score rows")
         for frame in range(start, start + count):
             yield {"stream": stream, "session_id": identifier, "decoder_frame": frame,
-                   "decoder_time_ms": frame * 10, "scores": first}
+                   "decoder_time_ms": frame * 10, "scores": first, **metadata}
 
 
-def inspect(directory, trace=None, dimensions=8):
+def inspect(directory, trace=None, dimensions=8, *, trace_cursors=False):
     paths = sorted(directory.glob("ams_*.txt"))
     if not paths:
         raise ValueError(f"{directory}: no score files")
     streams = {}
     records = []
-    batches = score_batches(trace) if trace else {}
+    batches = score_batches(trace, trace_cursors) if trace else {}
     for path in paths:
         try:
             identifier = int(path.stem.removeprefix("ams_"))
@@ -119,11 +127,15 @@ def main():
                         help="decoder log from the same replay; emit timed JSONL instead of summary")
     parser.add_argument("--dimensions", type=int, choices=(8, 256), default=8,
                         help="use 256 with --trace for the relu3 diagnostic graph")
+    parser.add_argument("--trace-cursors", action="store_true",
+                        help="include SDK batch feature and waveform cursors with --trace")
     args = parser.parse_args()
+    if args.trace_cursors and not args.trace:
+        parser.error("--trace-cursors requires --trace")
     if args.dimensions != 8 and not args.trace:
         parser.error("--dimensions 256 requires --trace")
     try:
-        result = inspect(args.scores, args.trace, args.dimensions)
+        result = inspect(args.scores, args.trace, args.dimensions, trace_cursors=args.trace_cursors)
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
     if args.trace:
