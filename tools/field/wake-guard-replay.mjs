@@ -60,6 +60,16 @@ async function replay(speechBlocks, louderBlocks = 0) {
     send({ type: 'keyword', device, ts: Date.now(), seq: ++seq, keyword: '你好高达',
         fed_ms: speechBlocks * blockMs, rms_dbfs: -64, lag_ms: 40, kws_tier: 'real',
         wake_dur_ms: 827, max_gap_ms: 120, l2_passed: true });
+    // Wait for the decision before feeding the quiet tail. The gateway can
+    // process the tail while keyword dispatch is still waiting to run.
+    let decision;
+    for (let attempt = 0; attempt < 30 && !decision; attempt++) {
+        const rows = (await get('voice/log')).events;
+        decision = rows.find(event => event.device === device && !previous.has(event.seq) &&
+            ['keyword_wake', 'kws_suspect_wake_dropped'].includes(event.kind));
+        if (!decision) await delay(50);
+    }
+    assert(decision, 'Core did not record a keyword decision before the quiet tail');
     await feed(15, false);
     const rows = (await get('voice/log')).events
         .filter(event => event.device === device && !previous.has(event.seq));
