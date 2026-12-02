@@ -1,5 +1,6 @@
 #include <dlfcn.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <stdio.h>
 #include <stdatomic.h>
 #include <string.h>
@@ -42,6 +43,8 @@ int main(int argc, char **argv) {
     int live_fifo = 0;
     int drain_full = 0;
     int stream = 0;
+    unsigned pace_us = 20000;
+    int custom_pace = 0;
     const char *config_dir = NULL;
     for (int i = 1; i < argc; ++i) {
         if (!stock_start && strcmp(argv[i], "--stock-start") == 0) {
@@ -52,16 +55,30 @@ int main(int argc, char **argv) {
             stream = 1;
         } else if (!drain_full && strcmp(argv[i], "--drain-full") == 0) {
             drain_full = 1;
+        } else if (!custom_pace && strcmp(argv[i], "--pace-us") == 0 && i + 1 < argc) {
+            const char *value = argv[++i];
+            char *end;
+            const unsigned long parsed = strtoul(value, &end, 10);
+            if (*value < '0' || *value > '9' || *end || parsed < 20000 || parsed > 100000) {
+                fprintf(stderr, "--pace-us requires 20000 to 100000 microseconds\n");
+                return 1;
+            }
+            pace_us = (unsigned)parsed;
+            custom_pace = 1;
         } else if (!config_dir && strcmp(argv[i], "--config-dir") == 0 &&
                    i + 1 < argc && argv[i + 1][0] && argv[i + 1][0] != '-') {
             config_dir = argv[++i];
         } else {
-            fprintf(stderr, "usage: %s [--stock-start] [--config-dir DIR] [--live-fifo | --stdio] [--drain-full]\n", argv[0]);
+            fprintf(stderr, "usage: %s [--stock-start] [--config-dir DIR] [--live-fifo | --stdio] [--drain-full] [--pace-us N]\n", argv[0]);
             return 1;
         }
     }
     if (!config_dir) config_dir = "/vendor/etc/hrsc";
     if (stream && (!stock_start || live_fifo || drain_full)) return 1;
+    if (custom_pace && (live_fifo || stream)) {
+        fprintf(stderr, "--pace-us is only available for file replay\n");
+        return 1;
+    }
     if (live_fifo) {
         struct stat input_stat, output_stat;
         if (lstat("record.pcm", &input_stat) || !S_ISFIFO(input_stat.st_mode) ||
@@ -145,7 +162,7 @@ int main(int argc, char **argv) {
             fprintf(stderr, "checkpoint submitted=%u emitted=%u\n",
                     atomic_load(&submitted_frames), atomic_load(&output_bytes) / 2);
         }
-        if (!live_fifo && !stream) usleep(20000);
+        if (!live_fifo && !stream) usleep(pace_us);
     }
     const int input_ok = bytes == 0 && !ferror(in) && input_blocks > 0;
     fclose(in);
