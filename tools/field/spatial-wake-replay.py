@@ -88,7 +88,14 @@ def filtered(microphones, weight):
     return reconstruct(mid - weight * side, len(microphones))
 
 
-def prepare_field_tracks(mics, vpm, control, output):
+def limit_peaks(signal, knee):
+    magnitude = np.abs(signal)
+    headroom = 32760 - knee
+    excess = np.maximum(magnitude - knee, 0)
+    return np.sign(signal) * (np.minimum(magnitude, knee) - headroom * np.expm1(-excess / headroom))
+
+
+def prepare_field_tracks(mics, vpm, control, output, gain_scale, limiter_knee):
     if len(mics) != len(vpm) or len(mics) < 20 * RATE:
         raise ValueError("field capture and VPM track must have the same length and 20 seconds of TV-only pre-roll")
     weight = fit_weights(mics[2 * RATE:12 * RATE])["soft"]
@@ -97,14 +104,17 @@ def prepare_field_tracks(mics, vpm, control, output):
     target_rms = rms(vpm[held_tv])
     if target_rms == 0 or any(rms(track[held_tv]) == 0 for track in mono.values()):
         raise ValueError("field TV-only calibration window is silent")
-    gains = {name: target_rms / rms(track[held_tv]) for name, track in mono.items()}
+    gains = {name: gain_scale * target_rms / rms(track[held_tv]) for name, track in mono.items()}
     batches = {"field": mono}
     if control is not None:
         batches["control"] = {"mean": control.mean(axis=1), "soft": filtered(control, weight)}
     output.mkdir()
     for name, tracks in batches.items():
         for kind, track in tracks.items():
-            scaled = np.rint(track * gains[kind])
+            scaled = track * gains[kind]
+            if limiter_knee is not None:
+                scaled = limit_peaks(scaled, limiter_knee)
+            scaled = np.rint(scaled)
             clipped = np.count_nonzero((scaled < -32768) | (scaled > 32767))
             write_pcm(output / f"{name}-{kind}.pcm", np.clip(scaled, -32768, 32767))
             print(f"{name}-{kind} samples={len(track)} gain={gains[kind]:.6f} clipped={clipped}")
@@ -122,6 +132,8 @@ def main():
     parser.add_argument("--delay-sum", action="store_true", help="also reproduce the xiaoai-doubao two-mic comparison")
     parser.add_argument("--field-vpm", type=Path, help="matched VPM mono track for a capture with 20 seconds of TV-only pre-roll")
     parser.add_argument("--control", type=Path, help="separate three-channel control capture to process with the same field filter and gain")
+    parser.add_argument("--field-gain-scale", type=float, help="fraction of the matched TV RMS gain in field mode")
+    parser.add_argument("--field-limiter-knee", type=int, help="start soft peak compression at this S16 amplitude in field mode")
     args = parser.parse_args()
     if args.field_vpm:
         if args.wake_fixture or args.delay_sum:
@@ -129,9 +141,15 @@ def main():
         mics = read_pcm(args.capture, 3)[:, :2]
         vpm = read_pcm(args.field_vpm, 1)[:, 0]
         control = read_pcm(args.control, 3)[:, :2] if args.control else None
-        prepare_field_tracks(mics, vpm, control, args.output_directory)
+        gain_scale = 1.0 if args.field_gain_scale is None else args.field_gain_scale
+        if not 0 < gain_scale <= 1:
+            parser.error("--field-gain-scale must be greater than 0 and at most 1")
+        if args.field_limiter_knee is not None and not 0 < args.field_limiter_knee < 32760:
+            parser.error("--field-limiter-knee must be between 1 and 32759")
+        prepare_field_tracks(mics, vpm, control, args.output_directory, gain_scale, args.field_limiter_knee)
         return
-    if args.wake_fixture is None or args.control:
+    if (args.wake_fixture is None or args.control or args.field_gain_scale is not None
+            or args.field_limiter_knee is not None):
         parser.error("supply a wake fixture or use --field-vpm [--control PCM]")
     mics = read_pcm(args.capture, 3)[:, :2]
     voice = read_pcm(args.wake_fixture, 1)[:, 0]
