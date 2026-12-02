@@ -1,0 +1,78 @@
+diff --git a/driver.c b/driver.c
+index d98e045..92653ae 100644
+--- a/driver.c
++++ b/driver.c
+@@ -165,10 +165,13 @@ static const struct KwEntry *find_kw(const struct KwEntry *entries, int n, const
+   return NULL;
+ }
+
++struct VerifiedTiming { double span_ms; double max_gap_ms; };
++
+ static int run_l2_slice_verify(const SherpaOnnxKeywordSpotter *spotter,
+                                const struct KwEntry *kw,
+                                float l2_score, float l2_threshold,
+-                               double wake_dur_ms) {
++                               double wake_dur_ms, int require_timing,
++                               int min_ms, int max_ms, int max_gap_ms, struct VerifiedTiming *timing) {
+   char l2_line[512];
+   snprintf(l2_line, sizeof(l2_line), "%s :%.2f #%.3f @%s\n",
+            kw->tokens, l2_score, l2_threshold, kw->label);
+@@ -194,9 +197,24 @@ static int run_l2_slice_verify(const SherpaOnnxKeywordSpotter *spotter,
+     SherpaOnnxDecodeKeywordStream(spotter, l2);
+     const SherpaOnnxKeywordResult *lr = SherpaOnnxGetKeywordResult(spotter, l2);
+     if (lr && lr->keyword && strcmp(lr->keyword, kw->label) == 0) {
+-      matched = 1;
++      matched = !require_timing;
++      if (require_timing && lr->count > 0 && lr->timestamps) {
++        double span_ms = (lr->timestamps[lr->count - 1] - lr->timestamps[0]) * 1000.0 + 80.0;
++        double largest_gap_ms = 0.0;
++        matched = span_ms >= min_ms && span_ms <= max_ms;
++        for (int32_t i = 1; i < lr->count && matched; i++) {
++          double gap_ms = (lr->timestamps[i] - lr->timestamps[i - 1]) * 1000.0;
++          matched = gap_ms >= 0.0 && gap_ms <= max_gap_ms;
++          if (gap_ms > largest_gap_ms) largest_gap_ms = gap_ms;
++        }
++        if (matched) {
++          timing->span_ms = span_ms;
++          timing->max_gap_ms = largest_gap_ms;
++        }
++      }
+       SherpaOnnxDestroyKeywordResult(lr);
+-      break;
++      if (matched) break;
++      continue;
+     }
+     SherpaOnnxDestroyKeywordResult(lr);
+   }
+@@ -622,12 +640,25 @@ int main(int argc, char **argv) {
+           int dur_ok = wake_dur_ms >= (double)args.min_wake_ms &&
+                        wake_dur_ms <= (double)args.max_wake_ms &&
+                        max_gap_ms <= (double)args.max_token_gap_ms;
+-          if (l2_enabled && dur_ok) {
+-            uint64_t l2_t0 = monotonic_ms();
+-            l2_passed = run_l2_slice_verify(spotter, kw, args.l2_score,
+-                                            args.l2_threshold, wake_dur_ms);
+-            l2_ms = monotonic_ms() - l2_t0;
+-            tier = (dur_ok && l2_passed) ? "real" : "suspect";
++          if (l2_enabled) {
++            // Re-segment only long/gapped candidates that could contain a
++            // complete recent phrase. L2 must pass the normal timing limits.
++            int repair = !dur_ok && wake_dur_ms >= args.min_wake_ms && wake_dur_ms <= 1800.0;
++            if (dur_ok || repair) {
++              struct VerifiedTiming timing = {0};
++              uint64_t l2_t0 = monotonic_ms();
++              l2_passed = run_l2_slice_verify(spotter, kw, args.l2_score,
++                                              args.l2_threshold, wake_dur_ms,
++                                              repair, args.min_wake_ms,
++                                              args.max_wake_ms, args.max_token_gap_ms,
++                                              &timing);
++              l2_ms = monotonic_ms() - l2_t0;
++              if (repair && l2_passed) {
++                wake_dur_u64 = (unsigned long long)(timing.span_ms + 0.5);
++                max_gap_u64 = (unsigned long long)(timing.max_gap_ms + 0.5);
++              }
++            }
++            tier = l2_passed ? "real" : "suspect";
+           } else {
+             // Frame-duration + token-gap acoustic check without duplicating
+             // the same 3.3M Zipformer encoder (~480 ms single-core penalty).
