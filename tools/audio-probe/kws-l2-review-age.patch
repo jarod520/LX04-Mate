@@ -1,0 +1,90 @@
+diff --git a/driver.c b/driver.c
+--- a/driver.c
++++ b/driver.c
+@@ -442,2 +442,4 @@ struct ReviewQueue {
+   uint64_t discarded;
++  uint64_t expired_before, expired_after;
++  uint64_t max_age_ms;
+   uint64_t detections;
+@@ -457,2 +459,2 @@ struct ReviewQueue {
+-static void verify_and_emit(const SherpaOnnxKeywordSpotter *spotter,
++static int verify_and_emit(const SherpaOnnxKeywordSpotter *spotter,
+                             const struct Args *args, int l2_enabled, int allow_repair,
+@@ -462,3 +464,3 @@ static void verify_and_emit(const SherpaOnnxKeywordSpotter *spotter,
+                             const float *snapshot, size_t snapshot_count,
+-                            uint64_t *detections) {
++                            uint64_t *detections, uint64_t deadline_ms) {
+   unsigned long long wake_dur_u64 = (unsigned long long)(wake_dur_ms + 0.5);
+@@ -524,2 +526,7 @@ static void verify_and_emit(const SherpaOnnxKeywordSpotter *spotter,
+   double lag_ms = (double)(monotonic_ms() - last_feed_ms);
++  if (deadline_ms && monotonic_ms() >= deadline_ms) {
++    fprintf(stderr, "[kws] review expired after decode sample=%llu tier=%s lag=%.0fms\n",
++            (unsigned long long)fed, tier ? tier : "unverified", lag_ms);
++    return 1;
++  }
+   ++*detections;
+@@ -550,2 +557,3 @@ static void verify_and_emit(const SherpaOnnxKeywordSpotter *spotter,
+   }
++  return 0;
+ }
+@@ -563,6 +571,13 @@ static void *review_loop(void *arg) {
+     pthread_mutex_unlock(&review->mutex);
+-    verify_and_emit(review->spotter, review->args, 1, review->allow_repair,
+-                    review->reference, job->keyword, job->keyword->label, job->fed,
+-                    job->feed_time, job->last_token, job->duration, job->max_gap,
+-                    job->samples, job->sample_count, &review->detections);
++    uint64_t deadline = review->max_age_ms ? job->feed_time + review->max_age_ms : 0;
++    if (deadline && monotonic_ms() >= deadline) {
++      ++review->expired_before;
++      fprintf(stderr, "[kws] review expired in queue sample=%llu\n", (unsigned long long)job->fed);
++    } else {
++      review->expired_after += verify_and_emit(
++          review->spotter, review->args, 1, review->allow_repair,
++          review->reference, job->keyword, job->keyword->label, job->fed,
++          job->feed_time, job->last_token, job->duration, job->max_gap,
++          job->samples, job->sample_count, &review->detections, deadline);
++    }
+     pthread_mutex_lock(&review->mutex);
+@@ -646,2 +661,16 @@ int main(int argc, char **argv) {
+   const int async_review = l2_enabled && async_mode && strcmp(async_mode, "1") == 0;
++  const char *age_text = getenv("LX04_KWS_REPLAY_REVIEW_MAX_AGE_MS");
++  uint64_t max_review_age_ms = 0;
++  if (age_text) {
++    char *end;
++    errno = 0;
++    unsigned long age = strtoul(age_text, &end, 10);
++    if (!async_review || !args.pace || *age_text < '0' || *age_text > '9' ||
++        *end || errno || age > 60000) {
++      fprintf(stderr, "[kws] review age requires paced async replay and an integer from 0 to 60000 ms\n");
++      if (reference) fclose(reference);
++      return 2;
++    }
++    max_review_age_ms = (uint64_t)age;
++  }
+   if (l2_enabled && kw_count <= 0) {
+@@ -733,2 +762,3 @@ int main(int argc, char **argv) {
+     review.args = &args;
++    review.max_age_ms = max_review_age_ms;
+     review.reference = reference;
+@@ -874,3 +904,4 @@ int main(int argc, char **argv) {
+         if (async_review && kw) {
+-          queue_review(&review, kw, fed, last_feed_ms, last_ts, wake_dur_ms, max_gap_ms);
++          uint64_t feed_time = max_review_age_ms ? pace_start + fed * 1000 / SAMPLE_RATE : last_feed_ms;
++          queue_review(&review, kw, fed, feed_time, last_ts, wake_dur_ms, max_gap_ms);
+         } else if (async_review) {
+@@ -883,3 +914,3 @@ int main(int argc, char **argv) {
+                           r->keyword, fed, last_feed_ms, last_ts, wake_dur_ms, max_gap_ms,
+-                          NULL, 0, &detections);
++                          NULL, 0, &detections, 0);
+         }
+@@ -905,6 +936,8 @@ int main(int argc, char **argv) {
+   printf("{\"event\":\"exit\",\"fed_samples\":%llu,\"detections\":%llu,"
+-         "\"input_ms\":%llu,\"review_dropped\":%llu,\"uptime_ms\":%llu}\n",
++         "\"input_ms\":%llu,\"review_dropped\":%llu,\"uptime_ms\":%llu,"
++         "\"review_expired_before\":%llu,\"review_expired_after\":%llu}\n",
+          (unsigned long long)fed, (unsigned long long)detections,
+          (unsigned long long)input_ms, (unsigned long long)review.discarded,
+-         (unsigned long long)(monotonic_ms() - exit_ms));
++         (unsigned long long)(monotonic_ms() - exit_ms),
++         (unsigned long long)review.expired_before, (unsigned long long)review.expired_after);
+   fflush(stdout);
