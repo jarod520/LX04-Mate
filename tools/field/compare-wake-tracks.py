@@ -129,8 +129,12 @@ def score_reviewed_replay(path, frames, primary, reference):
                          "missed_windows": [i for i in speech_ids if i not in matched],
                          "duplicate_hits": duplicates, "background_hits": background,
                          "unreviewed_hits": unreviewed, "other_keywords": other_keywords}
+    primary_windows = set(results["primary"]["matched_windows"])
+    reference_windows = set(results["reference"]["matched_windows"])
     return {"keyword": keyword, "reference_kind": "reviewed_audio_windows",
-            "speech_windows": speech_ids, "response_tail_ms": tail_ms, **results}
+            "speech_windows": speech_ids, "response_tail_ms": tail_ms,
+            "both_matched_windows": sorted(primary_windows & reference_windows),
+            "either_matched_windows": sorted(primary_windows | reference_windows), **results}
 
 
 def main():
