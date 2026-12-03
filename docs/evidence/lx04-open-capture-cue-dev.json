@@ -1,0 +1,57 @@
+{
+  "date": "2026-12-04",
+  "device": "LX04 development .61",
+  "field_bundle_marker_scan": {
+    "quiet_candidate": "field-endpoint-timing-7365814",
+    "spatial_candidate": "field-spatial-repo",
+    "capture_cue_marker_present": [
+      false,
+      false
+    ]
+  },
+  "experiment": {
+    "core_binary_sha256": "f5f7c4305188308a79bf984a2c2790c8de5b6b6c93cf38cb4b031b9cd569b8c0",
+    "binary_provenance": "Earlier diagnostic ARMv7 build with local wake cue overlay, separate from both living-room candidates.",
+    "scope": "Isolated Core with simulated PCM, one injected verified keyword, 24 more 80 ms speech frames, cached cue, mock ASR delayed by three seconds, and mock gateway playback completion. Timing describes cue submission and digital events. Physical onset and speaker feedback into capture require field verification.",
+    "trials": [
+      {
+        "enabled": false,
+        "cue_during_open_capture": false,
+        "cue_submissions": 1,
+        "wake_to_cue_ms": 3558,
+        "close_to_cue_ms": 657,
+        "asr_outcome": "ok",
+        "one_shot_admitted": true,
+        "acks": [
+          {
+            "kind": "wake_ack_after_keyword_window",
+            "outcome": "finished",
+            "via": "lx04_slow_wake_asr"
+          }
+        ],
+        "close_seq": 10
+      },
+      {
+        "enabled": true,
+        "cue_during_open_capture": true,
+        "cue_submissions": 1,
+        "wake_to_cue_ms": 653,
+        "close_to_cue_ms": -2240,
+        "asr_outcome": "ok",
+        "one_shot_admitted": true,
+        "acks": [
+          {
+            "kind": "lx04_wake_ack_during_capture",
+            "outcome": "finished"
+          },
+          {
+            "kind": "wake_ack_after_keyword_window",
+            "outcome": "not_played",
+            "via": "lx04_slow_wake_asr"
+          }
+        ],
+        "close_seq": 15
+      }
+    ]
+  }
+}
