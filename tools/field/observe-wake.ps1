@@ -15,19 +15,22 @@ if ($Trials -and $PSBoundParameters.ContainsKey('AfterSequence')) {
 }
 $kinds = 'mic_speech_started','mic_segment_closed','mic_transcript_source','mic_ignored_unwoken','keyword_source',
     'keyword_wake','keyword_ignored','asr_wake_admitted','kws_bare_wake_confirmed',
-    'kws_suspect_wake_dropped','wake_ack','wake_ack_settled','play_finished'
+    'kws_suspect_wake_dropped','wake_ack','wake_ack_settled','wake_ack_after_keyword_window','play_finished'
 function Select-WakeEvents($events, [long]$after) {
     $events | Where-Object {
         $_.seq -gt $after -and $_.device -eq 'lx04-mate' -and $_.kind -in $kinds
     } | Select-Object seq,ts_ms,kind,reason,outcome,close_reason,duration_ms,played_ms,rms_dbfs,
         keyword,provenance,fed_ms,lag_ms,kws_tier,wake_dur_ms,max_gap_ms,l2_passed,self_heard,play_id,
-        pre_wake_speech_ms,wake_level_delta_db,open_speech_elapsed_ms,phrase,skipped
+        pre_wake_speech_ms,wake_level_delta_db,open_speech_elapsed_ms,phrase,skipped,ack,via
 }
 function Measure-WakeTrial($events) {
     $verified = @($events | Where-Object {
         $_.kind -eq 'keyword_source' -and $_.kws_tier -eq 'real' -and $_.l2_passed -eq $true
     })
     $decisions = @($events | Where-Object { $_.kind -in 'keyword_wake','keyword_ignored' })
+    $segmentDrops = @($events | Where-Object {
+        $_.kind -eq 'kws_suspect_wake_dropped' -and $_.reason -eq 'mid_segment_wake_trigger'
+    })
     foreach ($candidate in $verified) {
         $related = @()
         if ($null -ne $candidate.fed_ms -and $candidate.keyword) {
@@ -40,6 +43,13 @@ function Measure-WakeTrial($events) {
                     $_.fed_ms -eq $candidate.fed_ms
                 })
             }
+        }
+        # This drop event has no fed_ms. Only associate an adjacent matching source.
+        if ($candidate.keyword -and $null -ne $candidate.lag_ms -and $null -ne $candidate.wake_dur_ms) {
+            $related += @($segmentDrops | Where-Object {
+                $_.seq -eq ($candidate.seq + 1) -and $_.keyword -ceq $candidate.keyword -and
+                $_.lag_ms -eq $candidate.lag_ms -and $_.wake_dur_ms -eq $candidate.wake_dur_ms
+            })
         }
         $decision = if ($related.Count -eq 1) { $related[0] }
         [pscustomobject]@{

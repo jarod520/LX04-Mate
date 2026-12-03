@@ -1,0 +1,55 @@
+{
+  "field_date": "2026-12-02",
+  "analysis_date": "2026-12-04",
+  "device": "Living-room LX04 .192",
+  "release": "field-vpm-gateway",
+  "source_sha256": "2003da198bfae876ac18346c31b5f35708e061e7ff86922272443e65dbd22471",
+  "scope": "Historical television-background wake-only window with ten spoken attempts reported by the participant. No per-utterance timestamps are present. Cue rows follow the unique completion and preceding submission in each confirmed wake interval.",
+  "l2_verified_candidates": 5,
+  "core_mid_segment_drops": [
+    {
+      "candidate_sequence": 43,
+      "drop_sequence": 44,
+      "lag_ms": 229,
+      "wake_dur_ms": 720,
+      "pre_wake_speech_ms": 9371
+    },
+    {
+      "candidate_sequence": 90,
+      "drop_sequence": 91,
+      "lag_ms": 248,
+      "wake_dur_ms": 720,
+      "pre_wake_speech_ms": 1512
+    }
+  ],
+  "wake_cue_paths": [
+    {
+      "candidate_sequence": 36,
+      "wake_sequence": 38,
+      "submit_sequence": 47,
+      "finish_sequence": 54,
+      "wake_to_cue_submission_ms": 12148,
+      "cue_submission_to_completion_ms": 1088,
+      "wake_to_cue_completion_ms": 13236
+    },
+    {
+      "candidate_sequence": 55,
+      "wake_sequence": 57,
+      "submit_sequence": 62,
+      "finish_sequence": 67,
+      "wake_to_cue_submission_ms": 3950,
+      "cue_submission_to_completion_ms": 695,
+      "wake_to_cue_completion_ms": 4645
+    },
+    {
+      "candidate_sequence": 70,
+      "wake_sequence": 72,
+      "submit_sequence": 77,
+      "finish_sequence": 81,
+      "wake_to_cue_submission_ms": 5422,
+      "cue_submission_to_completion_ms": 966,
+      "wake_to_cue_completion_ms": 6388
+    }
+  ],
+  "question_answer_latency": "Outside the wake-only window and has no measurement here."
+}
