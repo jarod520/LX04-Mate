@@ -64,6 +64,8 @@ fn unpack(file: File, destination: &Path) -> Result<(), String> {
                         "lx04-power-key"
                             | "gateway-playback-gain"
                             | "gateway-aec-gain"
+                            | "gateway-dual-kws"
+                            | "soft-reference.f32"
                             | "lx04-vpm-worker"
                     ))
         {
@@ -116,6 +118,21 @@ fn unpack(file: File, destination: &Path) -> Result<(), String> {
     for name in REQUIRED {
         if !fs::metadata(destination.join(name)).is_ok_and(|m| m.is_file() && m.len() > 0) {
             return Err(format!("missing release file: {name}"));
+        }
+    }
+    let dual = destination.join("gateway-dual-kws").is_file();
+    let spatial = fs::metadata(destination.join("soft-reference.f32")).ok();
+    if dual && spatial.is_some() {
+        return Err("choose either gateway-dual-kws or soft-reference.f32".into());
+    }
+    if spatial.as_ref().is_some_and(|m| m.len() != 2064) {
+        return Err("soft-reference.f32 must be a 2064-byte file".into());
+    }
+    if dual || spatial.is_some() {
+        for name in ["gateway-aec-gain", "lx04-vpm-worker"] {
+            if !fs::metadata(destination.join(name)).is_ok_and(|m| m.is_file() && m.len() > 0) {
+                return Err(format!("dual KWS requires release file: {name}"));
+            }
         }
     }
     Ok(())
@@ -184,7 +201,7 @@ mod tests {
     }
 
     #[test]
-    fn release_can_install_with_or_without_vpm_worker() {
+    fn release_validates_optional_wake_profiles() {
         let stamp = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap()
@@ -196,7 +213,62 @@ mod tests {
         let worker_name = "lx04-vpm-worker";
         let worker_bytes = b"worker fixture";
 
-        for (label, worker) in [("legacy", false), ("vpm", true)] {
+        let profile = [0_u8; 2064];
+        let short_profile = [0_u8; 2063];
+        for (label, worker, dual, aec, spatial, expected_error) in [
+            ("legacy", false, false, false, None, None),
+            ("vpm", true, false, true, None, None),
+            ("dual", true, true, true, None, None),
+            (
+                "dual_no_worker",
+                false,
+                true,
+                true,
+                None,
+                Some("dual KWS requires release file: lx04-vpm-worker"),
+            ),
+            (
+                "dual_no_aec",
+                true,
+                true,
+                false,
+                None,
+                Some("dual KWS requires release file: gateway-aec-gain"),
+            ),
+            ("spatial", true, false, true, Some(profile.as_slice()), None),
+            (
+                "spatial_no_worker",
+                false,
+                false,
+                true,
+                Some(profile.as_slice()),
+                Some("dual KWS requires release file: lx04-vpm-worker"),
+            ),
+            (
+                "spatial_no_aec",
+                true,
+                false,
+                false,
+                Some(profile.as_slice()),
+                Some("dual KWS requires release file: gateway-aec-gain"),
+            ),
+            (
+                "spatial_short",
+                true,
+                false,
+                true,
+                Some(short_profile.as_slice()),
+                Some("soft-reference.f32 must be a 2064-byte file"),
+            ),
+            (
+                "both",
+                true,
+                true,
+                true,
+                Some(profile.as_slice()),
+                Some("choose either gateway-dual-kws or soft-reference.f32"),
+            ),
+        ] {
             let output = root.join(label);
             fs::create_dir(&output).unwrap();
             let source = root.join(format!("{label}.tar.gz"));
@@ -204,7 +276,15 @@ mod tests {
             let mut archive = tar::Builder::new(encoder);
             let worker_entry = worker.then_some((worker_name, worker_bytes.as_slice()));
             let entries = REQUIRED.iter().map(|name| (*name, b"required".as_slice()));
-            for (name, content) in entries.chain(worker_entry) {
+            let flags = [
+                dual.then_some(("gateway-dual-kws", b"".as_slice())),
+                aec.then_some(("gateway-aec-gain", b"32\n".as_slice())),
+                spatial.map(|data| ("soft-reference.f32", data)),
+            ];
+            for (name, content) in entries
+                .chain(worker_entry)
+                .chain(flags.into_iter().flatten())
+            {
                 let mut header = tar::Header::new_ustar();
                 header.set_size(content.len() as u64);
                 header.set_entry_type(tar::EntryType::Regular);
@@ -214,7 +294,19 @@ mod tests {
                     .unwrap();
             }
             archive.into_inner().unwrap().finish().unwrap();
-            unpack(File::open(source).unwrap(), &output).unwrap();
+            let result = unpack(File::open(source).unwrap(), &output);
+            if let Some(expected_error) = expected_error {
+                assert_eq!(result.unwrap_err(), expected_error, "{label}");
+                continue;
+            }
+            result.unwrap();
+            assert_eq!(output.join("gateway-dual-kws").is_file(), dual);
+            let spatial_path = output.join("soft-reference.f32");
+            if let Some(data) = spatial {
+                assert_eq!(fs::read(spatial_path).unwrap(), data);
+            } else {
+                assert!(!spatial_path.exists());
+            }
 
             let path = output.join(worker_name);
             if worker {

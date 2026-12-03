@@ -25,7 +25,21 @@ foreach ($name in $kwsRuntimeFiles) {
         throw "Bundle contains KWS runtime state ($name). Use the clean build output."
     }
 }
-$optional = @('lx04-power-key', 'gateway-playback-gain', 'gateway-aec-gain', 'lx04-vpm-worker')
+$dual = Get-Item -LiteralPath (Join-Path $Bundle 'gateway-dual-kws') -ErrorAction SilentlyContinue
+$spatial = Get-Item -LiteralPath (Join-Path $Bundle 'soft-reference.f32') -ErrorAction SilentlyContinue
+if ($dual -and $spatial) { throw 'Choose either gateway-dual-kws or soft-reference.f32' }
+if ($dual -and $dual.PSIsContainer) { throw 'gateway-dual-kws must be a file' }
+if ($spatial -and ($spatial.PSIsContainer -or $spatial.Length -ne 2064)) {
+    throw 'soft-reference.f32 must be a 2064-byte file'
+}
+if ($dual -or $spatial) {
+    foreach ($dependency in 'gateway-aec-gain', 'lx04-vpm-worker') {
+        $file = Get-Item -LiteralPath (Join-Path $Bundle $dependency) -ErrorAction SilentlyContinue
+        if (!$file -or $file.PSIsContainer -or $file.Length -eq 0) { throw "Dual KWS requires $dependency" }
+    }
+}
+$optional = @('lx04-power-key', 'gateway-playback-gain', 'gateway-aec-gain', 'lx04-vpm-worker',
+    'gateway-dual-kws', 'soft-reference.f32')
 $items = $roots + @('web', 'kws') + @($optional | Where-Object { Test-Path -LiteralPath (Join-Path $Bundle $_) })
 foreach ($name in $items) {
     $path = Join-Path $Bundle $name
