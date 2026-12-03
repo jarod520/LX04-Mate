@@ -1,0 +1,189 @@
+{
+  "date": "2026-12-03",
+  "device": "LX04 development .61",
+  "capture": "quiet live AAudio with isolated Core; no spoken keywords supplied",
+  "kws_probe_sha256": "2c836244a56ea7a7c96a42e57ec25ec90823af2d31da2f426b926a2dbee92755",
+  "gateway_sha256": "323042b8fe764acdb7a5c1063aa00b9a2518bdf44f6c39039f0a55e7dc303370",
+  "primary_only": {
+    "peer_decoder": false,
+    "audio_checkpoints": [
+      {
+        "lane": "lx04-mate",
+        "monotonic_end_ms": 192397392,
+        "window_ms": 10154,
+        "input_samples": 176640,
+        "input_audio_ms": 11040,
+        "read_ms": 1257,
+        "feature_ms": 292,
+        "decode_ms": 8599,
+        "decode_chunks": 34,
+        "input_thread_cpu_ms": 7552,
+        "emitted_after_dual_ready": true
+      },
+      {
+        "lane": "lx04-mate",
+        "monotonic_end_ms": 192407465,
+        "window_ms": 10073,
+        "input_samples": 107520,
+        "input_audio_ms": 6720,
+        "read_ms": 130,
+        "feature_ms": 240,
+        "decode_ms": 9696,
+        "decode_chunks": 21,
+        "input_thread_cpu_ms": 5310,
+        "emitted_after_dual_ready": true
+      }
+    ],
+    "last_capture_frames": 960000,
+    "capture_xruns": 0,
+    "running_queue_checkpoints": [
+      {
+        "primary_dropped_blocks": 1514,
+        "peer_dropped_blocks": 1
+      },
+      {
+        "primary_dropped_blocks": 1544,
+        "peer_dropped_blocks": 1
+      },
+      {
+        "primary_dropped_blocks": 1699,
+        "peer_dropped_blocks": 1
+      }
+    ],
+    "logged_keyword_candidates": 0
+  },
+  "dual": {
+    "peer_decoder": true,
+    "audio_checkpoints": [
+      {
+        "lane": "lx04-vpm-peer",
+        "monotonic_end_ms": 192447439,
+        "window_ms": 10064,
+        "input_samples": 69120,
+        "input_audio_ms": 4320,
+        "read_ms": 2,
+        "feature_ms": 295,
+        "decode_ms": 9745,
+        "decode_chunks": 13,
+        "input_thread_cpu_ms": 3378,
+        "emitted_after_dual_ready": false
+      },
+      {
+        "lane": "lx04-vpm-peer",
+        "monotonic_end_ms": 192457531,
+        "window_ms": 10092,
+        "input_samples": 97280,
+        "input_audio_ms": 6080,
+        "read_ms": 5,
+        "feature_ms": 322,
+        "decode_ms": 9745,
+        "decode_chunks": 19,
+        "input_thread_cpu_ms": 4699,
+        "emitted_after_dual_ready": false
+      },
+      {
+        "lane": "lx04-vpm-peer",
+        "monotonic_end_ms": 192467566,
+        "window_ms": 10035,
+        "input_samples": 112640,
+        "input_audio_ms": 7040,
+        "read_ms": 5,
+        "feature_ms": 236,
+        "decode_ms": 9771,
+        "decode_chunks": 22,
+        "input_thread_cpu_ms": 5225,
+        "emitted_after_dual_ready": false
+      },
+      {
+        "lane": "lx04-vpm-peer",
+        "monotonic_end_ms": 192477639,
+        "window_ms": 10073,
+        "input_samples": 122880,
+        "input_audio_ms": 7680,
+        "read_ms": 8,
+        "feature_ms": 236,
+        "decode_ms": 9818,
+        "decode_chunks": 24,
+        "input_thread_cpu_ms": 5710,
+        "emitted_after_dual_ready": true
+      },
+      {
+        "lane": "lx04-mate",
+        "monotonic_end_ms": 192485021,
+        "window_ms": 11181,
+        "input_samples": 104960,
+        "input_audio_ms": 6560,
+        "read_ms": 7,
+        "feature_ms": 272,
+        "decode_ms": 10894,
+        "decode_chunks": 20,
+        "input_thread_cpu_ms": 4906,
+        "emitted_after_dual_ready": true
+      },
+      {
+        "lane": "lx04-vpm-peer",
+        "monotonic_end_ms": 192488326,
+        "window_ms": 10687,
+        "input_samples": 97280,
+        "input_audio_ms": 6080,
+        "read_ms": 16,
+        "feature_ms": 308,
+        "decode_ms": 10354,
+        "decode_chunks": 19,
+        "input_thread_cpu_ms": 4710,
+        "emitted_after_dual_ready": true
+      },
+      {
+        "lane": "lx04-mate",
+        "monotonic_end_ms": 192495225,
+        "window_ms": 10204,
+        "input_samples": 76800,
+        "input_audio_ms": 4800,
+        "read_ms": 16,
+        "feature_ms": 357,
+        "decode_ms": 9825,
+        "decode_chunks": 15,
+        "input_thread_cpu_ms": 3840,
+        "emitted_after_dual_ready": true
+      },
+      {
+        "lane": "lx04-vpm-peer",
+        "monotonic_end_ms": 192498919,
+        "window_ms": 10593,
+        "input_samples": 117760,
+        "input_audio_ms": 7360,
+        "read_ms": 3,
+        "feature_ms": 297,
+        "decode_ms": 10289,
+        "decode_chunks": 23,
+        "input_thread_cpu_ms": 5586,
+        "emitted_after_dual_ready": true
+      }
+    ],
+    "last_capture_frames": 1280000,
+    "capture_xruns": 0,
+    "running_queue_checkpoints": [
+      {
+        "primary_dropped_blocks": 2541,
+        "peer_dropped_blocks": 1358
+      },
+      {
+        "primary_dropped_blocks": 2771,
+        "peer_dropped_blocks": 1548
+      },
+      {
+        "primary_dropped_blocks": 3035,
+        "peer_dropped_blocks": 1761
+      }
+    ],
+    "logged_keyword_candidates": 0
+  },
+  "before_and_after": {
+    "speaker_volume": 3,
+    "installed_release": "field-a",
+    "mate_running": false,
+    "boot_enabled": false,
+    "oem_vpm_pid": 408,
+    "xiaonexus_resident_pid": 453
+  }
+}

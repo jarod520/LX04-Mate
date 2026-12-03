@@ -1,0 +1,87 @@
+diff --git a/driver.c b/driver.c
+index 1c0bd3f..0f2a4b5 100644
+--- a/driver.c
++++ b/driver.c
+@@ -260,6 +260,12 @@ static uint64_t monotonic_ms(void) {
+ // 1 = readable (or the writer closed: read() will report EOF), 0 = timeout,
+ // -1 = poll error other than a signal. A signal is reported as 0 so the
+ // caller re-checks g_stop instead of treating it as a failure.
++static uint64_t thread_cpu_ms(void) {
++  struct timespec ts;
++  if (clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts) != 0) return 0;
++  return (uint64_t)ts.tv_sec * 1000u + (uint64_t)ts.tv_nsec / 1000000u;
++}
++
+ static int wait_stdin(int timeout_ms) {
+   struct pollfd p;
+   p.fd = STDIN_FILENO;
+@@ -730,6 +736,8 @@ int main(int argc, char **argv) {
+   uint64_t pace_start = monotonic_ms();
+   uint64_t last_feed_ms = monotonic_ms();  // when the newest sample reached us
+   uint64_t pace_blocks = 0;
++  uint64_t profile_start = 0, profile_cpu = 0, profile_fed = 0;
++  uint64_t read_ms = 0, feature_ms = 0, decode_ms = 0, decode_chunks = 0;
+
+   while (!g_stop) {
+     // --pace: read at real time. A file/replay feeder pushes blocks faster
+@@ -753,6 +761,7 @@ int main(int argc, char **argv) {
+     // would never be seen and the firmware's deploy could not restart the
+     // spotter. The stop is checked on every slice, including the return from
+     // a signal-interrupted poll.
++    uint64_t read_start = monotonic_ms();
+     size_t got = 0;
+     while (got < block_bytes) {
+       if (g_stop) break;
+@@ -772,6 +781,12 @@ int main(int argc, char **argv) {
+       got += (size_t)n;
+     }
+     if (g_stop || got == 0) break;
++    uint64_t read_end = monotonic_ms();
++    if (!profile_start) {
++      profile_start = read_start;
++      profile_cpu = thread_cpu_ms();
++    }
++    read_ms += read_end - read_start;
+     if (paired && got % frame_bytes != 0) {
+       fprintf(stderr, "[kws] truncated paired PCM frame\n");
+       input_error = 1;
+@@ -805,12 +820,17 @@ int main(int argc, char **argv) {
+         last_vad = speech;
+       }
+     }
++    uint64_t feature_start = monotonic_ms();
+     SherpaOnnxOnlineStreamAcceptWaveform(stream, SAMPLE_RATE, samples, (int32_t)nsamp);
++    feature_ms += monotonic_ms() - feature_start;
+     fed += nsamp;
+     last_feed_ms = monotonic_ms();
+
+     while (!g_stop && SherpaOnnxIsKeywordStreamReady(spotter, stream)) {
++      uint64_t decode_start = monotonic_ms();
+       SherpaOnnxDecodeKeywordStream(spotter, stream);
++      decode_ms += monotonic_ms() - decode_start;
++      decode_chunks++;
+       const SherpaOnnxKeywordResult *r = SherpaOnnxGetKeywordResult(spotter, stream);
+       if (r && r->keyword && r->keyword[0] != '\0') {
+         double first_ts = -1.0;
+@@ -847,6 +867,21 @@ int main(int argc, char **argv) {
+       }
+       SherpaOnnxDestroyKeywordResult(r);
+     }
++    uint64_t profile_now = monotonic_ms();
++    if (profile_now - profile_start >= 10000) {
++      uint64_t cpu_now = thread_cpu_ms();
++      fprintf(stderr,
++              "[kws-perf] lane=%s monotonic_ms=%llu window_ms=%llu samples=%llu read_ms=%llu feature_ms=%llu decode_ms=%llu decode_chunks=%llu input_thread_cpu_ms=%llu\n",
++              args.name, (unsigned long long)profile_now,
++              (unsigned long long)(profile_now - profile_start),
++              (unsigned long long)(fed - profile_fed), (unsigned long long)read_ms,
++              (unsigned long long)feature_ms, (unsigned long long)decode_ms,
++              (unsigned long long)decode_chunks, (unsigned long long)(cpu_now - profile_cpu));
++      profile_start = profile_now;
++      profile_cpu = cpu_now;
++      profile_fed = fed;
++      read_ms = feature_ms = decode_ms = decode_chunks = 0;
++    }
+   }
+
+   const uint64_t input_ms = monotonic_ms() - exit_ms;
