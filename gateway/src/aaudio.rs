@@ -2,7 +2,6 @@ use std::{
     ffi::c_void,
     io,
     ptr::NonNull,
-    thread,
     time::{Duration, Instant},
 };
 
@@ -12,6 +11,8 @@ const PAUSING: i32 = 5;
 const PAUSED: i32 = 6;
 const FLUSHING: i32 = 7;
 const FLUSHED: i32 = 8;
+const STOPPING: i32 = 9;
+const STOPPED: i32 = 10;
 const IO_TIMEOUT: i64 = 300_000_000;
 
 #[link(name = "aaudio")]
@@ -30,6 +31,7 @@ extern "C" {
     fn AAudioStream_getSharingMode(stream: *mut c_void) -> i32;
     fn AAudioStream_getXRunCount(stream: *mut c_void) -> i32;
     fn AAudioStream_requestStart(stream: *mut c_void) -> i32;
+    fn AAudioStream_requestStop(stream: *mut c_void) -> i32;
     fn AAudioStream_requestPause(stream: *mut c_void) -> i32;
     fn AAudioStream_requestFlush(stream: *mut c_void) -> i32;
     fn AAudioStream_getState(stream: *mut c_void) -> i32;
@@ -60,6 +62,33 @@ unsafe impl Send for Stream {}
 
 impl Stream {
     pub fn open(input: bool) -> io::Result<Self> {
+        let stream = Self::open_unstarted(input)?;
+        stream.start()?;
+        Ok(stream)
+    }
+
+    pub fn open_playback(samples: &[i16]) -> io::Result<(Self, usize)> {
+        let stream = Self::open_unstarted(false)?;
+        let frames = check("prime", unsafe {
+            AAudioStream_write(
+                stream.0.as_ptr(),
+                samples.as_ptr(),
+                (samples.len() / 2) as i32,
+                0,
+            )
+        })? as usize;
+        stream.start()?;
+        Ok((stream, frames))
+    }
+
+    fn start(&self) -> io::Result<()> {
+        check("start", unsafe {
+            AAudioStream_requestStart(self.0.as_ptr())
+        })
+        .map(|_| ())
+    }
+
+    fn open_unstarted(input: bool) -> io::Result<Self> {
         let (rate, channels) = if input { (16_000, 3) } else { (48_000, 2) };
         let mut builder = std::ptr::null_mut();
         let mut stream = std::ptr::null_mut();
@@ -92,7 +121,6 @@ impl Stream {
                 if input { "input" } else { "output" },
                 AAudioStream_getDeviceId(ptr)
             );
-            check("start", AAudioStream_requestStart(ptr))?;
             Ok(stream)
         }
     }
@@ -163,12 +191,14 @@ impl Stream {
     }
 
     pub fn drain(&mut self) -> io::Result<()> {
-        let deadline = Instant::now() + Duration::from_millis(500);
-        while self.queued_frames() != Some(0) {
-            if Instant::now() >= deadline {
-                return Err(io::Error::new(io::ErrorKind::TimedOut, "AAudio drain"));
-            }
-            thread::sleep(Duration::from_millis(5));
+        check("stop", unsafe { AAudioStream_requestStop(self.0.as_ptr()) })?;
+        if self.wait_while(STOPPING)? != STOPPED {
+            return Err(io::Error::other("AAudio did not stop after draining"));
+        }
+        if self.queued_frames().is_some_and(|queued| queued != 0) {
+            return Err(io::Error::other(
+                "AAudio stopped with queued playback frames",
+            ));
         }
         Ok(())
     }

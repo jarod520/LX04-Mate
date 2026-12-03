@@ -173,9 +173,6 @@ impl Hardware for Lx04 {
             return Ok(0);
         }
         let mut output = self.output.lock().unwrap();
-        if output.stream.is_none() {
-            output.stream = Some(Stream::open(false)?);
-        }
         let Playback {
             stream,
             gain,
@@ -193,11 +190,18 @@ impl Hardware for Lx04 {
         } else {
             samples
         };
+        let primed = if stream.is_none() {
+            let (initial, primed) = Stream::open_playback(samples)?;
+            *stream = Some(initial);
+            primed
+        } else {
+            0
+        };
         let stream = stream.as_mut().unwrap();
         let queued_before = stream.queued_frames();
         let xruns_before = stream.xruns();
         let begin = Instant::now();
-        stream.write(samples)?;
+        stream.write(&samples[primed * 2..])?;
         let end = Instant::now();
         let xruns_after = stream.xruns();
         if let Some(previous_end) = write_timing.previous_end {
