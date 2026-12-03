@@ -1,0 +1,52 @@
+{
+  "date": "2026-12-04",
+  "device": "192.168.0.61:5555",
+  "release": "field-endpoint-timing-7365814",
+  "core_sha256": "86ec7fdef610c24998621d966c96ed84525270299de1eb83b8037e8f62177bcd",
+  "scope": "Isolated copy of the staged release's ARMv7 Core, bundled Silero, existing public SiliconFlow ASR, DeepSeek and Volcano TTS settings, two fixed synthesized questions and a simulated gateway. The harness supplied one verified keyword event and acknowledged both answer streams. Physical capture, on-device keyword recognition and speaker onset require field tests.",
+  "fixture_wav_sha256": [
+    "7865613e56f899e173750d078ee91bc48ee5787565338a951835155f890819f0",
+    "d8bdf353d31b1cf7f53d8e10ebf0b5736d00b7ec57dfd895c0bb74f6c760d779"
+  ],
+  "endpoint": "silero",
+  "clock_probe_midpoint_uncertainty_ms": 41,
+  "word_end_marker": "Last 10 ms block above approximately -45 dBFS RMS. Host sent paced 80 ms frames.",
+  "media_volume": 2,
+  "confirmed_keyword_events": 1,
+  "trials": [
+    {
+      "kind": "First",
+      "input_id": 1,
+      "estimated_word_end_to_close_ms": 821,
+      "quiet_audio_ms": 640,
+      "gateway_frame_to_close_ms": 100,
+      "asr_headers_ms": 6490,
+      "close_to_asr_ms": 6494,
+      "asr_to_request_ms": 7,
+      "llm_first_byte_ms": 1260,
+      "turn_to_first_audio_ms": 2293,
+      "request_to_play_accepted_ms": 2379,
+      "close_to_play_accepted_ms": 8880,
+      "estimated_word_end_to_first_pcm_ms": 9720,
+      "pcm_bytes": 543460
+    },
+    {
+      "kind": "Followup",
+      "input_id": 2,
+      "estimated_word_end_to_close_ms": 755,
+      "quiet_audio_ms": 640,
+      "gateway_frame_to_close_ms": null,
+      "gateway_frame_to_close_raw_ms": -6,
+      "asr_headers_ms": 1611,
+      "close_to_asr_ms": 1614,
+      "asr_to_request_ms": 7,
+      "llm_first_byte_ms": 859,
+      "turn_to_first_audio_ms": 1336,
+      "request_to_play_accepted_ms": 1346,
+      "close_to_play_accepted_ms": 2967,
+      "estimated_word_end_to_first_pcm_ms": 3752,
+      "pcm_bytes": 308068
+    }
+  ],
+  "installed_mate_oem_voice_xiaonexus_and_media_state_matched_before_after": true
+}
