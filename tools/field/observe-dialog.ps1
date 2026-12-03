@@ -28,10 +28,28 @@ try {
     if ($start.device -ne $Device -or $start.core_epoch -ne $latest.core_epoch) {
         throw 'Device or Core changed since the baseline'
     }
-    if ($start.after_sequence -gt $latest.seq -or $events[0].seq -gt ($start.after_sequence + 1)) {
-        throw 'Event window no longer covers the baseline'
+    $after = [long]$start.after_sequence
+    $end = [long]$latest.seq
+    if ($after -lt 0 -or $after -gt $end) { throw 'Invalid baseline sequence' }
+    $source = 'recent'
+    if ($events[0].seq -gt ($after + 1)) {
+        $epoch = [long]$latest.core_epoch
+        $limit = [math]::Min(20000, $end - $after)
+        if ($end - $after -gt $limit) { throw 'Event window exceeds journal export limit' }
+        $journal = Invoke-RestMethod "$base/voice/events?since_seq=$after&since_epoch=$epoch&limit=$limit" -TimeoutSec 25
+        if ($journal.epoch -ne $epoch) { throw 'Core restarted during journal export' }
+        $events = @($journal.events | Sort-Object seq)
+        $source = 'journal'
     }
-    $rows = @($events | Where-Object { $_.seq -gt $start.after_sequence })
+    $rows = @($events | Where-Object { $_.seq -gt $after -and $_.seq -le $end })
+    $expected = $after + 1
+    foreach ($row in $rows) {
+        if ($row.seq -ne $expected -or $row.core_epoch -ne $latest.core_epoch) {
+            throw "Event window has a gap at sequence $expected"
+        }
+        $expected++
+    }
+    if ($expected -ne ($end + 1)) { throw "Event window ends before sequence $end" }
     $target = @($rows | Where-Object device -eq 'lx04-mate')
     $requests = @($target | Where-Object kind -eq 'request_started')
     $transcripts = @($target | Where-Object kind -eq 'mic_transcript_source')
@@ -79,6 +97,7 @@ try {
         core_epoch = $latest.core_epoch
         after_sequence = $start.after_sequence
         end_sequence = $latest.seq
+        event_source = $source
         wake_sequences = @($target | Where-Object kind -eq 'keyword_wake' | ForEach-Object seq)
         asr_failures = @($target | Where-Object kind -eq 'mic_asr_failed' | Select-Object seq,input_id)
         requests = @($turns | Where-Object { $null -ne $_ })
