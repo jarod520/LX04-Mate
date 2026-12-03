@@ -1,0 +1,57 @@
+diff --git a/driver.c b/driver.c
+index 185b1de..9eee096 100644
+--- a/driver.c
++++ b/driver.c
+@@ -57,7 +57,7 @@
+ static float g_ring[RING_SAMPLES];
+ static size_t g_ring_pos = 0;
+ static uint64_t g_ring_total = 0;
+-static float g_l2_buf[RING_SAMPLES + L2_TAIL_PAD_SAMPLES];
++static float g_l2_buf[RING_SAMPLES + 2 * L2_TAIL_PAD_SAMPLES];
+ 
+ static void ring_push(const float *samples, size_t n) {
+   for (size_t i = 0; i < n; i++) {
+@@ -174,7 +174,8 @@ static int run_l2_slice_verify(const SherpaOnnxKeywordSpotter *spotter,
+                                const struct KwEntry *kw,
+                                float l2_score, float l2_threshold,
+                                double wake_dur_ms, const float *snapshot,
+-                               size_t snapshot_count, const atomic_bool *cancel) {
++                               size_t snapshot_count, const atomic_bool *cancel,
++                               size_t pad_samples, size_t *slice_samples) {
+   if (cancel && atomic_load(cancel)) return 0;
+   char l2_line[1024];
+   const int contrast = contrast_label && strcmp(kw->label, contrast_label) == 0;
+@@ -205,10 +206,11 @@ static int run_l2_slice_verify(const SherpaOnnxKeywordSpotter *spotter,
+   } else {
+     got = ring_copy_tail(g_l2_buf, want_samples);
+   }
+-  memset(g_l2_buf + got, 0, L2_TAIL_PAD_SAMPLES * sizeof(float));
++  *slice_samples = got;
++  memset(g_l2_buf + got, 0, pad_samples * sizeof(float));
+ 
+   SherpaOnnxOnlineStreamAcceptWaveform(l2, SAMPLE_RATE, g_l2_buf,
+-                                       (int32_t)(got + L2_TAIL_PAD_SAMPLES));
++                                       (int32_t)(got + pad_samples));
+   SherpaOnnxOnlineStreamInputFinished(l2);
+   int matched = 0;
+   while ((!cancel || !atomic_load(cancel)) && SherpaOnnxIsKeywordStreamReady(spotter, l2)) {
+@@ -445,10 +447,18 @@ static void verify_and_report(const SherpaOnnxKeywordSpotter *spotter,
+                  max_gap_ms <= (double)args->max_token_gap_ms;
+     if (spotter && dur_ok) {
+       uint64_t l2_t0 = monotonic_ms();
++      size_t slice_samples = 0, extended_slice_samples = 0;
+       l2_passed = run_l2_slice_verify(spotter, kw, args->l2_score,
+                                       args->l2_threshold, wake_dur_ms,
+-                                      snapshot, snapshot_count, cancel);
++                                      snapshot, snapshot_count, cancel,
++                                      L2_TAIL_PAD_SAMPLES, &slice_samples);
+       l2_ms = monotonic_ms() - l2_t0;
++      int extended = run_l2_slice_verify(spotter, kw, args->l2_score,
++                                         args->l2_threshold, wake_dur_ms,
++                                         snapshot, snapshot_count, cancel,
++                                         2 * L2_TAIL_PAD_SAMPLES, &extended_slice_samples);
++      fprintf(stderr, "[l2-tail] end=%llu samples=%zu extended_samples=%zu standard=%d extended=%d\n",
++              (unsigned long long)fed, slice_samples, extended_slice_samples, l2_passed, extended);
+       tier = (dur_ok && l2_passed) ? "real" : "suspect";
+     } else {
+       // Frame-duration + token-gap acoustic check without duplicating

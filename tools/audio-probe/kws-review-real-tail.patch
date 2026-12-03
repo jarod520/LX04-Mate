@@ -1,0 +1,46 @@
+diff --git a/driver.c b/driver.c
+index 9eee096..2fbf854 100644
+--- a/driver.c
++++ b/driver.c
+@@ -175,7 +175,7 @@ static int run_l2_slice_verify(const SherpaOnnxKeywordSpotter *spotter,
+                                float l2_score, float l2_threshold,
+                                double wake_dur_ms, const float *snapshot,
+                                size_t snapshot_count, const atomic_bool *cancel,
+-                               size_t pad_samples, size_t *slice_samples) {
++                               size_t pad_samples, size_t *slice_samples, uint64_t real_tail_at) {
+   if (cancel && atomic_load(cancel)) return 0;
+   char l2_line[1024];
+   const int contrast = contrast_label && strcmp(kw->label, contrast_label) == 0;
+@@ -208,6 +208,17 @@ static int run_l2_slice_verify(const SherpaOnnxKeywordSpotter *spotter,
+   }
+   *slice_samples = got;
+   memset(g_l2_buf + got, 0, pad_samples * sizeof(float));
++  if (real_tail_at != UINT64_MAX) {
++    int16_t tail[1280];  // 80 ms at 16 kHz, replacing the first 80 ms of zeros.
++    ssize_t n = pread(STDIN_FILENO, tail, sizeof(tail), (off_t)(real_tail_at * sizeof(*tail)));
++    if (n != (ssize_t)sizeof(tail)) {
++      SherpaOnnxDestroyOnlineStream(l2);
++      return -2;
++    }
++    for (size_t i = 0; i < sizeof(tail) / sizeof(*tail); i++) {
++      g_l2_buf[got + i] = (float)tail[i] / 32768.0f;
++    }
++  }
+ 
+   SherpaOnnxOnlineStreamAcceptWaveform(l2, SAMPLE_RATE, g_l2_buf,
+                                        (int32_t)(got + pad_samples));
+@@ -451,12 +462,12 @@ static void verify_and_report(const SherpaOnnxKeywordSpotter *spotter,
+       l2_passed = run_l2_slice_verify(spotter, kw, args->l2_score,
+                                       args->l2_threshold, wake_dur_ms,
+                                       snapshot, snapshot_count, cancel,
+-                                      L2_TAIL_PAD_SAMPLES, &slice_samples);
++                                      L2_TAIL_PAD_SAMPLES, &slice_samples, UINT64_MAX);
+       l2_ms = monotonic_ms() - l2_t0;
+       int extended = run_l2_slice_verify(spotter, kw, args->l2_score,
+                                          args->l2_threshold, wake_dur_ms,
+                                          snapshot, snapshot_count, cancel,
+-                                         2 * L2_TAIL_PAD_SAMPLES, &extended_slice_samples);
++                                         L2_TAIL_PAD_SAMPLES, &extended_slice_samples, fed);
+       fprintf(stderr, "[l2-tail] end=%llu samples=%zu extended_samples=%zu standard=%d extended=%d\n",
+               (unsigned long long)fed, slice_samples, extended_slice_samples, l2_passed, extended);
+       tier = (dur_ok && l2_passed) ? "real" : "suspect";
