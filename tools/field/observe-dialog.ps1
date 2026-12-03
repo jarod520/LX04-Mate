@@ -1,0 +1,88 @@
+param(
+    [Parameter(Mandatory)][string]$AdbPath,
+    [Parameter(Mandatory)][string]$Device,
+    [string]$Baseline
+)
+$ErrorActionPreference = 'Stop'
+function Invoke-Device {
+    & $AdbPath -s $Device @args
+    if ($LASTEXITCODE) { throw "ADB failed with exit code $LASTEXITCODE" }
+}
+
+$port = (Invoke-Device forward tcp:0 tcp:31889).Trim()
+if ($port -notmatch '^\d+$') { throw 'Cannot establish ADB forwarding' }
+try {
+    $base = "http://127.0.0.1:$port/api/v0"
+    $speaker = (Invoke-RestMethod "$base/mode" -TimeoutSec 8).devices | Where-Object device -eq 'lx04-mate'
+    if ($speaker.kws.state -ne 'running') { throw 'The LX04 keyword spotter is not ready' }
+    $events = @((Invoke-RestMethod "$base/voice/log" -TimeoutSec 8).events | Sort-Object seq)
+    if (!$events.Count -or !$events[-1].core_epoch) { throw 'No Core event baseline' }
+    $latest = $events[-1]
+    if (!$Baseline) {
+        [pscustomobject]@{ device = $Device; core_epoch = $latest.core_epoch; after_sequence = $latest.seq } |
+            ConvertTo-Json -Compress
+        return
+    }
+
+    $start = Get-Content -LiteralPath $Baseline -Raw | ConvertFrom-Json
+    if ($start.device -ne $Device -or $start.core_epoch -ne $latest.core_epoch) {
+        throw 'Device or Core changed since the baseline'
+    }
+    if ($start.after_sequence -gt $latest.seq -or $events[0].seq -gt ($start.after_sequence + 1)) {
+        throw 'Event window no longer covers the baseline'
+    }
+    $rows = @($events | Where-Object { $_.seq -gt $start.after_sequence })
+    $target = @($rows | Where-Object device -eq 'lx04-mate')
+    $requests = @($target | Where-Object kind -eq 'request_started')
+    $transcripts = @($target | Where-Object kind -eq 'mic_transcript_source')
+    $closed = @($target | Where-Object kind -eq 'mic_segment_closed' | ForEach-Object {
+        @{ event = $_; identity = if ($_.ticket) { $_.ticket | ConvertTo-Json -Depth 30 -Compress } }
+    })
+    $turns = foreach ($request in $requests) {
+        $previous = ($requests | Where-Object seq -lt $request.seq | Select-Object -Last 1).seq
+        $next = ($requests | Where-Object seq -gt $request.seq | Select-Object -First 1).seq
+        $inputs = @($transcripts | Where-Object { $_.seq -lt $request.seq -and $_.seq -gt $previous })
+        $recognized = if ($inputs.Count -eq 1 -and $inputs[0].outcome -eq 'ok' -and $request.ts_ms - $inputs[0].ts_ms -le 250) { $inputs[0] }
+        $segment = if ($recognized.ticket) {
+            $key = $recognized.ticket | ConvertTo-Json -Depth 30 -Compress
+            $matches = @($closed | Where-Object { $_.event.seq -lt $recognized.seq -and $_.identity -ceq $key })
+            if ($matches.Count -eq 1) { $matches[0].event }
+        }
+        $turnEnd = @($target | Where-Object {
+            $_.kind -eq 'turn_end' -and $_.seq -gt $request.seq -and (!$next -or $_.seq -lt $next) -and
+            $_.timeline -and [math]::Abs($_.ts_ms - $_.timeline.turn_ms - $request.ts_ms) -le 250
+        })
+        $task = if ($turnEnd.Count -eq 1) { $turnEnd[0].task }
+        $firstPlay = if ($task) {
+            ($target | Where-Object { $_.kind -eq 'tts_streamed' -and $_.task -eq $task } | Select-Object -First 1).play
+        }
+        $accepted = if ($firstPlay) {
+            $rows | Where-Object { $_.kind -eq 'play_stage' -and $_.stage -eq 'accepted' -and $_.play_id -eq $firstPlay } |
+                Select-Object -First 1
+        }
+        [pscustomobject]@{
+            kind = $request.request.kind
+            request_seq = $request.seq
+            request_ms = $request.ts_ms
+            close_seq = $segment.seq
+            close_reason = $segment.close_reason
+            input_id = $recognized.input_id
+            close_to_asr_ms = if ($segment) { $recognized.ts_ms - $segment.ts_ms }
+            asr_to_request_ms = if ($recognized) { $request.ts_ms - $recognized.ts_ms }
+            llm_first_byte_ms = if ($task) { $turnEnd[0].timeline.first_byte_ms }
+            request_to_answer_accepted_ms = if ($accepted) { $accepted.ts_ms - $request.ts_ms }
+            close_to_answer_accepted_ms = if ($segment -and $accepted) { $accepted.ts_ms - $segment.ts_ms }
+        }
+    }
+    [pscustomobject]@{
+        device = $Device
+        core_epoch = $latest.core_epoch
+        after_sequence = $start.after_sequence
+        end_sequence = $latest.seq
+        wake_sequences = @($target | Where-Object kind -eq 'keyword_wake' | ForEach-Object seq)
+        asr_failures = @($target | Where-Object kind -eq 'mic_asr_failed' | Select-Object seq,input_id)
+        requests = @($turns | Where-Object { $null -ne $_ })
+    } | ConvertTo-Json -Depth 6
+} finally {
+    Invoke-Device forward --remove "tcp:$port"
+}
