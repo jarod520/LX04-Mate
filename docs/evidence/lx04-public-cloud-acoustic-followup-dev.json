@@ -1,0 +1,38 @@
+{
+  "clip": "same synthetic arithmetic question in both turns",
+  "media_volume": 3,
+  "media_volume_max": 20,
+  "keyword_events": 1,
+  "follow_window_ms": 9000,
+  "follow_window_open_before_second_turn": true,
+  "followup_credits_before_second_turn": 2,
+  "detection_threshold_rms": 20,
+  "turns": [
+    {
+      "kind": "First",
+      "input_id": 1,
+      "asr_headers_ms": 4528,
+      "close_to_asr_ms": 4532,
+      "asr_to_request_ms": 14,
+      "llm_first_byte_ms": 880,
+      "turn_to_first_audio_ms": 1443,
+      "close_to_gateway_accepted_ms": 6098,
+      "accepted_to_acoustic_block_read_ms": 389,
+      "close_to_acoustic_block_read_ms": 6487,
+      "pcm_bytes": 19060
+    },
+    {
+      "kind": "Followup",
+      "input_id": 2,
+      "asr_headers_ms": 4883,
+      "close_to_asr_ms": 4887,
+      "asr_to_request_ms": 12,
+      "llm_first_byte_ms": 876,
+      "turn_to_first_audio_ms": 1740,
+      "close_to_gateway_accepted_ms": 6887,
+      "accepted_to_acoustic_block_read_ms": 347,
+      "close_to_acoustic_block_read_ms": 7234,
+      "pcm_bytes": 37500
+    }
+  ]
+}
