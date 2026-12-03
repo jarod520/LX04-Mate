@@ -1,0 +1,192 @@
+{
+  "date": "2026-12-04",
+  "device": "LX04 development .61",
+  "scope": "Standalone ARMv7 compact-review KWS with the full keyword table and paced 80 ms stereo input. The same paired wake fixture followed different prefixes. The TV-only condition used the same real AEC uplink on both lanes during its 120-second prefix. Results cover KWS events.",
+  "core_not_started": true,
+  "experimental_binary_sha256": "86bccbd1f74bad01dffdd06920a35139c08ab4f56a0ea1b460944bcd09ab953d",
+  "keyword_sha256": "dbecc3a4b4fe8036065a94d9be8d0b97e5fc312c5398d0647ee0cfe77d47b3ff",
+  "source_tv": {
+    "seconds": 120,
+    "sha256": "33b11a5a8bfd1d6107b2a4a66755b7d67ccd1c5a26bb63f2b541a1c304ad9ce5",
+    "candidates": [
+      {
+        "fed_ms": 18080,
+        "keyword": "继续播放",
+        "lane": 0,
+        "passed": false,
+        "duration_ms": 2320,
+        "lag_ms": 208,
+        "l2_ms": 0
+      },
+      {
+        "fed_ms": 18080,
+        "keyword": "继续播放",
+        "lane": 1,
+        "passed": false,
+        "duration_ms": 2320,
+        "lag_ms": 209,
+        "l2_ms": 0
+      }
+    ],
+    "accepted": 0,
+    "capture": "2026-12-01 18:22 Asia/Shanghai living-room LX04, post-AEC uplink, no test speech"
+  },
+  "silence_separator_seconds": 2,
+  "reference_fixture": {
+    "target_trials": 10,
+    "non_target_windows": 4,
+    "switch_targets": 3,
+    "source_sha256": "3f0cfa4b1119bf3fcf061cea7ec29d9999c954da86f58a25635271be7fc8c6a2"
+  },
+  "installed_mate_voice_services_and_media_unchanged": true,
+  "runs": [
+    {
+      "condition": "no_prefix",
+      "prefix_ms": 0,
+      "input_sha256": "3f0cfa4b1119bf3fcf061cea7ec29d9999c954da86f58a25635271be7fc8c6a2",
+      "frames_per_lane": 798720,
+      "pacer_blocks": 624,
+      "pacer_elapsed_ms": 49840,
+      "pacer_max_feed_lateness_ms": 7,
+      "review_dropped": 0,
+      "accepted_trials": [
+        1,
+        2,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "off_target_accepts": [],
+      "switch_accept_times_relative_ms": [
+        44640,
+        46560,
+        48480
+      ],
+      "trial_7_candidates": [
+        {
+          "relative_ms": 20320,
+          "lane": 0,
+          "l2_passed": true,
+          "l2_ms": 1858
+        }
+      ],
+      "trial_10_candidates": [
+        {
+          "relative_ms": 28960,
+          "lane": 0,
+          "l2_passed": true,
+          "l2_ms": 1018
+        },
+        {
+          "relative_ms": 28960,
+          "lane": 1,
+          "l2_passed": false,
+          "l2_ms": 1023
+        }
+      ]
+    },
+    {
+      "condition": "silence_1920_ms",
+      "prefix_ms": 1920,
+      "input_sha256": "c037263e905bdc647e392b112aebfbf440c43592c99e49ebf391031596e1f306",
+      "frames_per_lane": 829440,
+      "pacer_blocks": 648,
+      "pacer_elapsed_ms": 51760,
+      "pacer_max_feed_lateness_ms": 6,
+      "review_dropped": 0,
+      "accepted_trials": [
+        1,
+        2,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "off_target_accepts": [],
+      "switch_accept_times_relative_ms": [
+        44640,
+        46560,
+        48480
+      ],
+      "trial_7_candidates": [
+        {
+          "relative_ms": 20320,
+          "lane": 0,
+          "l2_passed": true,
+          "l2_ms": 1840
+        }
+      ],
+      "trial_10_candidates": [
+        {
+          "relative_ms": 28960,
+          "lane": 0,
+          "l2_passed": true,
+          "l2_ms": 1001
+        },
+        {
+          "relative_ms": 28960,
+          "lane": 1,
+          "l2_passed": false,
+          "l2_ms": 1030
+        }
+      ]
+    },
+    {
+      "condition": "silence_2000_ms",
+      "prefix_ms": 2000,
+      "input_sha256": "c7c46e1d2f9783c4071b916e735c270520ac87a995f5540107da9e3e281a993e",
+      "frames_per_lane": 830720,
+      "pacer_blocks": 649,
+      "pacer_elapsed_ms": 51841,
+      "pacer_max_feed_lateness_ms": 6,
+      "review_dropped": 0,
+      "accepted_trials": [
+        1,
+        2,
+        5,
+        6,
+        8,
+        9
+      ],
+      "off_target_accepts": [],
+      "switch_accept_times_relative_ms": [
+        44560,
+        46480,
+        48400
+      ],
+      "trial_7_candidates": [],
+      "trial_10_candidates": []
+    },
+    {
+      "condition": "tv_120_s_with_silence_2000_ms",
+      "prefix_ms": 122000,
+      "input_sha256": "01ca501ad04b5f94a0ee8bc7a6755e7d203b15d86f2ccbac48413cc6a81c7144",
+      "frames_per_lane": 2750720,
+      "pacer_blocks": 2149,
+      "pacer_elapsed_ms": 171840,
+      "pacer_max_feed_lateness_ms": 5,
+      "review_dropped": 0,
+      "accepted_trials": [
+        1,
+        2,
+        5,
+        6,
+        8,
+        9
+      ],
+      "off_target_accepts": [],
+      "switch_accept_times_relative_ms": [
+        44560,
+        46480,
+        48400
+      ],
+      "trial_7_candidates": [],
+      "trial_10_candidates": []
+    }
+  ]
+}
