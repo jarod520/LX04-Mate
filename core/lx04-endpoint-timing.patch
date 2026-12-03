@@ -1,7 +1,8 @@
 diff --git a/crates/hm-core/src/mic.rs b/crates/hm-core/src/mic.rs
+index 941416b..b3804f2 100644
 --- a/crates/hm-core/src/mic.rs
 +++ b/crates/hm-core/src/mic.rs
-@@ -246,6 +246,8 @@
+@@ -246,6 +246,8 @@ pub struct MicSegment {
      /// Why the segment closed. A cap close is not a sentence end (see the
      /// enum's docs); the caller logs it as such.
      pub close_reason: CloseReason,
@@ -10,7 +11,7 @@ diff --git a/crates/hm-core/src/mic.rs b/crates/hm-core/src/mic.rs
      /// Counters snapshot for diagnostics.
      pub total_blocks_seen: u64,
      /// Physical wake-word timeline slice classification (#261).
-@@ -798,6 +800,16 @@
+@@ -798,6 +800,16 @@ impl MicProcessor {
          // The trailing quiet blocks belong to the hangover, not the user —
          // keep them (they carry breath/tail consonants ASR wants) but a
          // full hangover tail of near-silence is trimmed to half.
@@ -27,7 +28,7 @@ diff --git a/crates/hm-core/src/mic.rs b/crates/hm-core/src/mic.rs
          let trim = if close_reason == CloseReason::Quiet {
              self.cfg.end_blocks / 2
          } else {
-@@ -945,6 +957,7 @@
+@@ -945,6 +957,7 @@ impl MicProcessor {
              sample_rate,
              blocks,
              close_reason,
@@ -36,13 +37,42 @@ diff --git a/crates/hm-core/src/mic.rs b/crates/hm-core/src/mic.rs
              wake_slice: if keep {
                  wake_slice
 diff --git a/crates/hm-core/src/voice/input_turn.rs b/crates/hm-core/src/voice/input_turn.rs
+index 2bd80ca..0d23711 100644
 --- a/crates/hm-core/src/voice/input_turn.rs
 +++ b/crates/hm-core/src/voice/input_turn.rs
-@@ -395,6 +395,7 @@
+@@ -259,7 +259,8 @@ impl VoicePipeline {
+                         st.barge.note_loud(now);
+                     }
+                 }
+-                self.handle_mic_outcome(&device, outcome, sample_rate, ts);
++                // A result here can come from replayed barge head audio.
++                self.handle_mic_outcome(&device, outcome, sample_rate, ts, false);
+                 return;
+             }
+             BargePhase::None => {}
+@@ -309,7 +310,7 @@ impl VoicePipeline {
+             }
+             st.chunk_window_count += 1;
+         }
+-        self.handle_mic_outcome(&device, outcome, sample_rate, ts);
++        self.handle_mic_outcome(&device, outcome, sample_rate, ts, true);
+     }
+ 
+     /// Shared tail of every mic feed path: counters, notes, ASR dispatch.
+@@ -319,6 +320,7 @@ impl VoicePipeline {
+         outcome: FeedOutcome,
+         sample_rate: u32,
+         ts: u64,
++        from_live_frame: bool,
+     ) {
+         match outcome {
+             FeedOutcome::SpeechStarted => {
+@@ -395,6 +397,8 @@ impl VoicePipeline {
                      json!({ "device": device, "blocks": seg.blocks, "duration_ms": duration_ms,
                              "head_ms": 0, "barge_in": barge_served,
                              "close_reason": close_reason,
 +                            "endpoint_quiet_audio_ms": seg.endpoint_quiet_audio_ms,
++                            "closing_gateway_frame_ts_ms": (from_live_frame && ts > 0).then_some(ts),
                              "floor_db": floor, "start_db": vad_start, "end_db": vad_end,
                              "ticket": ticket }),
                  );

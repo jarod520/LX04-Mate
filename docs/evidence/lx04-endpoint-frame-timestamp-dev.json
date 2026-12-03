@@ -1,0 +1,104 @@
+{
+  "date": "2026-12-04",
+  "device": "LX04 development .61, ARMv7 Android",
+  "core_test_binary_sha256": "86ec7fdef610c24998621d966c96ed84525270299de1eb83b8037e8f62177bcd",
+  "build": "Pinned upstream and repository Core patch chain with the closing-frame timestamp change. No uncommitted wake cue overlay.",
+  "scope": "Isolated Core with Silero and mock providers. ADB-forwarded simulated gateway sends prerecorded PCM and returns mock playback receipts.",
+  "assertion": "The emitted frame timestamp matches the known closing PCM frame in all six turns. The fixture identifies the closing frame via the last retained frame sequence and the four-quiet-frame trim.",
+  "clock": "Negative deltas are within the host-to-device clock uncertainty in the fixture. On an LX04 native standalone deployment, gateway and Core use the same device wall clock. The report leaves negative deltas blank.",
+  "coverage": "Successful First and Followup turns were exercised on ARMv7. The observer also passed synthetic successful, failed, legacy, and invalid-clock report cases. Physical capture, actual speaker onset, and the replayed barge head path did not run in the ARMv7 fixture.",
+  "runs": [
+    {
+      "injected_gap_before_second_turn_silence_ms": 0,
+      "endpoint": "silero",
+      "clock_uncertainty_ms": 41,
+      "turns": [
+        {
+          "request": "First",
+          "clip": 11,
+          "endpoint_quiet_audio_ms": 640,
+          "close_reason": "quiet",
+          "last_frame_timestamp_matches": true,
+          "gateway_frame_to_core_close_ms": 1,
+          "marked_end_to_close_ms": 690,
+          "marked_end_to_closing_frame_write_ms": 689,
+          "closing_frame_write_to_core_close_ms": 1,
+          "largest_sender_gap_through_closing_frame_ms": 96,
+          "close_to_transcript_ms": 464
+        },
+        {
+          "request": "Followup",
+          "clip": 12,
+          "endpoint_quiet_audio_ms": 640,
+          "close_reason": "quiet",
+          "last_frame_timestamp_matches": true,
+          "gateway_frame_to_core_close_ms": 10,
+          "marked_end_to_close_ms": 830,
+          "marked_end_to_closing_frame_write_ms": 820,
+          "closing_frame_write_to_core_close_ms": 10,
+          "largest_sender_gap_through_closing_frame_ms": 95,
+          "close_to_transcript_ms": 498
+        },
+        {
+          "request": "Followup",
+          "clip": 13,
+          "endpoint_quiet_audio_ms": 640,
+          "close_reason": "quiet",
+          "last_frame_timestamp_matches": true,
+          "gateway_frame_to_core_close_ms": 2,
+          "marked_end_to_close_ms": 766,
+          "marked_end_to_closing_frame_write_ms": 763,
+          "closing_frame_write_to_core_close_ms": 2,
+          "largest_sender_gap_through_closing_frame_ms": 96,
+          "close_to_transcript_ms": 488
+        }
+      ]
+    },
+    {
+      "injected_gap_before_second_turn_silence_ms": 1200,
+      "endpoint": "silero",
+      "clock_uncertainty_ms": 79,
+      "turns": [
+        {
+          "request": "First",
+          "clip": 11,
+          "endpoint_quiet_audio_ms": 640,
+          "close_reason": "quiet",
+          "last_frame_timestamp_matches": true,
+          "gateway_frame_to_core_close_ms": 19,
+          "marked_end_to_close_ms": 701,
+          "marked_end_to_closing_frame_write_ms": 682,
+          "closing_frame_write_to_core_close_ms": 19,
+          "largest_sender_gap_through_closing_frame_ms": 95,
+          "close_to_transcript_ms": 470
+        },
+        {
+          "request": "Followup",
+          "clip": 12,
+          "endpoint_quiet_audio_ms": 640,
+          "close_reason": "quiet",
+          "last_frame_timestamp_matches": true,
+          "gateway_frame_to_core_close_ms": -15,
+          "marked_end_to_close_ms": 2020,
+          "marked_end_to_closing_frame_write_ms": 2035,
+          "closing_frame_write_to_core_close_ms": -15,
+          "largest_sender_gap_through_closing_frame_ms": 1307,
+          "close_to_transcript_ms": 475
+        },
+        {
+          "request": "Followup",
+          "clip": 13,
+          "endpoint_quiet_audio_ms": 640,
+          "close_reason": "quiet",
+          "last_frame_timestamp_matches": true,
+          "gateway_frame_to_core_close_ms": -25,
+          "marked_end_to_close_ms": 743,
+          "marked_end_to_closing_frame_write_ms": 768,
+          "closing_frame_write_to_core_close_ms": -25,
+          "largest_sender_gap_through_closing_frame_ms": 95,
+          "close_to_transcript_ms": 462
+        }
+      ]
+    }
+  ]
+}

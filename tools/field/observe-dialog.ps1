@@ -114,6 +114,11 @@ try {
             close_seq = $segment.seq
             close_reason = $segment.close_reason
             endpoint_quiet_audio_ms = $segment.endpoint_quiet_audio_ms
+            closing_gateway_frame_ts_ms = $segment.closing_gateway_frame_ts_ms
+            gateway_frame_to_close_ms = if ($segment.closing_gateway_frame_ts_ms -gt 0 -and
+                $segment.closing_gateway_frame_ts_ms -le $segment.ts_ms) {
+                $segment.ts_ms - $segment.closing_gateway_frame_ts_ms
+            }
             close_to_failure_ms = if ($segment) { $failure.ts_ms - $segment.ts_ms }
             reason = if ($failure.error -match '^input recognition deadline expired$') { 'core_recognition_deadline' }
                      elseif ($failure.error -match 'timed out|timeout') { 'timeout' }
@@ -175,6 +180,11 @@ try {
             close_ms = $segment.ts_ms
             close_reason = $segment.close_reason
             endpoint_quiet_audio_ms = $segment.endpoint_quiet_audio_ms
+            closing_gateway_frame_ts_ms = $segment.closing_gateway_frame_ts_ms
+            gateway_frame_to_close_ms = if ($segment.closing_gateway_frame_ts_ms -gt 0 -and
+                $segment.closing_gateway_frame_ts_ms -le $segment.ts_ms) {
+                $segment.ts_ms - $segment.closing_gateway_frame_ts_ms
+            }
             input_id = $recognized.input_id
             asr_result_ms = $recognized.ts_ms
             asr_http = if ($IncludeAsrHttp) { Find-AsrHttpTiming $segment $recognized }
