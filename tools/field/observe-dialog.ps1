@@ -124,7 +124,11 @@ try {
         })
         $task = if ($turnEnd.Count -eq 1) { $turnEnd[0].task }
         $firstPlay = if ($task) {
-            ($target | Where-Object { $_.kind -eq 'tts_streamed' -and $_.task -eq $task } | Select-Object -First 1).play
+            $firstAnswer = $target | Where-Object {
+                $_.task -eq $task -and (($_.kind -eq 'tts_streamed' -and $_.play) -or
+                    ($_.kind -eq 'tts_played' -and $_.delivery_kind -eq 'answer' -and $_.play_id))
+            } | Select-Object -First 1
+            if ($firstAnswer.kind -eq 'tts_streamed') { $firstAnswer.play } else { $firstAnswer.play_id }
         }
         $accepted = if ($firstPlay) {
             $rows | Where-Object { $_.kind -eq 'play_stage' -and $_.stage -eq 'accepted' -and $_.play_id -eq $firstPlay } |
