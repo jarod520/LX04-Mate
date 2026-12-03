@@ -4,7 +4,8 @@ param(
     [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]*$')][string]$Release,
     [ValidateRange(10, 300)][int]$Seconds = 90,
     [switch]$Preflight, [switch]$StopAfterAnswer, [switch]$WakeOnly, [switch]$RequireWeb, [switch]$RequireFollowUp, [switch]$PrepareWakeAck, [switch]$RequireOneShot,
-    [switch]$PauseInstalledMate, [switch]$RequireVpm
+    [switch]$PauseInstalledMate, [switch]$RequireVpm,
+    [string]$DialogReport
 )
 $ErrorActionPreference = 'Stop'
 if (($WakeOnly -and ($StopAfterAnswer -or $RequireFollowUp)) -or ($StopAfterAnswer -and $RequireFollowUp)) {
@@ -13,9 +14,10 @@ if (($WakeOnly -and ($StopAfterAnswer -or $RequireFollowUp)) -or ($StopAfterAnsw
 if ($RequireOneShot -and ($Preflight -or $WakeOnly -or $StopAfterAnswer -or $RequireFollowUp)) {
     throw 'RequireOneShot must run in its own field window'
 }
-if ($Preflight -and ($WakeOnly -or $StopAfterAnswer -or $RequireFollowUp)) {
+if ($Preflight -and ($WakeOnly -or $StopAfterAnswer -or $RequireFollowUp -or $DialogReport)) {
     throw 'Preflight cannot be combined with a timed field test'
 }
+if ($DialogReport -and (Test-Path -LiteralPath $DialogReport)) { throw 'Dialog report path already exists' }
 $ctl = '/data/adb/lx04-mate/matectl'
 function Invoke-Lx04Adb {
     & $AdbPath -s $Device @args
@@ -78,6 +80,8 @@ $base = "$origin/api/v0"
 $selected = $false
 $restoreRunning = $false
 $gatewayVolumeCommands = 0
+$dialogBaseline = $null
+$dialogReportError = $null
 try {
     if ($wasRunning) {
         $restoreRunning = $true
@@ -176,6 +180,12 @@ try {
     }
     $before = @((Invoke-RestMethod "$base/voice/log" -TimeoutSec 3).events | Sort-Object seq)
     $lastEvent = $before | Select-Object -Last 1
+    if ($DialogReport) {
+        if (!$lastEvent.core_epoch) { throw 'No Core event baseline for the dialog report' }
+        $dialogBaseline = New-TemporaryFile
+        [pscustomobject]@{ device = $Device; core_epoch = $lastEvent.core_epoch; after_sequence = $lastEvent.seq } |
+            ConvertTo-Json -Compress | Set-Content -LiteralPath $dialogBaseline.FullName -Encoding utf8
+    }
     $seen = [Collections.Generic.HashSet[long]]::new()
     foreach ($event in $before) { $null = $seen.Add([long]$event.seq) }
     $events = [Collections.Generic.List[object]]::new()
@@ -349,6 +359,21 @@ try {
     if ($StopAfterAnswer -and !$answers.Count) { throw 'No streamed answer with a matching device completion within the field window' }
 } finally {
     try {
+        if ($dialogBaseline) {
+            try {
+                $report = & "$PSScriptRoot/observe-dialog.ps1" -AdbPath $AdbPath -Device $Device `
+                    -Baseline $dialogBaseline.FullName -IncludeAsrHttp
+                $reportPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($DialogReport)
+                $reportFile = [IO.File]::Open($reportPath, [IO.FileMode]::CreateNew)
+                try {
+                    $bytes = [Text.Encoding]::UTF8.GetBytes($report + [Environment]::NewLine)
+                    $reportFile.Write($bytes, 0, $bytes.Length)
+                } finally { $reportFile.Dispose() }
+            } catch {
+                $dialogReportError = $_
+                Write-Warning "Could not save dialog report. $($_.Exception.Message)"
+            } finally { Remove-Item -LiteralPath $dialogBaseline.FullName -ErrorAction SilentlyContinue }
+        }
         if ($selected -and $RequireVpm) {
             $vpmLog = @(Get-VpmLog)
             $vpmReady = [bool]($vpmLog -match $vpmCheckpointPattern)
@@ -410,3 +435,4 @@ try {
         Write-Warning 'Android logged a default-stream volume adjustment. Review the target stream before accepting fixed volume.'
     }
 }
+if ($dialogReportError) { throw $dialogReportError }

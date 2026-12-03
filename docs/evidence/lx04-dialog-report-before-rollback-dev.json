@@ -1,0 +1,43 @@
+{
+  "date": "2026-12-04",
+  "device": "192.168.0.61:5555",
+  "candidate": "field-endpoint-timing-7365814",
+  "scope": "10-second silent field rehearsal with follow-up required. No participant speech was scheduled.",
+  "expected_no_followup_error": true,
+  "report": {
+    "device": "192.168.0.61:5555",
+    "core_epoch": 1796323287607,
+    "after_sequence": 12,
+    "end_sequence": 12,
+    "event_source": "recent",
+    "wake_sequences": [],
+    "wake_events": [],
+    "asr_failures": [],
+    "unwoken_sequences": [],
+    "requests": []
+  },
+  "rollback": {
+    "mate_status_match": true,
+    "speaker_volume_before": 2,
+    "speaker_volume_after": 2,
+    "media_volume_log_available": true,
+    "gateway_volume_before": null,
+    "gateway_volume_after": null,
+    "gateway_muted_before": null,
+    "gateway_muted_after": null,
+    "gateway_audio_state_available": false,
+    "gateway_audio_state_match": null,
+    "gateway_volume_commands": 0,
+    "media_volume_commands": 0,
+    "default_stream_volume_adjustments": 0,
+    "xiaonexus_pid_match": true,
+    "stock_voice_pid_match": true
+  },
+  "room_state_unchanged": true,
+  "existing_report_preserved": true,
+  "output_write_error": {
+    "error_reported": true,
+    "exit_code": 1,
+    "verified_after_rollback": true
+  }
+}
