@@ -1,0 +1,582 @@
+{
+  "date": "2026-12-03",
+  "device": "LX04 development .61",
+  "kws_probe_sha256": "edfcdae6c0ccb793fc5c3a1dfed4949e273e1af28b5c6e53c9d72afa8a5fddd7",
+  "gateway_sha256": "323042b8fe764acdb7a5c1063aa00b9a2518bdf44f6c39039f0a55e7dc303370",
+  "scope": "Same four-path batched dual-stream probe and asynchronous review path; change --num-threads for both model instances; two threads tested first in each comparison",
+  "replay": "42 seconds of annotated held-out dual-track TV mixture, 80 ms pacing, 10 target trials and 4 non-target trials",
+  "live": "Quiet physical microphone capture with isolated Core and a drain-only independent peer; 24 seconds after readiness; 20 ms gateway blocks",
+  "results": {
+    "t1": {
+      "num_inference_threads": 1,
+      "replay": {
+        "ready_ms": 22213,
+        "pacer_elapsed_ms": 44937,
+        "input_ms": 45686,
+        "max_write_late_ms": 3171,
+        "frames_per_track": 672000,
+        "dropped_reviews": 0,
+        "hits": [
+          1,
+          2,
+          4,
+          5,
+          6,
+          8,
+          9,
+          10
+        ],
+        "outside_target_hits": 0,
+        "candidates": [
+          {
+            "lane": 1,
+            "trial": 1,
+            "at_ms": 2080,
+            "in_target": true,
+            "passed": true,
+            "lag_ms": 1358,
+            "review_ms": 1019
+          },
+          {
+            "lane": 0,
+            "trial": 1,
+            "at_ms": 2400,
+            "in_target": true,
+            "passed": true,
+            "lag_ms": 1998,
+            "review_ms": 992
+          },
+          {
+            "lane": 0,
+            "trial": 2,
+            "at_ms": 4960,
+            "in_target": true,
+            "passed": true,
+            "lag_ms": 1308,
+            "review_ms": 971
+          },
+          {
+            "lane": 1,
+            "trial": 3,
+            "at_ms": 8160,
+            "in_target": true,
+            "passed": false,
+            "lag_ms": 1284,
+            "review_ms": 950
+          },
+          {
+            "lane": 0,
+            "trial": 4,
+            "at_ms": 11040,
+            "in_target": true,
+            "passed": true,
+            "lag_ms": 1156,
+            "review_ms": 817
+          },
+          {
+            "lane": 0,
+            "trial": 5,
+            "at_ms": 14240,
+            "in_target": true,
+            "passed": true,
+            "lag_ms": 1319,
+            "review_ms": 995
+          },
+          {
+            "lane": 1,
+            "trial": 5,
+            "at_ms": 14240,
+            "in_target": true,
+            "passed": true,
+            "lag_ms": 2307,
+            "review_ms": 988
+          },
+          {
+            "lane": 0,
+            "trial": 6,
+            "at_ms": 17120,
+            "in_target": true,
+            "passed": true,
+            "lag_ms": 1153,
+            "review_ms": 827
+          },
+          {
+            "lane": 0,
+            "trial": 8,
+            "at_ms": 22880,
+            "in_target": true,
+            "passed": true,
+            "lag_ms": 1335,
+            "review_ms": 1009
+          },
+          {
+            "lane": 1,
+            "trial": 8,
+            "at_ms": 22880,
+            "in_target": true,
+            "passed": true,
+            "lag_ms": 2308,
+            "review_ms": 973
+          },
+          {
+            "lane": 0,
+            "trial": 9,
+            "at_ms": 26080,
+            "in_target": true,
+            "passed": true,
+            "lag_ms": 1535,
+            "review_ms": 1204
+          },
+          {
+            "lane": 1,
+            "trial": 9,
+            "at_ms": 26080,
+            "in_target": true,
+            "passed": true,
+            "lag_ms": 2502,
+            "review_ms": 967
+          },
+          {
+            "lane": 0,
+            "trial": 10,
+            "at_ms": 28960,
+            "in_target": true,
+            "passed": true,
+            "lag_ms": 1345,
+            "review_ms": 1018
+          },
+          {
+            "lane": 0,
+            "trial": 13,
+            "at_ms": 38560,
+            "in_target": false,
+            "passed": false,
+            "lag_ms": 336,
+            "review_ms": 0
+          },
+          {
+            "lane": 1,
+            "trial": 13,
+            "at_ms": 38560,
+            "in_target": false,
+            "passed": false,
+            "lag_ms": 337,
+            "review_ms": 0
+          },
+          {
+            "lane": 0,
+            "trial": 14,
+            "at_ms": 41120,
+            "in_target": false,
+            "passed": false,
+            "lag_ms": 2188,
+            "review_ms": 1869
+          }
+        ],
+        "profile": [
+          {
+            "window_ms": 10315,
+            "frames": 145920,
+            "read_ms": 443,
+            "feature_ms": 148,
+            "decode_ms": 9552,
+            "decode_chunks": 56,
+            "thread_cpu_ms": 9620
+          },
+          {
+            "window_ms": 10156,
+            "frames": 148480,
+            "read_ms": 6,
+            "feature_ms": 156,
+            "decode_ms": 9831,
+            "decode_chunks": 58,
+            "thread_cpu_ms": 9972
+          },
+          {
+            "window_ms": 10080,
+            "frames": 148480,
+            "read_ms": 7,
+            "feature_ms": 152,
+            "decode_ms": 9756,
+            "decode_chunks": 58,
+            "thread_cpu_ms": 9904
+          },
+          {
+            "window_ms": 10289,
+            "frames": 153600,
+            "read_ms": 8,
+            "feature_ms": 158,
+            "decode_ms": 9954,
+            "decode_chunks": 60,
+            "thread_cpu_ms": 10176
+          }
+        ],
+        "cpu_online_before": "0-3",
+        "cpu_online_after": "0-3"
+      },
+      "live": {
+        "cpu_online_before": "0-2",
+        "cpu_online_after": "0-3",
+        "primary_drops_per_10_s_window": [
+          66,
+          70
+        ],
+        "checkpoints": [
+          {
+            "primary_dropped_blocks": 1047,
+            "stub_dropped_blocks": 0
+          },
+          {
+            "primary_dropped_blocks": 1113,
+            "stub_dropped_blocks": 0
+          },
+          {
+            "primary_dropped_blocks": 1183,
+            "stub_dropped_blocks": 0
+          }
+        ],
+        "profiles": [
+          {
+            "window_ms": 10005,
+            "frames_per_track": 140800,
+            "read_ms": 4,
+            "feature_ms": 150,
+            "decode_ms": 9695,
+            "decode_chunks": 54,
+            "thread_cpu_ms": 9720
+          },
+          {
+            "window_ms": 10000,
+            "frames_per_track": 140800,
+            "read_ms": 5,
+            "feature_ms": 156,
+            "decode_ms": 9683,
+            "decode_chunks": 54,
+            "thread_cpu_ms": 9690
+          }
+        ],
+        "capture": [
+          {
+            "frames": 160000,
+            "xruns": 0
+          },
+          {
+            "frames": 320000,
+            "xruns": 0
+          },
+          {
+            "frames": 480000,
+            "xruns": 0
+          },
+          {
+            "frames": 640000,
+            "xruns": 0
+          },
+          {
+            "frames": 800000,
+            "xruns": 0
+          }
+        ],
+        "keyword_candidates": 0,
+        "process": [
+          "26182 rss_kb=58256 cpu_ticks=2486",
+          "26182 rss_kb=56288 cpu_ticks=4839"
+        ]
+      }
+    },
+    "t2": {
+      "num_inference_threads": 2,
+      "replay": {
+        "ready_ms": 22082,
+        "pacer_elapsed_ms": 49950,
+        "input_ms": 51202,
+        "max_write_late_ms": 9254,
+        "frames_per_track": 672000,
+        "dropped_reviews": 0,
+        "hits": [
+          1,
+          2,
+          4,
+          5,
+          6,
+          8,
+          9,
+          10
+        ],
+        "outside_target_hits": 0,
+        "candidates": [
+          {
+            "lane": 1,
+            "trial": 1,
+            "at_ms": 2080,
+            "in_target": true,
+            "passed": true,
+            "lag_ms": 1844,
+            "review_ms": 1584
+          },
+          {
+            "lane": 0,
+            "trial": 1,
+            "at_ms": 2400,
+            "in_target": true,
+            "passed": true,
+            "lag_ms": 3743,
+            "review_ms": 2219
+          },
+          {
+            "lane": 0,
+            "trial": 2,
+            "at_ms": 4960,
+            "in_target": true,
+            "passed": true,
+            "lag_ms": 1965,
+            "review_ms": 1625
+          },
+          {
+            "lane": 1,
+            "trial": 3,
+            "at_ms": 8160,
+            "in_target": true,
+            "passed": false,
+            "lag_ms": 2110,
+            "review_ms": 1846
+          },
+          {
+            "lane": 0,
+            "trial": 4,
+            "at_ms": 11040,
+            "in_target": true,
+            "passed": true,
+            "lag_ms": 1681,
+            "review_ms": 1427
+          },
+          {
+            "lane": 0,
+            "trial": 5,
+            "at_ms": 14240,
+            "in_target": true,
+            "passed": true,
+            "lag_ms": 2012,
+            "review_ms": 1754
+          },
+          {
+            "lane": 1,
+            "trial": 5,
+            "at_ms": 14240,
+            "in_target": true,
+            "passed": true,
+            "lag_ms": 3671,
+            "review_ms": 1659
+          },
+          {
+            "lane": 0,
+            "trial": 6,
+            "at_ms": 17120,
+            "in_target": true,
+            "passed": true,
+            "lag_ms": 1686,
+            "review_ms": 1449
+          },
+          {
+            "lane": 0,
+            "trial": 8,
+            "at_ms": 22880,
+            "in_target": true,
+            "passed": true,
+            "lag_ms": 2070,
+            "review_ms": 1825
+          },
+          {
+            "lane": 1,
+            "trial": 8,
+            "at_ms": 22880,
+            "in_target": true,
+            "passed": true,
+            "lag_ms": 3758,
+            "review_ms": 1688
+          },
+          {
+            "lane": 0,
+            "trial": 9,
+            "at_ms": 26080,
+            "in_target": true,
+            "passed": true,
+            "lag_ms": 2423,
+            "review_ms": 2165
+          },
+          {
+            "lane": 1,
+            "trial": 9,
+            "at_ms": 26080,
+            "in_target": true,
+            "passed": true,
+            "lag_ms": 4333,
+            "review_ms": 1909
+          },
+          {
+            "lane": 0,
+            "trial": 10,
+            "at_ms": 28960,
+            "in_target": true,
+            "passed": true,
+            "lag_ms": 2161,
+            "review_ms": 1865
+          },
+          {
+            "lane": 0,
+            "trial": 13,
+            "at_ms": 38560,
+            "in_target": false,
+            "passed": false,
+            "lag_ms": 268,
+            "review_ms": 0
+          },
+          {
+            "lane": 1,
+            "trial": 13,
+            "at_ms": 38560,
+            "in_target": false,
+            "passed": false,
+            "lag_ms": 270,
+            "review_ms": 0
+          },
+          {
+            "lane": 0,
+            "trial": 14,
+            "at_ms": 41120,
+            "in_target": false,
+            "passed": false,
+            "lag_ms": 2741,
+            "review_ms": 2442
+          }
+        ],
+        "profile": [
+          {
+            "window_ms": 10032,
+            "frames": 115200,
+            "read_ms": 696,
+            "feature_ms": 168,
+            "decode_ms": 8926,
+            "decode_chunks": 44,
+            "thread_cpu_ms": 6439
+          },
+          {
+            "window_ms": 10337,
+            "frames": 133120,
+            "read_ms": 8,
+            "feature_ms": 184,
+            "decode_ms": 9972,
+            "decode_chunks": 52,
+            "thread_cpu_ms": 7406
+          },
+          {
+            "window_ms": 10409,
+            "frames": 138240,
+            "read_ms": 9,
+            "feature_ms": 200,
+            "decode_ms": 10006,
+            "decode_chunks": 54,
+            "thread_cpu_ms": 7551
+          },
+          {
+            "window_ms": 10026,
+            "frames": 107520,
+            "read_ms": 10,
+            "feature_ms": 177,
+            "decode_ms": 9628,
+            "decode_chunks": 42,
+            "thread_cpu_ms": 6000
+          },
+          {
+            "window_ms": 10390,
+            "frames": 174080,
+            "read_ms": 2,
+            "feature_ms": 190,
+            "decode_ms": 9993,
+            "decode_chunks": 68,
+            "thread_cpu_ms": 9034
+          }
+        ],
+        "cpu_online_before": "0-2",
+        "cpu_online_after": "0-3"
+      },
+      "live": {
+        "cpu_online_before": "0-2",
+        "cpu_online_after": "0-3",
+        "primary_drops_per_10_s_window": [
+          132,
+          117
+        ],
+        "checkpoints": [
+          {
+            "primary_dropped_blocks": 1084,
+            "stub_dropped_blocks": 0
+          },
+          {
+            "primary_dropped_blocks": 1216,
+            "stub_dropped_blocks": 0
+          },
+          {
+            "primary_dropped_blocks": 1333,
+            "stub_dropped_blocks": 0
+          }
+        ],
+        "profiles": [
+          {
+            "window_ms": 10328,
+            "frames_per_track": 125440,
+            "read_ms": 4,
+            "feature_ms": 195,
+            "decode_ms": 9948,
+            "decode_chunks": 48,
+            "thread_cpu_ms": 7859
+          },
+          {
+            "window_ms": 10175,
+            "frames_per_track": 122880,
+            "read_ms": 5,
+            "feature_ms": 174,
+            "decode_ms": 9816,
+            "decode_chunks": 48,
+            "thread_cpu_ms": 7615
+          }
+        ],
+        "capture": [
+          {
+            "frames": 160000,
+            "xruns": 0
+          },
+          {
+            "frames": 320000,
+            "xruns": 0
+          },
+          {
+            "frames": 480000,
+            "xruns": 0
+          },
+          {
+            "frames": 640000,
+            "xruns": 0
+          },
+          {
+            "frames": 800000,
+            "xruns": 0
+          }
+        ],
+        "keyword_candidates": 0,
+        "process": [
+          "25817 rss_kb=57688 cpu_ticks=2624",
+          "25817 rss_kb=58684 cpu_ticks=7065"
+        ]
+      }
+    }
+  },
+  "before_and_after": {
+    "installed_release": "field-a",
+    "mate_running": false,
+    "boot_enabled": false,
+    "volume": 2,
+    "oem_vpm_pid": 408,
+    "xiaonexus_resident_pid": 453
+  }
+}
