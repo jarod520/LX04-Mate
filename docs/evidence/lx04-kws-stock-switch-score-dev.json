@@ -1,0 +1,92 @@
+{
+  "date": "2026-12-03",
+  "device": "LX04 development .61",
+  "scope": "Isolated standalone dual-track ARMv7 KWS. One default run and one prototype run. Same models, complete release vocabulary, global threshold, review and PCM. The prototype only reduces the first-pass score of the built-in switch phrase from 4.0 to 2.5.",
+  "fixture": {
+    "sha256": "3f0cfa4b1119bf3fcf061cea7ec29d9999c954da86f58a25635271be7fc8c6a2",
+    "frames_per_track": 798720,
+    "television_mix_ms": 42000,
+    "wake_targets": 10,
+    "non_targets": 4,
+    "appended_switch_cue_targets": 3
+  },
+  "runs": {
+    "default": {
+      "switch_l1_score": 4.0,
+      "loaded_vocabulary_sha256": "dbecc3a4b4fe8036065a94d9be8d0b97e5fc312c5398d0647ee0cfe77d47b3ff",
+      "ready_ms": 32098,
+      "accepted_wake_trials": [
+        1,
+        2,
+        5,
+        6,
+        8,
+        9,
+        10
+      ],
+      "non_target_pass_count": 0,
+      "switch_candidates_passed": [
+        {
+          "fed_ms": 44640,
+          "lane": 0,
+          "l2_ms": 777
+        },
+        {
+          "fed_ms": 46560,
+          "lane": 0,
+          "l2_ms": 1006
+        },
+        {
+          "fed_ms": 48480,
+          "lane": 0,
+          "l2_ms": 1003
+        }
+      ],
+      "review_drop_count": 0,
+      "elapsed_ms": 49840,
+      "max_write_late_ms": 4
+    },
+    "reduced": {
+      "switch_l1_score": 2.5,
+      "loaded_vocabulary_sha256": "dbecc3a4b4fe8036065a94d9be8d0b97e5fc312c5398d0647ee0cfe77d47b3ff",
+      "ready_ms": 33261,
+      "accepted_wake_trials": [
+        1,
+        2,
+        5,
+        6,
+        8,
+        9,
+        10
+      ],
+      "non_target_pass_count": 0,
+      "switch_candidates_passed": [
+        {
+          "fed_ms": 44640,
+          "lane": 0,
+          "l2_ms": 818
+        },
+        {
+          "fed_ms": 46560,
+          "lane": 0,
+          "l2_ms": 974
+        },
+        {
+          "fed_ms": 48480,
+          "lane": 0,
+          "l2_ms": 1014
+        }
+      ],
+      "review_drop_count": 0,
+      "elapsed_ms": 49840,
+      "max_write_late_ms": 4
+    }
+  },
+  "installed_state_checks": [
+    "release=field-a",
+    "stopped",
+    "boot=disabled",
+    "408",
+    "453"
+  ]
+}
