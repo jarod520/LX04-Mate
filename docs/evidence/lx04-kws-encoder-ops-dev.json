@@ -1,0 +1,320 @@
+{
+  "date": "2026-12-03",
+  "device": "LX04 development .61",
+  "scope": "Same INT8 chunk-16, one inference thread, four-path batched dual-stream spotter with async review. First 24 graph runs of the first-pass encoder only. Enabled/disabled on the same executable.",
+  "executable_sha256": "be81b1b1017224db7bcaf1b58c5cabfaae5cfe4619f257bcbb4232b18475fe1a",
+  "trace_sha256": "9049535276f6d592ed4d9bc304c7a515e1defa20b5ea99b04bf14e89bc174f26",
+  "trace_local_relative_path": "build/pair-gateway/load/batch-decoder/ort-stages/encoder-trace.json",
+  "trace_bytes": 36830654,
+  "input_manifest": "lx04-kws-model-chunk-dev.json",
+  "candidate_frame_lane_and_result_match": true,
+  "replay": {
+    "ops": {
+      "trace_enabled": true,
+      "frames_per_track": 672000,
+      "input_ms": 54241,
+      "max_write_late_ms": 11672,
+      "hits": [
+        1,
+        2,
+        4,
+        5,
+        6,
+        8,
+        9,
+        10
+      ],
+      "outside_target_hits": 0,
+      "candidate_count": 16,
+      "dropped_reviews": 0,
+      "cpu_online_before": "0-3",
+      "cpu_online_after": "0-2"
+    },
+    "noops": {
+      "trace_enabled": false,
+      "frames_per_track": 672000,
+      "input_ms": 45119,
+      "max_write_late_ms": 2595,
+      "hits": [
+        1,
+        2,
+        4,
+        5,
+        6,
+        8,
+        9,
+        10
+      ],
+      "outside_target_hits": 0,
+      "candidate_count": 16,
+      "dropped_reviews": 0,
+      "cpu_online_before": "0-2",
+      "cpu_online_after": "0-2"
+    }
+  },
+  "trace": {
+    "model_runs": 24,
+    "model_run_wall_us": 12488817,
+    "provider": "CPUExecutionProvider",
+    "node_kernel_events": 52296,
+    "node_kernel_wall_us": 8692872,
+    "top_ops": [
+      {
+        "op": "Conv",
+        "calls": 720,
+        "wall_us": 3645172,
+        "share_of_kernel_wall_pct": 41.93
+      },
+      {
+        "op": "DynamicQuantizeMatMul",
+        "calls": 2352,
+        "wall_us": 1240711,
+        "share_of_kernel_wall_pct": 14.27
+      },
+      {
+        "op": "Add",
+        "calls": 7632,
+        "wall_us": 476972,
+        "share_of_kernel_wall_pct": 5.49
+      },
+      {
+        "op": "Log",
+        "calls": 816,
+        "wall_us": 421135,
+        "share_of_kernel_wall_pct": 4.84
+      },
+      {
+        "op": "Sub",
+        "calls": 3768,
+        "wall_us": 395469,
+        "share_of_kernel_wall_pct": 4.55
+      },
+      {
+        "op": "Slice",
+        "calls": 3864,
+        "wall_us": 341689,
+        "share_of_kernel_wall_pct": 3.93
+      },
+      {
+        "op": "Exp",
+        "calls": 816,
+        "wall_us": 291182,
+        "share_of_kernel_wall_pct": 3.35
+      },
+      {
+        "op": "Mul",
+        "calls": 3864,
+        "wall_us": 206347,
+        "share_of_kernel_wall_pct": 2.37
+      },
+      {
+        "op": "Concat",
+        "calls": 3408,
+        "wall_us": 199121,
+        "share_of_kernel_wall_pct": 2.29
+      },
+      {
+        "op": "Where",
+        "calls": 1296,
+        "wall_us": 197595,
+        "share_of_kernel_wall_pct": 2.27
+      },
+      {
+        "op": "Unsqueeze",
+        "calls": 6120,
+        "wall_us": 190970,
+        "share_of_kernel_wall_pct": 2.2
+      },
+      {
+        "op": "Gather",
+        "calls": 4848,
+        "wall_us": 165661,
+        "share_of_kernel_wall_pct": 1.91
+      }
+    ],
+    "top_convolutions": [
+      {
+        "node": "/pointwise_conv2/Conv",
+        "calls": 24,
+        "wall_us": 855527,
+        "inputs": [
+          {
+            "float": [
+              2,
+              384,
+              16,
+              19
+            ]
+          },
+          {
+            "float": [
+              128,
+              384,
+              1,
+              1
+            ]
+          },
+          {
+            "float": [
+              128
+            ]
+          }
+        ],
+        "share_of_kernel_wall_pct": 9.84
+      },
+      {
+        "node": "/pointwise_conv1/Conv",
+        "calls": 24,
+        "wall_us": 835023,
+        "inputs": [
+          {
+            "float": [
+              2,
+              128,
+              16,
+              19
+            ]
+          },
+          {
+            "float": [
+              384,
+              128,
+              1,
+              1
+            ]
+          },
+          {
+            "float": [
+              384
+            ]
+          }
+        ],
+        "share_of_kernel_wall_pct": 9.61
+      },
+      {
+        "node": "/conv/conv.7/Conv",
+        "calls": 24,
+        "wall_us": 829075,
+        "inputs": [
+          {
+            "float": [
+              2,
+              32,
+              21,
+              39
+            ]
+          },
+          {
+            "float": [
+              128,
+              32,
+              3,
+              3
+            ]
+          },
+          {
+            "float": [
+              128
+            ]
+          }
+        ],
+        "share_of_kernel_wall_pct": 9.54
+      },
+      {
+        "node": "/Conv",
+        "calls": 24,
+        "wall_us": 634415,
+        "inputs": [
+          {
+            "float": [
+              2,
+              128,
+              22,
+              19
+            ]
+          },
+          {
+            "float": [
+              128,
+              1,
+              7,
+              7
+            ]
+          },
+          {
+            "float": [
+              128
+            ]
+          }
+        ],
+        "share_of_kernel_wall_pct": 7.3
+      },
+      {
+        "node": "/conv/conv.4/Conv",
+        "calls": 24,
+        "wall_us": 126902,
+        "inputs": [
+          {
+            "float": [
+              2,
+              8,
+              43,
+              80
+            ]
+          },
+          {
+            "float": [
+              32,
+              8,
+              3,
+              3
+            ]
+          },
+          {
+            "float": [
+              32
+            ]
+          }
+        ],
+        "share_of_kernel_wall_pct": 1.46
+      },
+      {
+        "node": "/conv/conv.0/Conv",
+        "calls": 24,
+        "wall_us": 32209,
+        "inputs": [
+          {
+            "float": [
+              2,
+              1,
+              45,
+              80
+            ]
+          },
+          {
+            "float": [
+              8,
+              1,
+              3,
+              3
+            ]
+          },
+          {
+            "float": [
+              8
+            ]
+          }
+        ],
+        "share_of_kernel_wall_pct": 0.37
+      }
+    ]
+  },
+  "before_and_after": {
+    "installed_release": "field-a",
+    "mate_running": false,
+    "boot_enabled": false,
+    "volume": 2,
+    "oem_vpm_pid": 408,
+    "xiaonexus_resident_pid": 453
+  }
+}
