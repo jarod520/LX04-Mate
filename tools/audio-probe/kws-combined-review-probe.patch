@@ -1,0 +1,63 @@
+diff --git a/driver.c b/driver.c
+--- a/driver.c
++++ b/driver.c
+@@ -439,7 +439,7 @@
+   struct ReviewJob jobs[REVIEW_CAPACITY];
+ };
+
+-static void verify_and_report(const SherpaOnnxKeywordSpotter *spotter,
++static int verify_and_report(const SherpaOnnxKeywordSpotter *spotter,
+                               const struct Args *args, const struct KwEntry *kw,
+                               const char *keyword, uint64_t fed, uint64_t last_feed_ms,
+                               double last_ts, double wake_dur_ms, double max_gap_ms,
+@@ -484,7 +484,7 @@
+   // observable here — see the note at the top of this file).
+   double fed_ms = (double)fed * 1000.0 / (double)SAMPLE_RATE;
+   double lag_ms = (double)(monotonic_ms() - last_feed_ms);
+-  if (cancel && atomic_load(cancel)) return;
++  if (cancel && atomic_load(cancel)) return 0;
+   flockfile(stdout);
+   ++*detections;
+   fputs("{\"event\":\"keyword\",\"keyword\":", stdout);
+@@ -511,10 +511,20 @@
+     fprintf(stderr, "[kws] HIT %s (fed=%.2fs lag=%.0fms dur=%llums gap=%llums)\n",
+             keyword, fed_ms / 1000.0, lag_ms, wake_dur_u64, max_gap_u64);
+   }
++  if (l2_passed) {
++    fprintf(stderr, "[l2-finish] fed_samples=%llu lane=%u wall_ms=%llu\n",
++            (unsigned long long)fed, lane, (unsigned long long)monotonic_ms());
++  }
++  return l2_passed;
+ }
+
+ static void *review_candidates(void *opaque) {
+   struct ReviewQueue *queue = opaque;
++  const char *skip_flag = getenv("LX04_KWS_PROBE_SKIP_EXACT_REVIEW");
++  const int skip_exact = skip_flag && strcmp(skip_flag, "1") == 0;
++  fprintf(stderr, "[l2-duplicate] enabled=%d\n", skip_exact);
++  const struct KwEntry *primary_pass = NULL;
++  uint64_t primary_fed = 0;
+   pthread_mutex_lock(&queue->lock);
+   while (!atomic_load(&queue->cancel)) {
+     if (queue->count == 0) {
+@@ -524,10 +534,19 @@
+     }
+     const struct ReviewJob *job = &queue->jobs[queue->head];
+     pthread_mutex_unlock(&queue->lock);
+-    verify_and_report(queue->spotter, queue->args, job->keyword, job->keyword->label,
++    int passed = 0;
++    if (skip_exact && job->lane == 1 && job->keyword == primary_pass && job->fed == primary_fed) {
++      fprintf(stderr, "[l2-duplicate] fed_samples=%llu lane=1\n", (unsigned long long)job->fed);
++    } else {
++      passed = verify_and_report(queue->spotter, queue->args, job->keyword, job->keyword->label,
+                       job->fed, job->input_ms, job->last_token, job->duration, job->max_gap,
+                       job->audio, queue->paired && job->lane == 0 ? job->reference : NULL, job->count,
+                       &queue->cancel, queue->detections, job->lane);
++    }
++    if (job->lane == 0 && passed) {
++      primary_pass = job->keyword;
++      primary_fed = job->fed;
++    }
+     pthread_mutex_lock(&queue->lock);
+     queue->head = (queue->head + 1) % REVIEW_CAPACITY;
+     queue->count--;

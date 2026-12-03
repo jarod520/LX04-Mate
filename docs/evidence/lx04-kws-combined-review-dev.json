@@ -1,0 +1,409 @@
+{
+  "date": "2026-12-04",
+  "device": "LX04 development .61",
+  "scope": "Paired TV mix directly feeds KWS at 80 ms cadence alongside physical capture, native VPM, gateway, and isolated Core. Complete vocabulary. Same ARMv7 binary throughout. Narrow spatial L1 and early dispatch of the enhanced candidate are on in all four runs. Non-default duplicate skipping is on in the two middle runs.",
+  "timing_basis": "Clock monotonic at verified sidecar output minus the fixture start clock and the labelled end of speech. This includes pacing and input backlog, unlike the sidecar lag measured after feed. Match each Core wake to the first verified sidecar output with the same fed sample. No cloud conversation or speaker cue in this test.",
+  "pcm_sha256": "5c8f307ee99d91c5ae7a845c75dba7803e251e9acd8a6c5c3f53af1d679f7bea",
+  "labels_sha256": "3a719af1d8c14d76f5bae3ce7a781e15d4d2f4c2e338f23ff15f1db5eb8f3978",
+  "binary_sha256": "424fbefa3cdfc15adeac685f9787b71b636499e2fa697304757da7efec477ca0",
+  "targets": 10,
+  "non_targets": 4,
+  "runs": {
+    "base-first": {
+      "blocks": 525,
+      "paced_input_elapsed_ms": 47286,
+      "max_write_late_ms": 6153,
+      "ready_ms": 36567,
+      "median_fixture_end_to_verified_ms": 5308.5,
+      "max_fixture_end_to_verified_ms": 8247,
+      "skipped_spatial_review_at_sample": [],
+      "passing_review_results": 12,
+      "frequency_khz_samples": {
+        "1500000": 10
+      },
+      "cpu_online": [
+        "0-3"
+      ],
+      "audio_capture_xruns": 0,
+      "vpm_peak_queued_frames": 1280,
+      "drops_while_kws_running": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "core_wakes": [
+        {
+          "trial": 1,
+          "fed_ms": 2080,
+          "seq": 14,
+          "target": true,
+          "first_verified_lane": 1,
+          "fixture_end_to_verified_ms": 2376
+        },
+        {
+          "trial": 2,
+          "fed_ms": 4960,
+          "seq": 19,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 4131
+        },
+        {
+          "trial": 5,
+          "fed_ms": 14240,
+          "seq": 24,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 3242
+        },
+        {
+          "trial": 6,
+          "fed_ms": 17120,
+          "seq": 29,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 4629
+        },
+        {
+          "trial": 7,
+          "fed_ms": 20320,
+          "seq": 34,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 6398
+        },
+        {
+          "trial": 8,
+          "fed_ms": 22880,
+          "seq": 39,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 5988
+        },
+        {
+          "trial": 9,
+          "fed_ms": 26080,
+          "seq": 44,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 7086
+        },
+        {
+          "trial": 10,
+          "fed_ms": 28960,
+          "seq": 49,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 8247
+        }
+      ],
+      "keyword_sha256": "dbecc3a4b4fe8036065a94d9be8d0b97e5fc312c5398d0647ee0cfe77d47b3ff"
+    },
+    "skip-first": {
+      "blocks": 525,
+      "paced_input_elapsed_ms": 44933,
+      "max_write_late_ms": 3918,
+      "ready_ms": 35959,
+      "median_fixture_end_to_verified_ms": 4292.0,
+      "max_fixture_end_to_verified_ms": 6222,
+      "skipped_spatial_review_at_sample": [
+        227840,
+        366080,
+        417280
+      ],
+      "passing_review_results": 9,
+      "frequency_khz_samples": {
+        "1500000": 9
+      },
+      "cpu_online": [
+        "0-3"
+      ],
+      "audio_capture_xruns": 0,
+      "vpm_peak_queued_frames": 1280,
+      "drops_while_kws_running": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "core_wakes": [
+        {
+          "trial": 1,
+          "fed_ms": 2080,
+          "seq": 14,
+          "target": true,
+          "first_verified_lane": 1,
+          "fixture_end_to_verified_ms": 1917
+        },
+        {
+          "trial": 2,
+          "fed_ms": 4960,
+          "seq": 19,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 3212
+        },
+        {
+          "trial": 5,
+          "fed_ms": 14240,
+          "seq": 24,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 3488
+        },
+        {
+          "trial": 6,
+          "fed_ms": 17120,
+          "seq": 29,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 4026
+        },
+        {
+          "trial": 7,
+          "fed_ms": 20320,
+          "seq": 34,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 5608
+        },
+        {
+          "trial": 8,
+          "fed_ms": 22880,
+          "seq": 38,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 4558
+        },
+        {
+          "trial": 9,
+          "fed_ms": 26080,
+          "seq": 42,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 5685
+        },
+        {
+          "trial": 10,
+          "fed_ms": 28960,
+          "seq": 47,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 6222
+        }
+      ],
+      "keyword_sha256": "dbecc3a4b4fe8036065a94d9be8d0b97e5fc312c5398d0647ee0cfe77d47b3ff"
+    },
+    "skip-last": {
+      "blocks": 525,
+      "paced_input_elapsed_ms": 49990,
+      "max_write_late_ms": 8220,
+      "ready_ms": 36390,
+      "median_fixture_end_to_verified_ms": 4510.0,
+      "max_fixture_end_to_verified_ms": 8751,
+      "skipped_spatial_review_at_sample": [
+        227840,
+        366080,
+        417280
+      ],
+      "passing_review_results": 9,
+      "frequency_khz_samples": {
+        "1300000": 4,
+        "1500000": 5
+      },
+      "cpu_online": [
+        "0-3"
+      ],
+      "audio_capture_xruns": 0,
+      "vpm_peak_queued_frames": 1280,
+      "drops_while_kws_running": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "core_wakes": [
+        {
+          "trial": 1,
+          "fed_ms": 2080,
+          "seq": 14,
+          "target": true,
+          "first_verified_lane": 1,
+          "fixture_end_to_verified_ms": 2127
+        },
+        {
+          "trial": 2,
+          "fed_ms": 4960,
+          "seq": 19,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 3263
+        },
+        {
+          "trial": 5,
+          "fed_ms": 14240,
+          "seq": 24,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 2898
+        },
+        {
+          "trial": 6,
+          "fed_ms": 17120,
+          "seq": 29,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 3401
+        },
+        {
+          "trial": 7,
+          "fed_ms": 20320,
+          "seq": 34,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 5668
+        },
+        {
+          "trial": 8,
+          "fed_ms": 22880,
+          "seq": 39,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 5619
+        },
+        {
+          "trial": 9,
+          "fed_ms": 26080,
+          "seq": 44,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 7243
+        },
+        {
+          "trial": 10,
+          "fed_ms": 28960,
+          "seq": 49,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 8751
+        }
+      ],
+      "keyword_sha256": "dbecc3a4b4fe8036065a94d9be8d0b97e5fc312c5398d0647ee0cfe77d47b3ff"
+    },
+    "base-last": {
+      "blocks": 525,
+      "paced_input_elapsed_ms": 58436,
+      "max_write_late_ms": 16655,
+      "ready_ms": 36341,
+      "median_fixture_end_to_verified_ms": 10189.0,
+      "max_fixture_end_to_verified_ms": 16469,
+      "skipped_spatial_review_at_sample": [],
+      "passing_review_results": 12,
+      "frequency_khz_samples": {
+        "1300000": 10,
+        "1500000": 1
+      },
+      "cpu_online": [
+        "0-3"
+      ],
+      "audio_capture_xruns": 0,
+      "vpm_peak_queued_frames": 1280,
+      "drops_while_kws_running": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "core_wakes": [
+        {
+          "trial": 1,
+          "fed_ms": 2080,
+          "seq": 14,
+          "target": true,
+          "first_verified_lane": 1,
+          "fixture_end_to_verified_ms": 2444
+        },
+        {
+          "trial": 2,
+          "fed_ms": 4960,
+          "seq": 19,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 4414
+        },
+        {
+          "trial": 5,
+          "fed_ms": 14240,
+          "seq": 26,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 6873
+        },
+        {
+          "trial": 6,
+          "fed_ms": 17120,
+          "seq": 31,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 8732
+        },
+        {
+          "trial": 7,
+          "fed_ms": 20320,
+          "seq": 36,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 11646
+        },
+        {
+          "trial": 8,
+          "fed_ms": 22880,
+          "seq": 41,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 11769
+        },
+        {
+          "trial": 9,
+          "fed_ms": 26080,
+          "seq": 46,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 14097
+        },
+        {
+          "trial": 10,
+          "fed_ms": 28960,
+          "seq": 51,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 16469
+        }
+      ],
+      "keyword_sha256": "dbecc3a4b4fe8036065a94d9be8d0b97e5fc312c5398d0647ee0cfe77d47b3ff"
+    }
+  },
+  "installed_state": [
+    "release=field-a",
+    "stopped",
+    "boot=disabled",
+    "408",
+    "453",
+    "- STREAM_MUSIC:",
+    "   Muted: false",
+    "   Min: 1",
+    "   Max: 20",
+    "   Current: 2 (speaker): 2, 4000000 (usb_headset): 2, 40000000 (default): 10",
+    "   Devices: speaker"
+  ]
+}
