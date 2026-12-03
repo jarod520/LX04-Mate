@@ -106,6 +106,7 @@ try {
             close_to_asr_ms = if ($segment) { $recognized.ts_ms - $segment.ts_ms }
             asr_to_request_ms = if ($recognized) { $request.ts_ms - $recognized.ts_ms }
             llm_first_byte_ms = if ($task) { $turnEnd[0].timeline.first_byte_ms }
+            turn_to_answer_submitted_ms = if ($task) { $turnEnd[0].timeline.first_audio_ms }
             request_to_answer_accepted_ms = if ($accepted) { $accepted.ts_ms - $request.ts_ms }
             close_to_answer_accepted_ms = if ($segment -and $accepted) { $accepted.ts_ms - $segment.ts_ms }
         }
