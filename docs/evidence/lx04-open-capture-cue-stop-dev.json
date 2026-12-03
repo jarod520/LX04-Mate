@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-04",
+  "device": "LX04 development .61",
+  "core_binary_sha256": "f5f7c4305188308a79bf984a2c2790c8de5b6b6c93cf38cb4b031b9cd569b8c0",
+  "scope": "Isolated experimental ARMv7 Core with HM_LX04_CUE_DURING_CAPTURE=1, simulated PCM and gateway, and a cached cue. The test submitted the device stop API immediately after observing an admitted keyword and continued feeding silence. Physical microphone and speaker were not exercised.",
+  "wake_seq": 7,
+  "stop_http_status": 200,
+  "stop_sent_south": true,
+  "active_plays_at_stop": 0,
+  "scheduled_callback": {
+    "outcome": "not_played",
+    "wake_to_callback_ms": 652
+  },
+  "cue_submissions": 0,
+  "gateway_play_frames": 0,
+  "conversation_request_started": false,
+  "installed_mate_and_xiaonexus_state_unchanged": true
+}
