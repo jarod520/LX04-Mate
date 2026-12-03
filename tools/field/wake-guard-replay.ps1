@@ -15,6 +15,11 @@ function Get-InstalledState {
 }
 $baseline = Get-InstalledState
 if ($baseline -notcontains 'stopped') { throw 'Use a development LX04 with its installed Mate stopped' }
+$socketTable = Invoke-Device shell 'cat /proc/net/tcp /proc/net/tcp6'
+# 32689 and 32691 in the kernel socket table. State 0A is LISTEN.
+if ($socketTable -match '^\s*\d+:\s+[0-9A-F]+:(7FB1|7FB3)\s+[0-9A-F]+:[0-9A-F]+\s+0A\s') {
+    throw 'An LX04 replay port is already listening. Identify that process before starting another replay.'
+}
 $node = (Get-Command node -CommandType Application).Source
 $directory = (Invoke-Device shell 'mktemp -d /data/local/tmp/lx04-wake-replay.XXXXXX').Trim()
 if ($directory -cnotmatch '^/data/local/tmp/lx04-wake-replay\.[A-Za-z0-9]{6}$') { throw 'Invalid temporary path' }

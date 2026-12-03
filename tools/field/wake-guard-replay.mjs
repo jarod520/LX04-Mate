@@ -111,8 +111,21 @@ async function replayRecording(path) {
         Number.isFinite(event.inject_after_ms) && event.inject_after_ms >= event.fed_ms &&
         event.inject_after_ms <= durationMs), 'Invalid keyword feed or injection position');
     candidates.sort((a, b) => a.inject_after_ms - b.inject_after_ms);
+    const seen = new Map();
+    async function collectRecent() {
+        const { events } = await get('voice/log');
+        for (const event of events) seen.set(event.seq, event);
+    }
+    await collectRecent();
+    const baseline = Math.max(0, ...seen.keys());
+    const epoch = seen.get(baseline)?.core_epoch;
+    let pending, collectionError;
     let next = 0;
     for (let offset = 0; offset < pcm.length; offset += silence.length) {
+        if ((offset / silence.length) % 12 === 0 && !pending) {
+            pending = collectRecent().catch(error => { collectionError ??= error; })
+                .finally(() => { pending = undefined; });
+        }
         const chunk = pcm.subarray(offset, offset + silence.length);
         send({ type: 'audio_chunk', device, ts: Date.now(), seq: ++seq,
             pcm_b64: chunk.length === silence.length ? chunk.toString('base64') :
@@ -133,14 +146,21 @@ async function replayRecording(path) {
     assert(mic.vad.endpoint.stats.frames > 0, 'Silero did not process the recording');
     const keep = new Set(['keyword_source', 'keyword_wake', 'kws_suspect_wake_dropped',
         'mic_speech_started', 'mic_segment_closed']);
-    // Longer recordings can push early candidates out of the 100-event UI log.
-    const journal = await get('voice/events');
-    assert(!journal.error, journal.error);
-    const events = journal.events.filter(event => event.device === device && keep.has(event.kind));
+    // Rolling snapshots retain long replays even if the isolated Core has no journal export.
+    await pending;
+    await collectRecent();
+    if (collectionError) throw collectionError;
+    const rows = [...seen.values()].filter(event => event.seq > baseline).sort((a, b) => a.seq - b.seq);
+    const replayEpoch = epoch ?? rows[0]?.core_epoch;
+    for (const [index, event] of rows.entries()) {
+        assert.equal(event.core_epoch, replayEpoch, 'Core epoch changed during replay');
+        assert.equal(event.seq, baseline + index + 1, 'Gap in replay event sequence');
+    }
+    const events = rows.filter(event => event.device === device && keep.has(event.kind));
     const received = events.filter(event => event.kind === 'keyword_source').map(event => event.fed_ms);
     assert.deepEqual(received, candidates.map(event => event.fed_ms), 'Keyword inputs recorded by Core');
     console.log(JSON.stringify({ samples: pcm.length / 2, events: events.map(event => ({
-        kind: event.kind, fed_ms: event.fed_ms, reason: event.reason, duration_ms: event.duration_ms,
+        seq: event.seq, kind: event.kind, fed_ms: event.fed_ms, reason: event.reason, duration_ms: event.duration_ms,
         open_speech_elapsed_ms: event.open_speech_elapsed_ms, pre_wake_speech_ms: event.pre_wake_speech_ms, wake_level_delta_db: event.wake_level_delta_db,
     })) }));
 }
