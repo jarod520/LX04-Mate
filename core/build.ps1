@@ -18,8 +18,9 @@ $patch = "$PSScriptRoot/lx04-wake-cue.patch"
 $levelPatch = "$PSScriptRoot/lx04-wake-level.patch"
 $reloadPatch = "$PSScriptRoot/lx04-kws-reload.patch"
 $asrTimingPatch = "$PSScriptRoot/lx04-asr-timing.patch"
+$endpointTimingPatch = "$PSScriptRoot/lx04-endpoint-timing.patch"
 # Hash the ordered patch digests into one id that fits the upstream 64-byte marker.
-$patchDigests = foreach ($file in @($patch, $levelPatch, $reloadPatch, $asrTimingPatch)) {
+$patchDigests = foreach ($file in @($patch, $levelPatch, $reloadPatch, $asrTimingPatch, $endpointTimingPatch)) {
     (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash
 }
 $sha = [System.Security.Cryptography.SHA256]::Create()
@@ -64,6 +65,8 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'LX04 KWS reload patch does not apply' }
     git -C $stage apply $asrTimingPatch
     if ($LASTEXITCODE -ne 0) { throw 'LX04 ASR timing patch does not apply' }
+    git -C $stage apply $endpointTimingPatch
+    if ($LASTEXITCODE -ne 0) { throw 'LX04 endpoint timing patch does not apply' }
     & rustup run $RustToolchain cargo build --locked --manifest-path "$stage/Cargo.toml" --target-dir $out --target armv7-linux-androideabi --release -p hm-core --features silero-vad
     if ($LASTEXITCODE -ne 0) { throw 'LX04 Core build failed' }
     $model = "$out/silero_vad.onnx"

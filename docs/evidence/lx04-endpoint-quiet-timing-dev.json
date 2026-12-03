@@ -1,0 +1,62 @@
+{
+  "date": "2026-12-04",
+  "device": "LX04 development .61, ARMv7 Android",
+  "scope": "Isolated Core with Silero, paced WAV frames from a simulated gateway, loopback mock ASR and LLM, and mock TTS receipts. Physical capture and audible onset are not measured.",
+  "core_test_binary_sha256": "f5f7c4305188308a79bf984a2c2790c8de5b6b6c93cf38cb4b031b9cd569b8c0",
+  "core_test_binary_wake_cue_patch_sha256": "b7946521ccb1baea6fc538b4241e2147e458698e431b04cdb0ff4845f3bb02b1",
+  "core_test_binary_uses_local_wake_cue_overlay": true,
+  "request_types": [
+    "First",
+    "Followup",
+    "Followup"
+  ],
+  "device_results": {
+    "endpoint": "silero",
+    "endpoint_frames": 347,
+    "clock_uncertainty_ms": 67.5,
+    "question_clip_indices": [
+      11,
+      12,
+      13
+    ],
+    "speech_end_to_close_ms": [
+      852,
+      842,
+      998
+    ],
+    "close_reasons": [
+      "quiet",
+      "quiet",
+      "quiet"
+    ],
+    "endpoint_quiet_audio_ms": [
+      640,
+      640,
+      640
+    ],
+    "close_to_asr_ms": [
+      504,
+      469,
+      507
+    ],
+    "installed_state": [
+      "release=field-a",
+      "stopped",
+      "boot=disabled",
+      "408",
+      "453",
+      "- STREAM_MUSIC:",
+      "   Muted: false",
+      "   Min: 1",
+      "   Max: 20",
+      "   Current: 2 (speaker): 2, 4000000 (usb_headset): 2, 40000000 (default): 10",
+      "   Devices: speaker"
+    ]
+  },
+  "observer_fixture": {
+    "endpoint_quiet_audio_ms": 640,
+    "close_to_http_start_ms": 70,
+    "response_headers_ms": 328,
+    "cap_endpoint_quiet_audio_ms": null
+  }
+}

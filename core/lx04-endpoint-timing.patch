@@ -1,0 +1,48 @@
+diff --git a/crates/hm-core/src/mic.rs b/crates/hm-core/src/mic.rs
+--- a/crates/hm-core/src/mic.rs
++++ b/crates/hm-core/src/mic.rs
+@@ -246,6 +246,8 @@
+     /// Why the segment closed. A cap close is not a sentence end (see the
+     /// enum's docs); the caller logs it as such.
+     pub close_reason: CloseReason,
++    /// Audio classified as consecutive quiet before an endpoint close, before trimming.
++    pub endpoint_quiet_audio_ms: Option<u64>,
+     /// Counters snapshot for diagnostics.
+     pub total_blocks_seen: u64,
+     /// Physical wake-word timeline slice classification (#261).
+@@ -798,6 +800,16 @@
+         // The trailing quiet blocks belong to the hangover, not the user —
+         // keep them (they carry breath/tail consonants ASR wants) but a
+         // full hangover tail of near-silence is trimmed to half.
++        let endpoint_quiet_audio_ms = quiet_close.then(|| {
++            let quiet_samples: usize = self
++                .speech
++                .iter()
++                .rev()
++                .take(self.below_run)
++                .map(|block| block.pcm.len())
++                .sum();
++            quiet_samples as u64 * 1000 / u64::from(sample_rate)
++        });
+         let trim = if close_reason == CloseReason::Quiet {
+             self.cfg.end_blocks / 2
+         } else {
+@@ -945,6 +957,7 @@
+             sample_rate,
+             blocks,
+             close_reason,
++            endpoint_quiet_audio_ms,
+             total_blocks_seen: self.blocks_seen,
+             wake_slice: if keep {
+                 wake_slice
+diff --git a/crates/hm-core/src/voice/input_turn.rs b/crates/hm-core/src/voice/input_turn.rs
+--- a/crates/hm-core/src/voice/input_turn.rs
++++ b/crates/hm-core/src/voice/input_turn.rs
+@@ -395,6 +395,7 @@
+                     json!({ "device": device, "blocks": seg.blocks, "duration_ms": duration_ms,
+                             "head_ms": 0, "barge_in": barge_served,
+                             "close_reason": close_reason,
++                            "endpoint_quiet_audio_ms": seg.endpoint_quiet_audio_ms,
+                             "floor_db": floor, "start_db": vad_start, "end_db": vad_end,
+                             "ticket": ticket }),
+                 );

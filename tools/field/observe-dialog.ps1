@@ -106,6 +106,7 @@ try {
             asr_http = if ($IncludeAsrHttp) { Find-AsrHttpTiming $segment $failure }
             close_seq = $segment.seq
             close_reason = $segment.close_reason
+            endpoint_quiet_audio_ms = $segment.endpoint_quiet_audio_ms
             close_to_failure_ms = if ($segment) { $failure.ts_ms - $segment.ts_ms }
             reason = if ($failure.error -match '^input recognition deadline expired$') { 'core_recognition_deadline' }
                      elseif ($failure.error -match 'timed out|timeout') { 'timeout' }
@@ -162,6 +163,7 @@ try {
             request_ms = $request.ts_ms
             close_seq = $segment.seq
             close_reason = $segment.close_reason
+            endpoint_quiet_audio_ms = $segment.endpoint_quiet_audio_ms
             input_id = $recognized.input_id
             asr_http = if ($IncludeAsrHttp) { Find-AsrHttpTiming $segment $recognized }
             close_to_asr_ms = if ($segment) { $recognized.ts_ms - $segment.ts_ms }
