@@ -14,13 +14,16 @@ $sysroot = & rustc "+$RustToolchain" --print sysroot
 if ($LASTEXITCODE -ne 0) { throw 'Rust sysroot lookup failed' }
 $upstreamId = git -C $source rev-parse --short=12 HEAD
 if ($LASTEXITCODE -ne 0) { throw 'Core version lookup failed' }
+# Keep the entire build identity inside the upstream 64-byte ELF marker.
 $patch = "$PSScriptRoot/lx04-wake-cue.patch"
-$patchId = (Get-FileHash -LiteralPath $patch -Algorithm SHA256).Hash.Substring(0, 12).ToLowerInvariant()
+$patchId = (Get-FileHash -LiteralPath $patch -Algorithm SHA256).Hash.Substring(0, 8).ToLowerInvariant()
 $levelPatch = "$PSScriptRoot/lx04-wake-level.patch"
-$levelPatchId = (Get-FileHash -LiteralPath $levelPatch -Algorithm SHA256).Hash.Substring(0, 12).ToLowerInvariant()
+$levelPatchId = (Get-FileHash -LiteralPath $levelPatch -Algorithm SHA256).Hash.Substring(0, 8).ToLowerInvariant()
 $reloadPatch = "$PSScriptRoot/lx04-kws-reload.patch"
-$reloadPatchId = (Get-FileHash -LiteralPath $reloadPatch -Algorithm SHA256).Hash.Substring(0, 12).ToLowerInvariant()
-$buildId = "$upstreamId-lx04-$patchId-$levelPatchId-$reloadPatchId"
+$reloadPatchId = (Get-FileHash -LiteralPath $reloadPatch -Algorithm SHA256).Hash.Substring(0, 8).ToLowerInvariant()
+$asrTimingPatch = "$PSScriptRoot/lx04-asr-timing.patch"
+$asrTimingPatchId = (Get-FileHash -LiteralPath $asrTimingPatch -Algorithm SHA256).Hash.Substring(0, 8).ToLowerInvariant()
+$buildId = "$upstreamId-lx04-$patchId-$levelPatchId-$reloadPatchId-$asrTimingPatchId"
 $vars = @{
     CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER = "$bin/armv7a-linux-androideabi27-clang.cmd"
     CC_armv7_linux_androideabi = "$bin/armv7a-linux-androideabi27-clang.cmd"
@@ -53,6 +56,8 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'LX04 wake level patch does not apply' }
     git -C $stage apply $reloadPatch
     if ($LASTEXITCODE -ne 0) { throw 'LX04 KWS reload patch does not apply' }
+    git -C $stage apply $asrTimingPatch
+    if ($LASTEXITCODE -ne 0) { throw 'LX04 ASR timing patch does not apply' }
     & rustup run $RustToolchain cargo build --locked --manifest-path "$stage/Cargo.toml" --target-dir $out --target armv7-linux-androideabi --release -p hm-core --features silero-vad
     if ($LASTEXITCODE -ne 0) { throw 'LX04 Core build failed' }
     $model = "$out/silero_vad.onnx"

@@ -1,0 +1,43 @@
+diff --git a/crates/hm-core/src/speech.rs b/crates/hm-core/src/speech.rs
+index 7f82a20..9aee5bb 100644
+--- a/crates/hm-core/src/speech.rs
++++ b/crates/hm-core/src/speech.rs
+@@ -636,13 +636,19 @@ impl AsrClient for OpenaiAsr {
+         if !self.api_key.is_empty() {
+             req = req.bearer_auth(&self.api_key);
+         }
+-        let resp = req
+-            .send()
+-            .await
+-            .map_err(|e| SpeechError::Transport(e.to_string()))?;
++        let started = std::time::Instant::now();
++        let resp = req.send().await.map_err(|e| {
++            tracing::debug!(elapsed_ms = started.elapsed().as_millis() as u64,
++                timeout = e.is_timeout(), "ASR request failed before response headers");
++            SpeechError::Transport(e.to_string())
++        })?;
++        let response_headers_ms = started.elapsed().as_millis() as u64;
+         let status = resp.status();
+         if !status.is_success() {
+             let detail = resp.text().await.unwrap_or_default();
++            let total_ms = started.elapsed().as_millis() as u64;
++            tracing::debug!(response_headers_ms, body_ms = total_ms - response_headers_ms,
++                total_ms, status = status.as_u16(), "ASR error response timing");
+             return Err(SpeechError::Http {
+                 status: status.as_u16(),
+                 detail: detail.chars().take(300).collect(),
+@@ -653,9 +659,11 @@ impl AsrClient for OpenaiAsr {
+             #[serde(default)]
+             text: String,
+         }
+-        let v: Transcription = resp
+-            .json()
+-            .await
++        let decoded = resp.json::<Transcription>().await;
++        let total_ms = started.elapsed().as_millis() as u64;
++        tracing::debug!(response_headers_ms, body_and_decode_ms = total_ms - response_headers_ms,
++            total_ms, decoded = decoded.is_ok(), "ASR response timing");
++        let v = decoded
+             .map_err(|e| SpeechError::Protocol(format!("bad transcription response: {e}")))?;
+         // Empty text is honest: the caller decides how to handle silence.
+         Ok(v.text.trim().to_string())
