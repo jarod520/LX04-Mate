@@ -1,0 +1,366 @@
+{
+  "date": "2026-12-04",
+  "device": "LX04 development .61",
+  "scope": "One recording per configuration on native gateway, VPM and Core, with physical recording in parallel and fixture input to KWS. The sole configuration difference is reading the enhanced-track result and submitting a review before waiting for the spatial-track result. L1 paths enhanced 5/spatial 3, L2 paths 4.",
+  "pcm_sha256": "5c8f307ee99d91c5ae7a845c75dba7803e251e9acd8a6c5c3f53af1d679f7bea",
+  "binary_sha256": "87e0166ebcc2b9637a89fc38b5983b37f432d9033df46d80a75dd436137a4060",
+  "wake_targets": 10,
+  "non_targets": 4,
+  "runs": {
+    "barrier": {
+      "blocks": 525,
+      "elapsed_ms": 46709,
+      "max_write_late_ms": 5650,
+      "first_four_windows": [
+        {
+          "early": 0,
+          "enhanced_wall_ms": 7798,
+          "spatial_finish_wall_ms": 8556,
+          "main_first": 16,
+          "pair_wait_ms": 1182,
+          "early_wait_ms": 0,
+          "enhanced_cpu_ms": 5178,
+          "spatial_cpu_ms": 5039,
+          "paired_chunks": 26,
+          "window_ms": 10230,
+          "samples": 135680,
+          "read_ms": 847,
+          "feature_ms": 212,
+          "decode_ms": 8980,
+          "decode_chunks": 52,
+          "input_thread_cpu_ms": 5469
+        },
+        {
+          "early": 0,
+          "enhanced_wall_ms": 8609,
+          "spatial_finish_wall_ms": 8996,
+          "main_first": 18,
+          "pair_wait_ms": 1016,
+          "early_wait_ms": 0,
+          "enhanced_cpu_ms": 5530,
+          "spatial_cpu_ms": 5452,
+          "paired_chunks": 28,
+          "window_ms": 10039,
+          "samples": 143360,
+          "read_ms": 5,
+          "feature_ms": 177,
+          "decode_ms": 9626,
+          "decode_chunks": 56,
+          "input_thread_cpu_ms": 5833
+        },
+        {
+          "early": 0,
+          "enhanced_wall_ms": 8594,
+          "spatial_finish_wall_ms": 8721,
+          "main_first": 14,
+          "pair_wait_ms": 1050,
+          "early_wait_ms": 0,
+          "enhanced_cpu_ms": 4959,
+          "spatial_cpu_ms": 4846,
+          "paired_chunks": 25,
+          "window_ms": 10060,
+          "samples": 128000,
+          "read_ms": 12,
+          "feature_ms": 140,
+          "decode_ms": 9653,
+          "decode_chunks": 50,
+          "input_thread_cpu_ms": 5231
+        },
+        {
+          "early": 0,
+          "enhanced_wall_ms": 8764,
+          "spatial_finish_wall_ms": 9597,
+          "main_first": 20,
+          "pair_wait_ms": 1094,
+          "early_wait_ms": 0,
+          "enhanced_cpu_ms": 5569,
+          "spatial_cpu_ms": 5414,
+          "paired_chunks": 28,
+          "window_ms": 10351,
+          "samples": 143360,
+          "read_ms": 16,
+          "feature_ms": 243,
+          "decode_ms": 9859,
+          "decode_chunks": 56,
+          "input_thread_cpu_ms": 5874
+        }
+      ],
+      "paired_chunks": 107,
+      "first_positive_kws_lag_ms": {
+        "1": 1812,
+        "2": 2160,
+        "5": 2108,
+        "6": 1997,
+        "7": 3441,
+        "8": 1916,
+        "9": 2472,
+        "10": 2365
+      },
+      "first_positive_review_ms": {
+        "1": 1562,
+        "2": 1783,
+        "5": 1802,
+        "6": 1706,
+        "7": 3176,
+        "8": 1651,
+        "9": 2214,
+        "10": 2060
+      },
+      "audio_capture_xruns": 0,
+      "vpm_peak_queued_frames": 1280,
+      "gateway_drops_while_running": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "core_wakes": [
+        {
+          "trial": 1,
+          "fed_ms": 2080,
+          "seq": 14,
+          "target": true
+        },
+        {
+          "trial": 2,
+          "fed_ms": 4960,
+          "seq": 19,
+          "target": true
+        },
+        {
+          "trial": 5,
+          "fed_ms": 14240,
+          "seq": 24,
+          "target": true
+        },
+        {
+          "trial": 6,
+          "fed_ms": 17120,
+          "seq": 29,
+          "target": true
+        },
+        {
+          "trial": 7,
+          "fed_ms": 20320,
+          "seq": 34,
+          "target": true
+        },
+        {
+          "trial": 8,
+          "fed_ms": 22880,
+          "seq": 39,
+          "target": true
+        },
+        {
+          "trial": 9,
+          "fed_ms": 26080,
+          "seq": 44,
+          "target": true
+        },
+        {
+          "trial": 10,
+          "fed_ms": 28960,
+          "seq": 49,
+          "target": true
+        }
+      ],
+      "keyword_sha256": "dbecc3a4b4fe8036065a94d9be8d0b97e5fc312c5398d0647ee0cfe77d47b3ff",
+      "finish_summary": {
+        "enhanced_wall_per_chunk_ms": 315.6,
+        "spatial_finish_per_chunk_ms": 335.2,
+        "enhanced_cpu_per_chunk_ms": 198.5,
+        "spatial_cpu_per_chunk_ms": 193.9,
+        "enhanced_finishes_first": 68,
+        "later_spatial_offset_total_ms": 4342,
+        "later_spatial_offset_mean_when_later_ms": 63.9,
+        "earlier_enhanced_job_remaining_wait_total_ms": 0
+      }
+    },
+    "early": {
+      "blocks": 525,
+      "elapsed_ms": 46179,
+      "max_write_late_ms": 4844,
+      "first_four_windows": [
+        {
+          "early": 1,
+          "enhanced_wall_ms": 7638,
+          "spatial_finish_wall_ms": 7855,
+          "main_first": 12,
+          "pair_wait_ms": 703,
+          "early_wait_ms": 703,
+          "enhanced_cpu_ms": 4779,
+          "spatial_cpu_ms": 4654,
+          "paired_chunks": 24,
+          "window_ms": 10221,
+          "samples": 125440,
+          "read_ms": 1480,
+          "feature_ms": 148,
+          "decode_ms": 8341,
+          "decode_chunks": 48,
+          "input_thread_cpu_ms": 5055
+        },
+        {
+          "early": 1,
+          "enhanced_wall_ms": 8871,
+          "spatial_finish_wall_ms": 8786,
+          "main_first": 14,
+          "pair_wait_ms": 815,
+          "early_wait_ms": 821,
+          "enhanced_cpu_ms": 5904,
+          "spatial_cpu_ms": 5826,
+          "paired_chunks": 30,
+          "window_ms": 10138,
+          "samples": 153600,
+          "read_ms": 9,
+          "feature_ms": 224,
+          "decode_ms": 9686,
+          "decode_chunks": 60,
+          "input_thread_cpu_ms": 6233
+        },
+        {
+          "early": 1,
+          "enhanced_wall_ms": 8822,
+          "spatial_finish_wall_ms": 9356,
+          "main_first": 15,
+          "pair_wait_ms": 999,
+          "early_wait_ms": 998,
+          "enhanced_cpu_ms": 5196,
+          "spatial_cpu_ms": 5050,
+          "paired_chunks": 26,
+          "window_ms": 10305,
+          "samples": 133120,
+          "read_ms": 8,
+          "feature_ms": 191,
+          "decode_ms": 9821,
+          "decode_chunks": 52,
+          "input_thread_cpu_ms": 5486
+        },
+        {
+          "early": 1,
+          "enhanced_wall_ms": 8667,
+          "spatial_finish_wall_ms": 9027,
+          "main_first": 12,
+          "pair_wait_ms": 935,
+          "early_wait_ms": 946,
+          "enhanced_cpu_ms": 5580,
+          "spatial_cpu_ms": 5397,
+          "paired_chunks": 28,
+          "window_ms": 10116,
+          "samples": 143360,
+          "read_ms": 8,
+          "feature_ms": 199,
+          "decode_ms": 9602,
+          "decode_chunks": 56,
+          "input_thread_cpu_ms": 5894
+        }
+      ],
+      "paired_chunks": 108,
+      "first_positive_kws_lag_ms": {
+        "1": 1869,
+        "2": 1804,
+        "5": 2321,
+        "6": 1802,
+        "7": 3950,
+        "8": 2329,
+        "9": 2132,
+        "10": 2028
+      },
+      "first_positive_review_ms": {
+        "1": 1649,
+        "2": 1532,
+        "5": 2014,
+        "6": 1597,
+        "7": 3718,
+        "8": 1558,
+        "9": 1823,
+        "10": 1804
+      },
+      "audio_capture_xruns": 0,
+      "vpm_peak_queued_frames": 1536,
+      "gateway_drops_while_running": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "core_wakes": [
+        {
+          "trial": 1,
+          "fed_ms": 2080,
+          "seq": 14,
+          "target": true
+        },
+        {
+          "trial": 2,
+          "fed_ms": 4960,
+          "seq": 19,
+          "target": true
+        },
+        {
+          "trial": 5,
+          "fed_ms": 14240,
+          "seq": 24,
+          "target": true
+        },
+        {
+          "trial": 6,
+          "fed_ms": 17120,
+          "seq": 29,
+          "target": true
+        },
+        {
+          "trial": 7,
+          "fed_ms": 20320,
+          "seq": 34,
+          "target": true
+        },
+        {
+          "trial": 8,
+          "fed_ms": 22880,
+          "seq": 38,
+          "target": true
+        },
+        {
+          "trial": 9,
+          "fed_ms": 26080,
+          "seq": 42,
+          "target": true
+        },
+        {
+          "trial": 10,
+          "fed_ms": 28960,
+          "seq": 47,
+          "target": true
+        }
+      ],
+      "keyword_sha256": "dbecc3a4b4fe8036065a94d9be8d0b97e5fc312c5398d0647ee0cfe77d47b3ff",
+      "finish_summary": {
+        "enhanced_wall_per_chunk_ms": 314.8,
+        "spatial_finish_per_chunk_ms": 324.3,
+        "enhanced_cpu_per_chunk_ms": 198.7,
+        "spatial_cpu_per_chunk_ms": 193.8,
+        "enhanced_finishes_first": 53,
+        "later_spatial_offset_total_ms": 3452,
+        "later_spatial_offset_mean_when_later_ms": 65.1,
+        "earlier_enhanced_job_remaining_wait_total_ms": 3468
+      }
+    }
+  },
+  "installed_state": [
+    "release=field-a",
+    "stopped",
+    "boot=disabled",
+    "408",
+    "453",
+    "- STREAM_MUSIC:",
+    "   Muted: false",
+    "   Min: 1",
+    "   Max: 20",
+    "   Current: 2 (speaker): 2, 4000000 (usb_headset): 2, 40000000 (default): 10",
+    "   Devices: speaker"
+  ]
+}

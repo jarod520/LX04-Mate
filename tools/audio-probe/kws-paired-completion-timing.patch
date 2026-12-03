@@ -1,0 +1,91 @@
+diff --git a/driver.c b/driver.c
+index d83bbf8..621d977 100644
+--- a/driver.c
++++ b/driver.c
+@@ -570,6 +570,7 @@ struct PeerDecoder {
+   int pending;
+   int closed;
+   uint64_t cpu_ms;
++  uint64_t finished_ms;
+ };
+
+ static void *decode_peer(void *opaque) {
+@@ -582,8 +583,10 @@ static void *decode_peer(void *opaque) {
+     const uint64_t begin = thread_cpu_ms();
+     SherpaOnnxDecodeKeywordStream(peer->spotter, peer->stream);
+     const uint64_t spent = thread_cpu_ms() - begin;
++    const uint64_t finished = monotonic_ms();
+     pthread_mutex_lock(&peer->mutex);
+     peer->cpu_ms += spent;
++    peer->finished_ms = finished;
+     peer->pending = 0;
+     pthread_cond_signal(&peer->done);
+   }
+@@ -822,6 +825,10 @@ int main(int argc, char **argv) {
+   uint64_t pace_start = monotonic_ms();
+   uint64_t last_feed_ms = monotonic_ms();  // when the newest sample reached us
+   uint64_t pace_blocks = 0;
++  const char *probe_early = getenv("LX04_KWS_PROBE_EARLY_ENHANCED");
++  const int early = probe_early && strcmp(probe_early, "1") == 0;
++  uint64_t enhanced_wall_ms = 0, spatial_finish_wall_ms = 0, pair_wait_ms = 0;
++  uint64_t total_wait_ms = 0, main_finishes_first = 0;
+   uint64_t main_decode_cpu_ms = 0, last_peer_cpu_ms = 0, both_chunks = 0;
+   uint64_t profile_start = 0, profile_cpu = 0, profile_fed = 0;
+   uint64_t read_ms = 0, feature_ms = 0, decode_ms = 0, decode_chunks = 0;
+@@ -931,12 +938,15 @@ int main(int argc, char **argv) {
+       }
+       if (ready_count == 0) break;
+       uint64_t decode_start = monotonic_ms();
+-      if (parallel && ready_count > 1) {
++      uint64_t enhanced_done = 0;
++      const int paired_chunk = parallel && ready_count > 1;
++      if (paired_chunk) {
+         start_peer_chunk(&peer_decoder);
+         const uint64_t lane_begin = thread_cpu_ms();
+         SherpaOnnxDecodeKeywordStream(spotter, stream);
+         main_decode_cpu_ms += thread_cpu_ms() - lane_begin;
+-        wait_peer_chunk(&peer_decoder);
++        enhanced_done = monotonic_ms();
++        if (!early) wait_peer_chunk(&peer_decoder);
+         ++both_chunks;
+       } else if (batch_decode && ready_count > 1) {
+         SherpaOnnxDecodeMultipleKeywordStreams(spotter, ready_streams, ready_count);
+@@ -946,9 +956,25 @@ int main(int argc, char **argv) {
+                                        ready_streams[k]);
+         }
+       }
+-      decode_ms += monotonic_ms() - decode_start;
++      if (!paired_chunk || !early) decode_ms += monotonic_ms() - decode_start;
+       decode_chunks += (uint64_t)ready_count;
+       for (int k = 0; k < ready_count; ++k) {
++        if (paired_chunk && k == 1) {
++          uint64_t wait_begin = monotonic_ms();
++          if (early) {
++            wait_peer_chunk(&peer_decoder);
++            total_wait_ms += monotonic_ms() - wait_begin;
++            uint64_t decoded = peer_decoder.finished_ms > enhanced_done
++                ? peer_decoder.finished_ms : enhanced_done;
++            decode_ms += decoded - decode_start;
++          }
++          enhanced_wall_ms += enhanced_done - decode_start;
++          spatial_finish_wall_ms += peer_decoder.finished_ms - decode_start;
++          if (peer_decoder.finished_ms > enhanced_done) {
++            ++main_finishes_first;
++            pair_wait_ms += peer_decoder.finished_ms - enhanced_done;
++          }
++        }
+         const SherpaOnnxKeywordSpotter *lane_spotter = ready_lanes[k] == 0 ? spotter : peer_spotter;
+         const SherpaOnnxKeywordResult *r = SherpaOnnxGetKeywordResult(lane_spotter, ready_streams[k]);
+         if (r && r->keyword && r->keyword[0] != '\0') {
+@@ -995,6 +1021,11 @@ int main(int argc, char **argv) {
+               (unsigned long long)main_decode_cpu_ms,
+               (unsigned long long)(peer_cpu_ms - last_peer_cpu_ms),
+               (unsigned long long)both_chunks);
++      fprintf(stderr, "[l1-finish] early=%d enhanced_wall_ms=%llu spatial_finish_wall_ms=%llu main_first=%llu pair_wait_ms=%llu early_wait_ms=%llu\n",
++              early, (unsigned long long)enhanced_wall_ms, (unsigned long long)spatial_finish_wall_ms,
++              (unsigned long long)main_finishes_first, (unsigned long long)pair_wait_ms,
++              (unsigned long long)total_wait_ms);
++      enhanced_wall_ms = spatial_finish_wall_ms = main_finishes_first = pair_wait_ms = total_wait_ms = 0;
+       last_peer_cpu_ms = peer_cpu_ms;
+       main_decode_cpu_ms = both_chunks = 0;
+       fprintf(stderr,
