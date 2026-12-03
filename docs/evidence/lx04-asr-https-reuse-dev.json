@@ -1,0 +1,123 @@
+{
+  "date": "2026-12-04",
+  "device": "192.168.0.61:5555",
+  "candidate": "field-endpoint-timing-7365814",
+  "scope": "Eight sequential ASR probes using the built-in WAV. The installed Core logged a start and terminal timing for each probe.",
+  "socket_observation": "Before and after each probe, read established TCP connections to port 443 owned by the Core process from its socket file descriptors and /proc/net/tcp{,6}. Labels represent socket inodes within this one run. Sampling cannot identify transient sockets or separate upload, network transfer and provider processing.",
+  "trials": [
+    {
+      "trial": 1,
+      "https_sockets_before": [],
+      "https_sockets_after": [
+        "socket-1"
+      ],
+      "response_headers_ms": 477,
+      "body_and_decode_ms": 0,
+      "probe_ok": true
+    },
+    {
+      "trial": 2,
+      "https_sockets_before": [
+        "socket-1"
+      ],
+      "https_sockets_after": [
+        "socket-1"
+      ],
+      "response_headers_ms": 4142,
+      "body_and_decode_ms": 0,
+      "probe_ok": true
+    },
+    {
+      "trial": 3,
+      "https_sockets_before": [
+        "socket-1"
+      ],
+      "https_sockets_after": [
+        "socket-1"
+      ],
+      "response_headers_ms": 7334,
+      "body_and_decode_ms": 0,
+      "probe_ok": true
+    },
+    {
+      "trial": 4,
+      "https_sockets_before": [
+        "socket-1"
+      ],
+      "https_sockets_after": [
+        "socket-1"
+      ],
+      "response_headers_ms": 1448,
+      "body_and_decode_ms": 0,
+      "probe_ok": true
+    },
+    {
+      "trial": 5,
+      "https_sockets_before": [
+        "socket-1"
+      ],
+      "https_sockets_after": [
+        "socket-1"
+      ],
+      "response_headers_ms": 3576,
+      "body_and_decode_ms": 0,
+      "probe_ok": true
+    },
+    {
+      "trial": 6,
+      "https_sockets_before": [
+        "socket-1"
+      ],
+      "https_sockets_after": [
+        "socket-1"
+      ],
+      "response_headers_ms": 3342,
+      "body_and_decode_ms": 0,
+      "probe_ok": true
+    },
+    {
+      "trial": 7,
+      "https_sockets_before": [
+        "socket-1"
+      ],
+      "https_sockets_after": [
+        "socket-1"
+      ],
+      "response_headers_ms": 701,
+      "body_and_decode_ms": 0,
+      "probe_ok": true
+    },
+    {
+      "trial": 8,
+      "https_sockets_before": [
+        "socket-1"
+      ],
+      "https_sockets_after": [
+        "socket-1"
+      ],
+      "response_headers_ms": 5979,
+      "body_and_decode_ms": 0,
+      "probe_ok": true
+    }
+  ],
+  "rollback": {
+    "mate_status_match": true,
+    "speaker_volume_before": 2,
+    "speaker_volume_after": 2,
+    "media_volume_commands": 0,
+    "stock_voice_pid_match": true,
+    "xiaonexus_pid_match": true
+  },
+  "states_after": {
+    "development": [
+      "release=field-a",
+      "stopped",
+      "boot=disabled"
+    ],
+    "living_room": [
+      "release=field-wake-latency",
+      "running=27479",
+      "boot=disabled"
+    ]
+  }
+}
