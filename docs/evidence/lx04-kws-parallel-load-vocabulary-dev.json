@@ -1,0 +1,785 @@
+{
+  "date": "2026-12-03",
+  "device": "LX04 development .61",
+  "order": [
+    "solo",
+    "full",
+    "solo-base"
+  ],
+  "notes": "Controlled replay used the unchanged production ARMv7 KWS binary and the same installed model, launcher thresholds and input fixture. The microphone and VPM ran concurrently only in the full condition. During the solo run, the CPU sampler was restarted after a shell quoting error and captured only part of playback. CPU frequencies are snapshots of policy0.",
+  "architecture": "ARMv7 Android",
+  "input_sha256": "5c8f307ee99d91c5ae7a845c75dba7803e251e9acd8a6c5c3f53af1d679f7bea",
+  "kws_sha256": "2ec402410c5a1025b9ef07b129f9af1719738e57f70b1f049f76841ab0368625",
+  "targets": 10,
+  "non_targets": 4,
+  "records": {
+    "solo": {
+      "launcher": "repository tools/kws/run.sh",
+      "concurrent_processes": "standalone KWS",
+      "stock_switch_phrase": "enabled in the KWS keyword table",
+      "keyword_sha256": "dbecc3a4b4fe8036065a94d9be8d0b97e5fc312c5398d0647ee0cfe77d47b3ff",
+      "frames_per_track": 672000,
+      "elapsed_ms": 41920,
+      "max_write_late_ms": 13,
+      "load_ms": 32950,
+      "accepted_trials": [
+        1,
+        2,
+        5,
+        6,
+        8,
+        9,
+        10
+      ],
+      "negative_pass_count": 0,
+      "first_positive_lag_ms": [
+        1313,
+        1246,
+        1367,
+        1327,
+        1237,
+        1514,
+        1210
+      ],
+      "first_positive_review_ms": [
+        1109,
+        1054,
+        1147,
+        1110,
+        1030,
+        1312,
+        998
+      ],
+      "decode_wall_per_track_chunk_ms": 107.4,
+      "input_thread_cpu_per_track_chunk_ms": 99.4,
+      "input_wait_by_profile_ms": [
+        3579,
+        2898,
+        2766,
+        3566
+      ],
+      "profile": [
+        {
+          "window_ms": 10064,
+          "samples": 145920,
+          "read_ms": 3579,
+          "feature_ms": 144,
+          "decode_ms": 6187,
+          "decode_chunks": 56,
+          "input_thread_cpu_ms": 5577
+        },
+        {
+          "window_ms": 10246,
+          "samples": 163840,
+          "read_ms": 2898,
+          "feature_ms": 162,
+          "decode_ms": 7004,
+          "decode_chunks": 64,
+          "input_thread_cpu_ms": 6386
+        },
+        {
+          "window_ms": 10254,
+          "samples": 163840,
+          "read_ms": 2766,
+          "feature_ms": 176,
+          "decode_ms": 7126,
+          "decode_chunks": 64,
+          "input_thread_cpu_ms": 6406
+        },
+        {
+          "window_ms": 10224,
+          "samples": 163840,
+          "read_ms": 3566,
+          "feature_ms": 164,
+          "decode_ms": 6328,
+          "decode_chunks": 64,
+          "input_thread_cpu_ms": 6279
+        }
+      ],
+      "candidates": [
+        {
+          "label": "你好高达",
+          "trial": 1,
+          "fed_ms": 2080,
+          "lag_ms": 1313,
+          "l2_ms": 1109,
+          "l2_passed": true,
+          "in_target": true
+        },
+        {
+          "label": "你好高达",
+          "trial": 1,
+          "fed_ms": 2400,
+          "lag_ms": 1963,
+          "l2_ms": 970,
+          "l2_passed": true,
+          "in_target": true
+        },
+        {
+          "label": "你好高达",
+          "trial": 2,
+          "fed_ms": 4960,
+          "lag_ms": 1246,
+          "l2_ms": 1054,
+          "l2_passed": true,
+          "in_target": true
+        },
+        {
+          "label": "你好高达",
+          "trial": 4,
+          "fed_ms": 11040,
+          "lag_ms": 191,
+          "l2_ms": 0,
+          "l2_passed": false,
+          "in_target": true
+        },
+        {
+          "label": "你好高达",
+          "trial": 5,
+          "fed_ms": 14240,
+          "lag_ms": 1367,
+          "l2_ms": 1147,
+          "l2_passed": true,
+          "in_target": true
+        },
+        {
+          "label": "你好高达",
+          "trial": 5,
+          "fed_ms": 14240,
+          "lag_ms": 2350,
+          "l2_ms": 983,
+          "l2_passed": true,
+          "in_target": true
+        },
+        {
+          "label": "你好高达",
+          "trial": 6,
+          "fed_ms": 16800,
+          "lag_ms": 1327,
+          "l2_ms": 1110,
+          "l2_passed": true,
+          "in_target": true
+        },
+        {
+          "label": "你好高达",
+          "trial": 6,
+          "fed_ms": 17120,
+          "lag_ms": 1810,
+          "l2_ms": 803,
+          "l2_passed": true,
+          "in_target": true
+        },
+        {
+          "label": "你好高达",
+          "trial": 8,
+          "fed_ms": 22880,
+          "lag_ms": 1237,
+          "l2_ms": 1030,
+          "l2_passed": true,
+          "in_target": true
+        },
+        {
+          "label": "你好高达",
+          "trial": 8,
+          "fed_ms": 22880,
+          "lag_ms": 2328,
+          "l2_ms": 1090,
+          "l2_passed": true,
+          "in_target": true
+        },
+        {
+          "label": "你好高达",
+          "trial": 9,
+          "fed_ms": 26080,
+          "lag_ms": 1514,
+          "l2_ms": 1312,
+          "l2_passed": true,
+          "in_target": true
+        },
+        {
+          "label": "你好高达",
+          "trial": 9,
+          "fed_ms": 26080,
+          "lag_ms": 2513,
+          "l2_ms": 999,
+          "l2_passed": true,
+          "in_target": true
+        },
+        {
+          "label": "你好高达",
+          "trial": 10,
+          "fed_ms": 28960,
+          "lag_ms": 1210,
+          "l2_ms": 998,
+          "l2_passed": true,
+          "in_target": true
+        },
+        {
+          "label": "你好高达",
+          "trial": 13,
+          "fed_ms": 38560,
+          "lag_ms": 200,
+          "l2_ms": 0,
+          "l2_passed": false,
+          "in_target": false
+        },
+        {
+          "label": "你好高达",
+          "trial": 13,
+          "fed_ms": 38560,
+          "lag_ms": 202,
+          "l2_ms": 0,
+          "l2_passed": false,
+          "in_target": false
+        },
+        {
+          "label": "你好高达",
+          "trial": 14,
+          "fed_ms": 41120,
+          "lag_ms": 2161,
+          "l2_ms": 1973,
+          "l2_passed": false,
+          "in_target": false
+        },
+        {
+          "label": "你好高达",
+          "trial": 14,
+          "fed_ms": 41120,
+          "lag_ms": 3077,
+          "l2_ms": 916,
+          "l2_passed": false,
+          "in_target": false
+        }
+      ],
+      "sampled_online_cpu": {
+        "0-2": 1,
+        "0-3": 17
+      },
+      "sampled_frequency_khz": {
+        "1500000": 18
+      },
+      "review_dropped": 0
+    },
+    "full": {
+      "launcher": "repository tools/kws/run.sh",
+      "concurrent_processes": "native gateway + VPM + Core",
+      "stock_switch_phrase": "enabled in the KWS keyword table",
+      "keyword_sha256": "dbecc3a4b4fe8036065a94d9be8d0b97e5fc312c5398d0647ee0cfe77d47b3ff",
+      "frames_per_track": 672000,
+      "elapsed_ms": 47000,
+      "max_write_late_ms": 6323,
+      "load_ms": 36536,
+      "accepted_trials": [
+        1,
+        2,
+        5,
+        6,
+        8,
+        9,
+        10
+      ],
+      "negative_pass_count": 0,
+      "first_positive_lag_ms": [
+        2391,
+        2250,
+        2519,
+        1949,
+        2181,
+        2909,
+        2156
+      ],
+      "first_positive_review_ms": [
+        2093,
+        1917,
+        2253,
+        1626,
+        1862,
+        2611,
+        1673
+      ],
+      "decode_wall_per_track_chunk_ms": 180.3,
+      "input_thread_cpu_per_track_chunk_ms": 103.8,
+      "input_wait_by_profile_ms": [
+        1004,
+        14,
+        11,
+        4
+      ],
+      "profile": [
+        {
+          "window_ms": 10119,
+          "samples": 125440,
+          "read_ms": 1004,
+          "feature_ms": 204,
+          "decode_ms": 8689,
+          "decode_chunks": 48,
+          "input_thread_cpu_ms": 5015
+        },
+        {
+          "window_ms": 10110,
+          "samples": 148480,
+          "read_ms": 14,
+          "feature_ms": 195,
+          "decode_ms": 9582,
+          "decode_chunks": 58,
+          "input_thread_cpu_ms": 5952
+        },
+        {
+          "window_ms": 10247,
+          "samples": 133120,
+          "read_ms": 11,
+          "feature_ms": 207,
+          "decode_ms": 9852,
+          "decode_chunks": 52,
+          "input_thread_cpu_ms": 5436
+        },
+        {
+          "window_ms": 10141,
+          "samples": 133120,
+          "read_ms": 4,
+          "feature_ms": 179,
+          "decode_ms": 9749,
+          "decode_chunks": 52,
+          "input_thread_cpu_ms": 5396
+        }
+      ],
+      "candidates": [
+        {
+          "label": "你好高达",
+          "trial": 1,
+          "fed_ms": 2080,
+          "lag_ms": 2391,
+          "l2_ms": 2093,
+          "l2_passed": true,
+          "in_target": true
+        },
+        {
+          "label": "你好高达",
+          "trial": 1,
+          "fed_ms": 2400,
+          "lag_ms": 3652,
+          "l2_ms": 1594,
+          "l2_passed": true,
+          "in_target": true
+        },
+        {
+          "label": "你好高达",
+          "trial": 2,
+          "fed_ms": 4960,
+          "lag_ms": 2250,
+          "l2_ms": 1917,
+          "l2_passed": true,
+          "in_target": true
+        },
+        {
+          "label": "你好高达",
+          "trial": 4,
+          "fed_ms": 11040,
+          "lag_ms": 381,
+          "l2_ms": 0,
+          "l2_passed": false,
+          "in_target": true
+        },
+        {
+          "label": "你好高达",
+          "trial": 5,
+          "fed_ms": 14240,
+          "lag_ms": 2519,
+          "l2_ms": 2253,
+          "l2_passed": true,
+          "in_target": true
+        },
+        {
+          "label": "你好高达",
+          "trial": 5,
+          "fed_ms": 14240,
+          "lag_ms": 4164,
+          "l2_ms": 1645,
+          "l2_passed": true,
+          "in_target": true
+        },
+        {
+          "label": "你好高达",
+          "trial": 6,
+          "fed_ms": 16800,
+          "lag_ms": 1949,
+          "l2_ms": 1626,
+          "l2_passed": true,
+          "in_target": true
+        },
+        {
+          "label": "你好高达",
+          "trial": 6,
+          "fed_ms": 17120,
+          "lag_ms": 2895,
+          "l2_ms": 1284,
+          "l2_passed": true,
+          "in_target": true
+        },
+        {
+          "label": "你好高达",
+          "trial": 8,
+          "fed_ms": 22880,
+          "lag_ms": 2181,
+          "l2_ms": 1862,
+          "l2_passed": true,
+          "in_target": true
+        },
+        {
+          "label": "你好高达",
+          "trial": 8,
+          "fed_ms": 22880,
+          "lag_ms": 3577,
+          "l2_ms": 1396,
+          "l2_passed": true,
+          "in_target": true
+        },
+        {
+          "label": "你好高达",
+          "trial": 9,
+          "fed_ms": 26080,
+          "lag_ms": 2909,
+          "l2_ms": 2611,
+          "l2_passed": true,
+          "in_target": true
+        },
+        {
+          "label": "你好高达",
+          "trial": 9,
+          "fed_ms": 26080,
+          "lag_ms": 4842,
+          "l2_ms": 1933,
+          "l2_passed": true,
+          "in_target": true
+        },
+        {
+          "label": "你好高达",
+          "trial": 10,
+          "fed_ms": 28960,
+          "lag_ms": 2156,
+          "l2_ms": 1673,
+          "l2_passed": true,
+          "in_target": true
+        },
+        {
+          "label": "你好高达",
+          "trial": 13,
+          "fed_ms": 38560,
+          "lag_ms": 249,
+          "l2_ms": 0,
+          "l2_passed": false,
+          "in_target": false
+        },
+        {
+          "label": "你好高达",
+          "trial": 13,
+          "fed_ms": 38560,
+          "lag_ms": 250,
+          "l2_ms": 0,
+          "l2_passed": false,
+          "in_target": false
+        },
+        {
+          "label": "你好高达",
+          "trial": 14,
+          "fed_ms": 41120,
+          "lag_ms": 2683,
+          "l2_ms": 2380,
+          "l2_passed": false,
+          "in_target": false
+        },
+        {
+          "label": "你好高达",
+          "trial": 14,
+          "fed_ms": 41120,
+          "lag_ms": 3688,
+          "l2_ms": 1005,
+          "l2_passed": false,
+          "in_target": false
+        }
+      ],
+      "sampled_online_cpu": {
+        "0-3": 10
+      },
+      "sampled_frequency_khz": {
+        "1500000": 10
+      },
+      "duplicate_lanes_suppressed": [
+        0,
+        1,
+        0,
+        1,
+        1
+      ],
+      "max_capture_xruns": 0,
+      "latest_capture_frames": 1440000,
+      "max_gateway_kws_drop_count_while_running": 0
+    },
+    "solo-base": {
+      "launcher": "repository tools/kws/run.sh",
+      "concurrent_processes": "standalone KWS",
+      "stock_switch_phrase": "omitted from the test copy of the KWS keyword table",
+      "keyword_sha256": "cc3d7f1e5ad622fe3f52112b94acf8eb6bccd409052ba0f6e12059d18815f45e",
+      "frames_per_track": 672000,
+      "elapsed_ms": 41920,
+      "max_write_late_ms": 6,
+      "load_ms": 32465,
+      "accepted_trials": [
+        1,
+        2,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "negative_pass_count": 0,
+      "first_positive_lag_ms": [
+        1311,
+        1317,
+        1249,
+        1221,
+        2039,
+        1190,
+        1503,
+        1229
+      ],
+      "first_positive_review_ms": [
+        1102,
+        1105,
+        1057,
+        1024,
+        1827,
+        996,
+        1298,
+        1014
+      ],
+      "decode_wall_per_track_chunk_ms": 111.0,
+      "input_thread_cpu_per_track_chunk_ms": 99.7,
+      "input_wait_by_profile_ms": [
+        3000,
+        2748,
+        2302,
+        3386
+      ],
+      "profile": [
+        {
+          "window_ms": 10211,
+          "samples": 156160,
+          "read_ms": 3000,
+          "feature_ms": 175,
+          "decode_ms": 6846,
+          "decode_chunks": 60,
+          "input_thread_cpu_ms": 6025
+        },
+        {
+          "window_ms": 10267,
+          "samples": 163840,
+          "read_ms": 2748,
+          "feature_ms": 163,
+          "decode_ms": 7163,
+          "decode_chunks": 64,
+          "input_thread_cpu_ms": 6402
+        },
+        {
+          "window_ms": 10036,
+          "samples": 158720,
+          "read_ms": 2302,
+          "feature_ms": 162,
+          "decode_ms": 7367,
+          "decode_chunks": 62,
+          "input_thread_cpu_ms": 6232
+        },
+        {
+          "window_ms": 10104,
+          "samples": 163840,
+          "read_ms": 3386,
+          "feature_ms": 166,
+          "decode_ms": 6379,
+          "decode_chunks": 64,
+          "input_thread_cpu_ms": 6261
+        }
+      ],
+      "candidates": [
+        {
+          "label": "你好高达",
+          "trial": 1,
+          "fed_ms": 2080,
+          "lag_ms": 1311,
+          "l2_ms": 1102,
+          "l2_passed": true,
+          "in_target": true
+        },
+        {
+          "label": "你好高达",
+          "trial": 1,
+          "fed_ms": 2400,
+          "lag_ms": 2104,
+          "l2_ms": 1113,
+          "l2_passed": true,
+          "in_target": true
+        },
+        {
+          "label": "你好高达",
+          "trial": 2,
+          "fed_ms": 4960,
+          "lag_ms": 1317,
+          "l2_ms": 1105,
+          "l2_passed": true,
+          "in_target": true
+        },
+        {
+          "label": "你好高达",
+          "trial": 3,
+          "fed_ms": 8160,
+          "lag_ms": 1223,
+          "l2_ms": 1010,
+          "l2_passed": false,
+          "in_target": true
+        },
+        {
+          "label": "你好高达",
+          "trial": 4,
+          "fed_ms": 11040,
+          "lag_ms": 188,
+          "l2_ms": 0,
+          "l2_passed": false,
+          "in_target": true
+        },
+        {
+          "label": "你好高达",
+          "trial": 5,
+          "fed_ms": 14240,
+          "lag_ms": 1249,
+          "l2_ms": 1057,
+          "l2_passed": true,
+          "in_target": true
+        },
+        {
+          "label": "你好高达",
+          "trial": 5,
+          "fed_ms": 14240,
+          "lag_ms": 2385,
+          "l2_ms": 1136,
+          "l2_passed": true,
+          "in_target": true
+        },
+        {
+          "label": "你好高达",
+          "trial": 6,
+          "fed_ms": 16800,
+          "lag_ms": 1221,
+          "l2_ms": 1024,
+          "l2_passed": true,
+          "in_target": true
+        },
+        {
+          "label": "你好高达",
+          "trial": 6,
+          "fed_ms": 17120,
+          "lag_ms": 1970,
+          "l2_ms": 1080,
+          "l2_passed": true,
+          "in_target": true
+        },
+        {
+          "label": "你好高达",
+          "trial": 7,
+          "fed_ms": 20320,
+          "lag_ms": 2039,
+          "l2_ms": 1827,
+          "l2_passed": true,
+          "in_target": true
+        },
+        {
+          "label": "你好高达",
+          "trial": 8,
+          "fed_ms": 22880,
+          "lag_ms": 1190,
+          "l2_ms": 996,
+          "l2_passed": true,
+          "in_target": true
+        },
+        {
+          "label": "你好高达",
+          "trial": 9,
+          "fed_ms": 26080,
+          "lag_ms": 1503,
+          "l2_ms": 1298,
+          "l2_passed": true,
+          "in_target": true
+        },
+        {
+          "label": "你好高达",
+          "trial": 9,
+          "fed_ms": 26080,
+          "lag_ms": 2537,
+          "l2_ms": 1034,
+          "l2_passed": true,
+          "in_target": true
+        },
+        {
+          "label": "你好高达",
+          "trial": 10,
+          "fed_ms": 28960,
+          "lag_ms": 1229,
+          "l2_ms": 1014,
+          "l2_passed": true,
+          "in_target": true
+        },
+        {
+          "label": "你好高达",
+          "trial": 13,
+          "fed_ms": 38560,
+          "lag_ms": 190,
+          "l2_ms": 0,
+          "l2_passed": false,
+          "in_target": false
+        },
+        {
+          "label": "你好高达",
+          "trial": 13,
+          "fed_ms": 38560,
+          "lag_ms": 191,
+          "l2_ms": 0,
+          "l2_passed": false,
+          "in_target": false
+        },
+        {
+          "label": "你好高达",
+          "trial": 14,
+          "fed_ms": 41120,
+          "lag_ms": 2190,
+          "l2_ms": 1929,
+          "l2_passed": false,
+          "in_target": false
+        },
+        {
+          "label": "你好高达",
+          "trial": 14,
+          "fed_ms": 41120,
+          "lag_ms": 3102,
+          "l2_ms": 912,
+          "l2_passed": false,
+          "in_target": false
+        }
+      ],
+      "sampled_online_cpu": {
+        "0-3": 18
+      },
+      "sampled_frequency_khz": {
+        "1500000": 18
+      },
+      "review_dropped": 0
+    }
+  },
+  "installed_state_checks": [
+    "release=field-a",
+    "stopped",
+    "boot=disabled",
+    "408",
+    "453"
+  ],
+  "installed_media_level": 2
+}
