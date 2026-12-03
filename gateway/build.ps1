@@ -1,7 +1,8 @@
 param(
     [Parameter(Mandatory)][string]$NdkPath,
     [string]$RustToolchain = 'stable-x86_64-pc-windows-gnu',
-    [string]$MingwBin
+    [string]$MingwBin,
+    [switch]$BuildKwsTests
 )
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path -LiteralPath "$PSScriptRoot/..").Path
@@ -43,10 +44,22 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'LX04 paired wake input patch failed' }
     & git -C $upstream apply --ignore-space-change "$PSScriptRoot/lx04-parallel-kws.patch"
     if ($LASTEXITCODE -ne 0) { throw 'LX04 parallel keyword spotter patch failed' }
+    & git -C $upstream apply --ignore-space-change "$PSScriptRoot/lx04-kws-guard-test.patch"
+    if ($LASTEXITCODE -ne 0) { throw 'LX04 keyword playback guard regression patch failed' }
     $buildId = & git -C $source rev-parse --short=12 HEAD
     if ($LASTEXITCODE -ne 0) { throw 'Gateway version lookup failed' }
     $previousBuildId = $env:HM_FIRMWARE_BUILD
     $env:HM_FIRMWARE_BUILD = "$buildId-lx04"
+    if ($BuildKwsTests) {
+        New-Item -ItemType Directory -Force "$upstream/docs/fixtures" | Out-Null
+        Copy-Item -LiteralPath "$source/docs/fixtures/northbound-status-v1.json" -Destination "$upstream/docs/fixtures"
+        $output = & rustup run $RustToolchain cargo test --manifest-path "$upstream/Cargo.toml" --target-dir "$repo/build/gateway/target" --target armv7-linux-androideabi --release --lib --no-default-features --no-run -p home-mate-device-gateway --message-format=json
+        if ($LASTEXITCODE -ne 0) { throw 'Gateway test build failed' }
+        $testArtifact = @($output | ConvertFrom-Json | Where-Object { $_.reason -eq 'compiler-artifact' -and $_.profile.test -and $_.executable })
+        if ($testArtifact.Count -ne 1) { throw 'Expected one gateway test executable' }
+        Write-Output $testArtifact[0].executable
+        return
+    }
     & rustup run $RustToolchain cargo build --locked --manifest-path "$adapter/Cargo.toml" --target-dir "$repo/build/gateway/target" --target armv7-linux-androideabi --release
     if ($LASTEXITCODE -ne 0) { throw 'Gateway build failed' }
     Write-Output "$repo/build/gateway/target/armv7-linux-androideabi/release/lx04-mate-gateway"

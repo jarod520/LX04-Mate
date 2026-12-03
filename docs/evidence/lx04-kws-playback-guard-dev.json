@@ -1,0 +1,88 @@
+{
+  "date": "2026-12-04",
+  "device": "LX04 development .61, ARMv7 Android",
+  "scope": "The shipping gateway driver-event loop receives synthetic candidate lines and deterministic playback-guard states. No microphone or speaker use.",
+  "test_binary_sha256": "f6f7dc7d5b0442e9231cb546e5cb1040e9ab9ab150ade2ca4c2df581d1a04c2e",
+  "release_binary_sha256": "a600278fe1984c8bb22a398c833bcb99d1b1e1ce7d63582f05d3864ec0275eab",
+  "cases": [
+    {
+      "guarded": [
+        false,
+        false
+      ],
+      "reported_self_heard": [
+        false
+      ],
+      "lanes": [
+        "enhanced",
+        "spatial"
+      ]
+    },
+    {
+      "guarded": [
+        true,
+        false
+      ],
+      "reported_self_heard": [
+        true,
+        false
+      ],
+      "lanes": [
+        "enhanced",
+        "spatial"
+      ]
+    },
+    {
+      "guarded": [
+        true,
+        true
+      ],
+      "reported_self_heard": [
+        true
+      ],
+      "lanes": [
+        "enhanced",
+        "spatial"
+      ]
+    },
+    {
+      "guarded": [
+        false
+      ],
+      "reported_self_heard": [
+        false
+      ],
+      "lanes": [
+        "spatial"
+      ]
+    },
+    {
+      "guarded": [
+        true
+      ],
+      "reported_self_heard": [
+        true
+      ],
+      "lanes": [
+        "enhanced"
+      ]
+    }
+  ],
+  "all_kws_tests": {
+    "failed": 0,
+    "passed": 15
+  },
+  "installed_state": [
+    "release=field-a",
+    "stopped",
+    "boot=disabled",
+    "408",
+    "453",
+    "- STREAM_MUSIC:",
+    "   Muted: false",
+    "   Min: 1",
+    "   Max: 20",
+    "   Current: 2 (speaker): 2, 4000000 (usb_headset): 2, 40000000 (default): 10",
+    "   Devices: speaker"
+  ]
+}

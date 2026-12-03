@@ -1,0 +1,99 @@
+diff --git a/crates/gateway/src/firmware/kws.rs b/crates/gateway/src/firmware/kws.rs
+--- a/crates/gateway/src/firmware/kws.rs
++++ b/crates/gateway/src/firmware/kws.rs
+@@ -1026,7 +1026,7 @@
+ /// from a real one, which is exactly why the physical guard lives here.
+ #[allow(clippy::too_many_arguments)]
+ fn read_events(
+-    stdout: std::process::ChildStdout,
++    stdout: impl std::io::Read,
+     device: &str,
+     north: &NorthSink,
+     guard: &Option<Guard>,
+diff --git a/crates/gateway/src/firmware/kws_tests.rs b/crates/gateway/src/firmware/kws_tests.rs
+--- a/crates/gateway/src/firmware/kws_tests.rs
++++ b/crates/gateway/src/firmware/kws_tests.rs
+@@ -102,10 +102,15 @@
+     // Records each spawn, refuses to die on SIGTERM, and blocks in a
+     // shell builtin (no child process to leak). `read` also never sees
+     // data: the supervisor feeds nothing unless audio arrives.
++    let shell = if cfg!(target_os = "android") {
++        "/system/bin/sh"
++    } else {
++        "/bin/sh"
++    };
+     std::fs::write(
+         &script,
+         format!(
+-            "#!/bin/sh\necho start >> \"{}\"\ntrap '' TERM\nread line\n",
++            "#!{shell}\necho start >> \"{}\"\ntrap '' TERM\nread line\n",
+             starts.display()
+         ),
+     )
+@@ -246,6 +251,58 @@
+ }
+
+ #[test]
++fn paired_duplicate_preserves_space_lane_after_guarded_enhanced_hit() {
++    const ENHANCED: &str = r#"{"event":"keyword","keyword":"你好高达","fed_ms":3200,"tier":"real","l2_passed":true,"lane":0}"#;
++    const SPATIAL: &str = r#"{"event":"keyword","keyword":"你好高达","fed_ms":3200,"tier":"real","l2_passed":true,"lane":1}"#;
++    const WORD: &str = "你好高达";
++    for (events, guard_states, expected) in [
++        (&[ENHANCED, SPATIAL][..], &[false, false][..], &[false][..]),
++        (&[ENHANCED, SPATIAL][..], &[true, false][..], &[true, false][..]),
++        (&[ENHANCED, SPATIAL][..], &[true, true][..], &[true][..]),
++        (&[SPATIAL][..], &[false][..], &[false][..]),
++        (&[ENHANCED][..], &[true][..], &[true][..]),
++    ] {
++        let states = Mutex::new(guard_states.iter().copied());
++        let guard: Option<Guard> = Some(Arc::new(move || states.lock().unwrap().next().unwrap()));
++        let seen = Arc::new(Mutex::new(Vec::new()));
++        let receive = Arc::clone(&seen);
++        let north: NorthSink = Arc::new(move |frame| match frame {
++            GatewayFrame::Keyword {
++                keyword,
++                fed_ms,
++                self_heard,
++                ..
++            } => {
++                assert_eq!(keyword, WORD);
++                assert_eq!(fed_ms, Some(3200));
++                receive.lock().unwrap().push(self_heard);
++            }
++            other => panic!("unexpected gateway frame: {other:?}"),
++        });
++        let status: SharedStatus = Arc::new(Mutex::new(KwsStatus::default()));
++        let vad = AtomicU8::new(VAD_UNKNOWN);
++        let ready = std::sync::atomic::AtomicBool::new(false);
++        read_events(
++            events.join("\n").as_bytes(),
++            "lx04-mate",
++            &north,
++            &guard,
++            &None,
++            &None,
++            &None,
++            &None,
++            &Default::default(),
++            &status,
++            None,
++            &vad,
++            1,
++            &ready,
++        );
++        assert_eq!(seen.lock().unwrap().as_slice(), expected, "{guard_states:?}");
++    }
++}
++
++#[test]
+ fn feed_without_sidecar_drops_instead_of_blocking() {
+     let status: SharedStatus = Arc::new(Mutex::new(KwsStatus::default()));
+     let feed = KwsFeed {
+@@ -258,6 +315,7 @@
+             signalled_at: Arc::new(AtomicU64::new(0)),
+             reload_gen: Arc::new(AtomicU64::new(0)),
+             wake: Arc::new((Mutex::new(0), std::sync::Condvar::new())),
++            peer: None,
+         },
+         vad_state: Arc::new(AtomicU8::new(VAD_UNKNOWN)),
+     };
