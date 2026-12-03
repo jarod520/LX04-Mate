@@ -149,6 +149,11 @@ try {
             } | Select-Object -Unique
         })
         $firstPlay = $playIds[0]
+        $firstStream = @(if ($firstPlay) {
+            $target | Where-Object {
+                $_.kind -eq 'tts_streamed' -and $_.task -eq $task -and $_.play -ceq $firstPlay
+            }
+        })
         $accepted = if ($firstPlay) {
             $rows | Where-Object { $_.kind -eq 'play_stage' -and $_.stage -eq 'accepted' -and $_.play_id -eq $firstPlay } |
                 Select-Object -First 1
@@ -172,6 +177,7 @@ try {
             request_id = $request.request.request_id
             finished_ms = $finishedMs
         }
+        $timeline = if ($task) { $turnEnd[0].timeline }
         [pscustomobject]@{
             kind = $request.request.kind
             request_seq = $request.seq
@@ -190,8 +196,13 @@ try {
             asr_http = if ($IncludeAsrHttp) { Find-AsrHttpTiming $segment $recognized }
             close_to_asr_ms = if ($segment) { $recognized.ts_ms - $segment.ts_ms }
             asr_to_request_ms = if ($recognized) { $request.ts_ms - $recognized.ts_ms }
-            llm_first_byte_ms = if ($task) { $turnEnd[0].timeline.first_byte_ms }
-            turn_to_answer_submitted_ms = if ($task) { $turnEnd[0].timeline.first_audio_ms }
+            llm_first_byte_ms = $timeline.first_byte_ms
+            turn_to_answer_submitted_ms = $timeline.first_audio_ms
+            llm_first_byte_to_answer_submitted_ms = if ($null -ne $timeline.first_byte_ms -and
+                $null -ne $timeline.first_audio_ms -and $timeline.first_audio_ms -ge $timeline.first_byte_ms) {
+                $timeline.first_audio_ms - $timeline.first_byte_ms
+            }
+            tts_first_chunk_forward_ms = if ($firstStream.Count -eq 1) { $firstStream[0].first_chunk_ms }
             request_to_answer_accepted_ms = if ($accepted) { $accepted.ts_ms - $request.ts_ms }
             close_to_answer_accepted_ms = if ($segment -and $accepted) { $accepted.ts_ms - $segment.ts_ms }
             answer_accepted_ms = $accepted.ts_ms

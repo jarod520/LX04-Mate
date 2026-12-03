@@ -28,6 +28,8 @@
       "asr_to_request_ms": 8,
       "llm_first_byte_ms": 958,
       "turn_to_answer_submitted_ms": 1530,
+      "llm_first_byte_to_answer_submitted_ms": 572,
+      "tts_first_chunk_forward_ms": 571,
       "request_to_answer_accepted_ms": 1535,
       "close_to_answer_accepted_ms": 7149,
       "answer_accepted_ms": 1796290330057,
