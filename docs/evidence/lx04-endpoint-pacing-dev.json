@@ -1,0 +1,133 @@
+{
+  "date": "2026-12-04",
+  "device": "LX04 development .61, ARMv7 Android",
+  "core_repository_revision": "ec8a3c3",
+  "core_test_binary_sha256": "46f16da641a4a712a17ea6931eceb25e7c770a0891ef45abd0f4e12a2620194e",
+  "scope": "Isolated Core with Silero, 80 ms PCM frames from a simulated gateway, loopback mock ASR and LLM, and mock TTS receipts.",
+  "method": "The host records monotonic time at each socket write. Each question end is the last 10 ms block at or above -45 dBFS RMS. The last retained audio frame is matched to the sender by Core inbound sequence. On quiet closes, Core trims four blocks from the capture ticket, so the closing frame is the fourth audio frame after the final retained frame. Each matched retained tail is full-size and the closing frame falls in the same turn’s injected silence.",
+  "clock": "Best uncertainty from five ADB round trips, estimated as half of the minimum RTT. Negative cross-clock measurements within that estimate indicate clock alignment error. Sender-only measurements use a single monotonic clock.",
+  "limitations": "The earlier uninstrumented 2271 ms turn remains unattributed. Physical capture, speaker onset and public HTTP wait were outside the test.",
+  "tested_state": "Development field-a stopped with boot disabled, MiVpmService and XiaoNexus PID stable, speaker media volume 2/20 before and after each run.",
+  "runs": [
+    {
+      "injected_gap_before_second_turn_silence_ms": 0,
+      "endpoint": "silero",
+      "clock_uncertainty_ms": 47,
+      "turns": [
+        {
+          "request": "First",
+          "clip": 11,
+          "endpoint_quiet_audio_ms": 640,
+          "close_reason": "quiet",
+          "marked_end_to_close_ms": 675,
+          "marked_end_to_closing_frame_write_ms": 691,
+          "closing_frame_write_to_core_close_ms": -16,
+          "largest_sender_gap_through_closing_frame_ms": 96,
+          "close_to_transcript_ms": 482
+        },
+        {
+          "request": "Followup",
+          "clip": 12,
+          "endpoint_quiet_audio_ms": 640,
+          "close_reason": "quiet",
+          "marked_end_to_close_ms": 808,
+          "marked_end_to_closing_frame_write_ms": 826,
+          "closing_frame_write_to_core_close_ms": -18,
+          "largest_sender_gap_through_closing_frame_ms": 95,
+          "close_to_transcript_ms": 475
+        },
+        {
+          "request": "Followup",
+          "clip": 13,
+          "endpoint_quiet_audio_ms": 640,
+          "close_reason": "quiet",
+          "marked_end_to_close_ms": 717,
+          "marked_end_to_closing_frame_write_ms": 735,
+          "closing_frame_write_to_core_close_ms": -18,
+          "largest_sender_gap_through_closing_frame_ms": 95,
+          "close_to_transcript_ms": 480
+        }
+      ]
+    },
+    {
+      "injected_gap_before_second_turn_silence_ms": 1200,
+      "endpoint": "silero",
+      "clock_uncertainty_ms": 67,
+      "turns": [
+        {
+          "request": "First",
+          "clip": 11,
+          "endpoint_quiet_audio_ms": 640,
+          "close_reason": "quiet",
+          "marked_end_to_close_ms": 736,
+          "marked_end_to_closing_frame_write_ms": 689,
+          "closing_frame_write_to_core_close_ms": 46,
+          "largest_sender_gap_through_closing_frame_ms": 95,
+          "close_to_transcript_ms": 498
+        },
+        {
+          "request": "Followup",
+          "clip": 12,
+          "endpoint_quiet_audio_ms": 640,
+          "close_reason": "quiet",
+          "marked_end_to_close_ms": 2033,
+          "marked_end_to_closing_frame_write_ms": 2023,
+          "closing_frame_write_to_core_close_ms": 9,
+          "largest_sender_gap_through_closing_frame_ms": 1309,
+          "close_to_transcript_ms": 473
+        },
+        {
+          "request": "Followup",
+          "clip": 13,
+          "endpoint_quiet_audio_ms": 640,
+          "close_reason": "quiet",
+          "marked_end_to_close_ms": 734,
+          "marked_end_to_closing_frame_write_ms": 740,
+          "closing_frame_write_to_core_close_ms": -6,
+          "largest_sender_gap_through_closing_frame_ms": 95,
+          "close_to_transcript_ms": 476
+        }
+      ]
+    },
+    {
+      "injected_gap_before_second_turn_silence_ms": 0,
+      "endpoint": "silero",
+      "clock_uncertainty_ms": 78,
+      "turns": [
+        {
+          "request": "First",
+          "clip": 11,
+          "endpoint_quiet_audio_ms": 640,
+          "close_reason": "quiet",
+          "marked_end_to_close_ms": 657,
+          "marked_end_to_closing_frame_write_ms": 690,
+          "closing_frame_write_to_core_close_ms": -33,
+          "largest_sender_gap_through_closing_frame_ms": 95,
+          "close_to_transcript_ms": 472
+        },
+        {
+          "request": "Followup",
+          "clip": 12,
+          "endpoint_quiet_audio_ms": 640,
+          "close_reason": "quiet",
+          "marked_end_to_close_ms": 816,
+          "marked_end_to_closing_frame_write_ms": 823,
+          "closing_frame_write_to_core_close_ms": -7,
+          "largest_sender_gap_through_closing_frame_ms": 95,
+          "close_to_transcript_ms": 465
+        },
+        {
+          "request": "Followup",
+          "clip": 13,
+          "endpoint_quiet_audio_ms": 640,
+          "close_reason": "quiet",
+          "marked_end_to_close_ms": 714,
+          "marked_end_to_closing_frame_write_ms": 754,
+          "closing_frame_write_to_core_close_ms": -40,
+          "largest_sender_gap_through_closing_frame_ms": 95,
+          "close_to_transcript_ms": 462
+        }
+      ]
+    }
+  ]
+}
