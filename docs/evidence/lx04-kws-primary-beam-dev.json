@@ -1,0 +1,532 @@
+{
+  "date": "2026-12-03",
+  "device": "LX04 development .61",
+  "scope": "standalone concurrent KWS replay, 80 ms PCM pacing; no gateway",
+  "recording": "same 42 s held-out TV mix as lx04-concurrent-wake-dev.json",
+  "experimental_kws_sha256": "d6e8c301ccb0009fbef01961a9f7148b151ed33461bd73ea32c7a7d892acc757",
+  "two_paths": {
+    "primary_first_pass_paths": 2,
+    "primary_second_pass_paths": 4,
+    "peer_paths": 4,
+    "start_skew_ms": 0,
+    "primary": {
+      "ready_ms": 24181,
+      "pacer_start_ms": 192650910,
+      "elapsed_ms": 41921,
+      "input_ms": 42196,
+      "max_write_late_ms": 2684,
+      "samples": 672000,
+      "dropped_reviews": 0,
+      "hits": [
+        1,
+        5,
+        6,
+        8,
+        9
+      ],
+      "out_of_target_hits": 0,
+      "candidates": [
+        {
+          "trial": 1,
+          "at_ms": 2400,
+          "in_target": true,
+          "passed": true,
+          "lag_ms": 3293,
+          "review_ms": 3046
+        },
+        {
+          "trial": 5,
+          "at_ms": 14240,
+          "in_target": true,
+          "passed": true,
+          "lag_ms": 2383,
+          "review_ms": 2169
+        },
+        {
+          "trial": 6,
+          "at_ms": 17120,
+          "in_target": true,
+          "passed": true,
+          "lag_ms": 2053,
+          "review_ms": 1684
+        },
+        {
+          "trial": 8,
+          "at_ms": 22880,
+          "in_target": true,
+          "passed": true,
+          "lag_ms": 2700,
+          "review_ms": 2515
+        },
+        {
+          "trial": 9,
+          "at_ms": 26080,
+          "in_target": true,
+          "passed": true,
+          "lag_ms": 2201,
+          "review_ms": 1910
+        }
+      ],
+      "profile": [
+        {
+          "window_ms": 10660,
+          "samples": 115200,
+          "read_ms": 568,
+          "feature_ms": 305,
+          "decode_ms": 9767,
+          "decode_chunks": 22,
+          "thread_cpu_ms": 5336
+        },
+        {
+          "window_ms": 10296,
+          "samples": 179200,
+          "read_ms": 13,
+          "feature_ms": 325,
+          "decode_ms": 9939,
+          "decode_chunks": 35,
+          "thread_cpu_ms": 7857
+        },
+        {
+          "window_ms": 10110,
+          "samples": 194560,
+          "read_ms": 8,
+          "feature_ms": 293,
+          "decode_ms": 9789,
+          "decode_chunks": 38,
+          "thread_cpu_ms": 8185
+        },
+        {
+          "window_ms": 10049,
+          "samples": 163840,
+          "read_ms": 2288,
+          "feature_ms": 193,
+          "decode_ms": 7558,
+          "decode_chunks": 32,
+          "thread_cpu_ms": 6565
+        }
+      ]
+    },
+    "peer": {
+      "ready_ms": 12798,
+      "pacer_start_ms": 192650910,
+      "elapsed_ms": 43716,
+      "input_ms": 57556,
+      "max_write_late_ms": 6830,
+      "samples": 672000,
+      "dropped_reviews": 0,
+      "hits": [
+        1,
+        5,
+        6,
+        8,
+        9
+      ],
+      "out_of_target_hits": 0,
+      "candidates": [
+        {
+          "trial": 1,
+          "at_ms": 2080,
+          "in_target": true,
+          "passed": true,
+          "lag_ms": 2848,
+          "review_ms": 2381
+        },
+        {
+          "trial": 3,
+          "at_ms": 8160,
+          "in_target": true,
+          "passed": false,
+          "lag_ms": 1288,
+          "review_ms": 1080
+        },
+        {
+          "trial": 5,
+          "at_ms": 14240,
+          "in_target": true,
+          "passed": true,
+          "lag_ms": 2192,
+          "review_ms": 1948
+        },
+        {
+          "trial": 6,
+          "at_ms": 16800,
+          "in_target": true,
+          "passed": true,
+          "lag_ms": 1295,
+          "review_ms": 1075
+        },
+        {
+          "trial": 8,
+          "at_ms": 22880,
+          "in_target": true,
+          "passed": true,
+          "lag_ms": 1281,
+          "review_ms": 1072
+        },
+        {
+          "trial": 9,
+          "at_ms": 26080,
+          "in_target": true,
+          "passed": true,
+          "lag_ms": 1643,
+          "review_ms": 1407
+        },
+        {
+          "trial": 13,
+          "at_ms": 38560,
+          "in_target": false,
+          "passed": false,
+          "lag_ms": 264,
+          "review_ms": 0
+        },
+        {
+          "trial": 14,
+          "at_ms": 41120,
+          "in_target": false,
+          "passed": false,
+          "lag_ms": 1616,
+          "review_ms": 1357
+        }
+      ],
+      "profile": [
+        {
+          "window_ms": 11401,
+          "samples": 1280,
+          "read_ms": 11399,
+          "feature_ms": 2,
+          "decode_ms": 0,
+          "decode_chunks": 0,
+          "thread_cpu_ms": 2
+        },
+        {
+          "window_ms": 10166,
+          "samples": 93440,
+          "read_ms": 384,
+          "feature_ms": 270,
+          "decode_ms": 7120,
+          "decode_chunks": 18,
+          "thread_cpu_ms": 5692
+        },
+        {
+          "window_ms": 10767,
+          "samples": 133120,
+          "read_ms": 19,
+          "feature_ms": 219,
+          "decode_ms": 7483,
+          "decode_chunks": 26,
+          "thread_cpu_ms": 8101
+        },
+        {
+          "window_ms": 10100,
+          "samples": 148480,
+          "read_ms": 5,
+          "feature_ms": 226,
+          "decode_ms": 7711,
+          "decode_chunks": 29,
+          "thread_cpu_ms": 8552
+        },
+        {
+          "window_ms": 10013,
+          "samples": 220160,
+          "read_ms": 10,
+          "feature_ms": 240,
+          "decode_ms": 8347,
+          "decode_chunks": 43,
+          "thread_cpu_ms": 9579
+        }
+      ]
+    },
+    "union_hits": [
+      1,
+      5,
+      6,
+      8,
+      9
+    ]
+  },
+  "four_paths": {
+    "primary_first_pass_paths": 4,
+    "primary_second_pass_paths": 4,
+    "peer_paths": 4,
+    "start_skew_ms": 13,
+    "primary": {
+      "ready_ms": 27363,
+      "pacer_start_ms": 192727197,
+      "elapsed_ms": 41964,
+      "input_ms": 42562,
+      "max_write_late_ms": 3385,
+      "samples": 672000,
+      "dropped_reviews": 0,
+      "hits": [
+        1,
+        2,
+        5,
+        6,
+        7,
+        9,
+        10
+      ],
+      "out_of_target_hits": 0,
+      "candidates": [
+        {
+          "trial": 1,
+          "at_ms": 2400,
+          "in_target": true,
+          "passed": true,
+          "lag_ms": 1781,
+          "review_ms": 1567
+        },
+        {
+          "trial": 2,
+          "at_ms": 4960,
+          "in_target": true,
+          "passed": true,
+          "lag_ms": 1982,
+          "review_ms": 1743
+        },
+        {
+          "trial": 4,
+          "at_ms": 11040,
+          "in_target": true,
+          "passed": false,
+          "lag_ms": 277,
+          "review_ms": 0
+        },
+        {
+          "trial": 5,
+          "at_ms": 14240,
+          "in_target": true,
+          "passed": true,
+          "lag_ms": 3507,
+          "review_ms": 2983
+        },
+        {
+          "trial": 6,
+          "at_ms": 17120,
+          "in_target": true,
+          "passed": true,
+          "lag_ms": 2008,
+          "review_ms": 1763
+        },
+        {
+          "trial": 7,
+          "at_ms": 20320,
+          "in_target": true,
+          "passed": true,
+          "lag_ms": 3049,
+          "review_ms": 2813
+        },
+        {
+          "trial": 9,
+          "at_ms": 26080,
+          "in_target": true,
+          "passed": true,
+          "lag_ms": 2384,
+          "review_ms": 2058
+        },
+        {
+          "trial": 10,
+          "at_ms": 28960,
+          "in_target": true,
+          "passed": true,
+          "lag_ms": 1463,
+          "review_ms": 1246
+        },
+        {
+          "trial": 13,
+          "at_ms": 38560,
+          "in_target": false,
+          "passed": false,
+          "lag_ms": 292,
+          "review_ms": 0
+        },
+        {
+          "trial": 14,
+          "at_ms": 41120,
+          "in_target": false,
+          "passed": false,
+          "lag_ms": 2629,
+          "review_ms": 2428
+        }
+      ],
+      "profile": [
+        {
+          "window_ms": 10540,
+          "samples": 151040,
+          "read_ms": 1278,
+          "feature_ms": 282,
+          "decode_ms": 8965,
+          "decode_chunks": 29,
+          "thread_cpu_ms": 6517
+        },
+        {
+          "window_ms": 10067,
+          "samples": 117760,
+          "read_ms": 15,
+          "feature_ms": 235,
+          "decode_ms": 9803,
+          "decode_chunks": 23,
+          "thread_cpu_ms": 5808
+        },
+        {
+          "window_ms": 10139,
+          "samples": 174080,
+          "read_ms": 20,
+          "feature_ms": 268,
+          "decode_ms": 9837,
+          "decode_chunks": 34,
+          "thread_cpu_ms": 7854
+        },
+        {
+          "window_ms": 10011,
+          "samples": 184320,
+          "read_ms": 11,
+          "feature_ms": 264,
+          "decode_ms": 9719,
+          "decode_chunks": 36,
+          "thread_cpu_ms": 8238
+        }
+      ]
+    },
+    "peer": {
+      "ready_ms": 14552,
+      "pacer_start_ms": 192727210,
+      "elapsed_ms": 46179,
+      "input_ms": 60997,
+      "max_write_late_ms": 7385,
+      "samples": 672000,
+      "dropped_reviews": 0,
+      "hits": [
+        1,
+        5,
+        6,
+        8,
+        9
+      ],
+      "out_of_target_hits": 0,
+      "candidates": [
+        {
+          "trial": 1,
+          "at_ms": 2080,
+          "in_target": true,
+          "passed": true,
+          "lag_ms": 1245,
+          "review_ms": 993
+        },
+        {
+          "trial": 3,
+          "at_ms": 8160,
+          "in_target": true,
+          "passed": false,
+          "lag_ms": 2298,
+          "review_ms": 1704
+        },
+        {
+          "trial": 5,
+          "at_ms": 14240,
+          "in_target": true,
+          "passed": true,
+          "lag_ms": 2467,
+          "review_ms": 1736
+        },
+        {
+          "trial": 6,
+          "at_ms": 16800,
+          "in_target": true,
+          "passed": true,
+          "lag_ms": 1887,
+          "review_ms": 1571
+        },
+        {
+          "trial": 8,
+          "at_ms": 22880,
+          "in_target": true,
+          "passed": true,
+          "lag_ms": 1527,
+          "review_ms": 1212
+        },
+        {
+          "trial": 9,
+          "at_ms": 26080,
+          "in_target": true,
+          "passed": true,
+          "lag_ms": 1372,
+          "review_ms": 1148
+        },
+        {
+          "trial": 13,
+          "at_ms": 38560,
+          "in_target": false,
+          "passed": false,
+          "lag_ms": 256,
+          "review_ms": 0
+        },
+        {
+          "trial": 14,
+          "at_ms": 41120,
+          "in_target": false,
+          "passed": false,
+          "lag_ms": 1372,
+          "review_ms": 1159
+        }
+      ],
+      "profile": [
+        {
+          "window_ms": 12805,
+          "samples": 1280,
+          "read_ms": 12804,
+          "feature_ms": 1,
+          "decode_ms": 0,
+          "decode_chunks": 0,
+          "thread_cpu_ms": 2
+        },
+        {
+          "window_ms": 10535,
+          "samples": 129280,
+          "read_ms": 1001,
+          "feature_ms": 181,
+          "decode_ms": 6643,
+          "decode_chunks": 25,
+          "thread_cpu_ms": 7648
+        },
+        {
+          "window_ms": 10289,
+          "samples": 107520,
+          "read_ms": 10,
+          "feature_ms": 216,
+          "decode_ms": 8312,
+          "decode_chunks": 21,
+          "thread_cpu_ms": 6331
+        },
+        {
+          "window_ms": 10380,
+          "samples": 128000,
+          "read_ms": 6,
+          "feature_ms": 248,
+          "decode_ms": 7329,
+          "decode_chunks": 25,
+          "thread_cpu_ms": 7975
+        },
+        {
+          "window_ms": 10133,
+          "samples": 179200,
+          "read_ms": 7,
+          "feature_ms": 249,
+          "decode_ms": 8718,
+          "decode_chunks": 35,
+          "thread_cpu_ms": 8926
+        }
+      ]
+    },
+    "union_hits": [
+      1,
+      2,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ]
+  }
+}

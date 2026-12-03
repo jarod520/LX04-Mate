@@ -1,0 +1,25 @@
+diff --git a/driver.c b/driver.c
+index 0f2a4b5..39832cd 100644
+--- a/driver.c
++++ b/driver.c
+@@ -614,7 +614,8 @@ int main(int argc, char **argv) {
+   config.model_config.provider = "cpu";
+   config.model_config.debug = 0;
+   config.model_config.model_type = args.model_type;
+-  config.max_active_paths = 4;
++  const char *beam = getenv("LX04_KWS_TEST_BEAM_TWO");
++  config.max_active_paths = beam && strcmp(beam, "1") == 0 ? 2 : 4;
+   config.num_trailing_blanks = args.trailing_blanks;
+   config.keywords_score = args.score;
+   config.keywords_threshold = args.threshold;
+@@ -668,7 +669,9 @@ int main(int argc, char **argv) {
+     review.paired = paired;
+     if (paired) fprintf(stderr, "[kws] paired PCM input enabled\n");
+     review.detections = &detections;
+-    review.spotter = SherpaOnnxCreateKeywordSpotter(&config);
++    SherpaOnnxKeywordSpotterConfig review_config = config;
++    review_config.max_active_paths = 4;
++    review.spotter = SherpaOnnxCreateKeywordSpotter(&review_config);
+     if (!review.spotter || pthread_create(&review.thread, NULL, review_candidates, &review) != 0) {
+       if (review.spotter) SherpaOnnxDestroyKeywordSpotter(review.spotter);
+       SherpaOnnxDestroyOnlineStream(stream);
