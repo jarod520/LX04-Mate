@@ -3,9 +3,11 @@ param(
     [Parameter(Mandatory)][string]$SherpaArchive,
     [Parameter(Mandatory)][string]$ModelArchive,
     [switch]$ExperimentalPairedInput,
-    [switch]$ParallelFirstPass
+    [switch]$ParallelFirstPass,
+    [switch]$CompactReview
 )
 $ErrorActionPreference = 'Stop'
+if ($CompactReview -and !$ParallelFirstPass) { throw 'CompactReview requires ParallelFirstPass' }
 $repo = (Resolve-Path -LiteralPath "$PSScriptRoot/../..").Path
 $ndk = (Resolve-Path -LiteralPath $NdkPath).Path
 $clang = "$ndk/toolchains/llvm/prebuilt/windows-x86_64/bin/armv7a-linux-androideabi27-clang.cmd"
@@ -46,6 +48,10 @@ try {
             if ($LASTEXITCODE -ne 0) { throw "LX04 parallel keyword decoder patch failed: $patch" }
         }
         New-Item -ItemType File -Path "$out/parallel-first-pass" | Out-Null
+    }
+    if ($CompactReview) {
+        & git -C $repo apply --no-index --ignore-space-change "--directory=$relativeOut" "$PSScriptRoot/lx04-compact-review.patch"
+        if ($LASTEXITCODE -ne 0) { throw 'LX04 compact keyword review patch does not apply' }
     }
     & $clang -O2 -Wall -Wextra -Werror -pthread '-I' (Split-Path -Parent $driver) $stagedDriver "-L$out" -lsherpa-onnx-c-api -o "$out/hm-kws"
     if ($LASTEXITCODE -ne 0) { throw 'Keyword spotter build failed' }

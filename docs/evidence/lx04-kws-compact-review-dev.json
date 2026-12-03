@@ -1,0 +1,388 @@
+{
+  "date": "2026-12-04",
+  "device": "LX04 development .61",
+  "bounds_ms": {
+    "baseline_trial7": [
+      18380,
+      20320
+    ],
+    "compact_trial7": [
+      18700,
+      20320
+    ],
+    "zero_padding": 320
+  },
+  "build": {
+    "l1_width": 5,
+    "l2_width": 4,
+    "prototype_sha256": "86bccbd1f74bad01dffdd06920a35139c08ab4f56a0ea1b460944bcd09ab953d",
+    "packaged_sha256": "fc624b079d65a486f2f1aa4eca028fe0f88b48ebc38906fb1313a80b7b81d340",
+    "common_text_sha256": "95deb69bcfaa9068dbdb7c680c0d3cff136cd8246de7583f82528f524e4a3bf9"
+  },
+  "solo_input_sha256": "3f0cfa4b1119bf3fcf061cea7ec29d9999c954da86f58a25635271be7fc8c6a2",
+  "gateway_input_sha256": "5c8f307ee99d91c5ae7a845c75dba7803e251e9acd8a6c5c3f53af1d679f7bea",
+  "keyword_sha256": "dbecc3a4b4fe8036065a94d9be8d0b97e5fc312c5398d0647ee0cfe77d47b3ff",
+  "solo": {
+    "blocks": 624,
+    "frames_per_track": 798720,
+    "elapsed_ms": 49840,
+    "max_write_late_ms": 7,
+    "ready_ms": 32435,
+    "review_dropped": 0,
+    "wake_hits": [
+      1,
+      2,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "false_wakes": [],
+    "switch_hits_ms": [
+      44640,
+      46560,
+      48480
+    ],
+    "candidates": [
+      {
+        "keyword": "你好高达",
+        "fed_ms": 2080,
+        "lag_ms": 1244,
+        "wake_dur_ms": 880,
+        "l2_passed": true,
+        "l2_ms": 1031,
+        "lane": 1
+      },
+      {
+        "keyword": "你好高达",
+        "fed_ms": 2400,
+        "lag_ms": 1729,
+        "wake_dur_ms": 840,
+        "l2_passed": true,
+        "l2_ms": 805,
+        "lane": 0
+      },
+      {
+        "keyword": "你好高达",
+        "fed_ms": 4960,
+        "lag_ms": 1243,
+        "wake_dur_ms": 560,
+        "l2_passed": true,
+        "l2_ms": 1047,
+        "lane": 0
+      },
+      {
+        "keyword": "你好高达",
+        "fed_ms": 8160,
+        "lag_ms": 1229,
+        "wake_dur_ms": 800,
+        "l2_passed": false,
+        "l2_ms": 1028,
+        "lane": 1
+      },
+      {
+        "keyword": "你好高达",
+        "fed_ms": 14240,
+        "lag_ms": 1209,
+        "wake_dur_ms": 800,
+        "l2_passed": true,
+        "l2_ms": 1022,
+        "lane": 0
+      },
+      {
+        "keyword": "你好高达",
+        "fed_ms": 14240,
+        "lag_ms": 2062,
+        "wake_dur_ms": 960,
+        "l2_passed": true,
+        "l2_ms": 853,
+        "lane": 1
+      },
+      {
+        "keyword": "你好高达",
+        "fed_ms": 16800,
+        "lag_ms": 1262,
+        "wake_dur_ms": 760,
+        "l2_passed": true,
+        "l2_ms": 1068,
+        "lane": 1
+      },
+      {
+        "keyword": "你好高达",
+        "fed_ms": 17120,
+        "lag_ms": 1836,
+        "wake_dur_ms": 640,
+        "l2_passed": true,
+        "l2_ms": 895,
+        "lane": 0
+      },
+      {
+        "keyword": "你好高达",
+        "fed_ms": 20320,
+        "lag_ms": 2047,
+        "wake_dur_ms": 1040,
+        "l2_passed": true,
+        "l2_ms": 1858,
+        "lane": 0
+      },
+      {
+        "keyword": "你好高达",
+        "fed_ms": 22880,
+        "lag_ms": 1225,
+        "wake_dur_ms": 600,
+        "l2_passed": true,
+        "l2_ms": 1033,
+        "lane": 0
+      },
+      {
+        "keyword": "你好高达",
+        "fed_ms": 22880,
+        "lag_ms": 2302,
+        "wake_dur_ms": 720,
+        "l2_passed": true,
+        "l2_ms": 1077,
+        "lane": 1
+      },
+      {
+        "keyword": "你好高达",
+        "fed_ms": 26080,
+        "lag_ms": 1345,
+        "wake_dur_ms": 880,
+        "l2_passed": true,
+        "l2_ms": 1127,
+        "lane": 0
+      },
+      {
+        "keyword": "你好高达",
+        "fed_ms": 26080,
+        "lag_ms": 2366,
+        "wake_dur_ms": 880,
+        "l2_passed": true,
+        "l2_ms": 1021,
+        "lane": 1
+      },
+      {
+        "keyword": "你好高达",
+        "fed_ms": 28960,
+        "lag_ms": 1225,
+        "wake_dur_ms": 560,
+        "l2_passed": true,
+        "l2_ms": 1018,
+        "lane": 0
+      },
+      {
+        "keyword": "你好高达",
+        "fed_ms": 28960,
+        "lag_ms": 2248,
+        "wake_dur_ms": 600,
+        "l2_passed": false,
+        "l2_ms": 1023,
+        "lane": 1
+      },
+      {
+        "keyword": "你好高达",
+        "fed_ms": 38560,
+        "lag_ms": 194,
+        "wake_dur_ms": 1120,
+        "l2_passed": false,
+        "l2_ms": 0,
+        "lane": 0
+      },
+      {
+        "keyword": "你好高达",
+        "fed_ms": 38560,
+        "lag_ms": 196,
+        "wake_dur_ms": 1680,
+        "l2_passed": false,
+        "l2_ms": 0,
+        "lane": 1
+      },
+      {
+        "keyword": "你好高达",
+        "fed_ms": 41120,
+        "lag_ms": 2329,
+        "wake_dur_ms": 720,
+        "l2_passed": false,
+        "l2_ms": 2118,
+        "lane": 0
+      },
+      {
+        "keyword": "切换小爱",
+        "fed_ms": 44640,
+        "lag_ms": 998,
+        "wake_dur_ms": 680,
+        "l2_passed": true,
+        "l2_ms": 799,
+        "lane": 0
+      },
+      {
+        "keyword": "切换小爱",
+        "fed_ms": 46560,
+        "lag_ms": 966,
+        "wake_dur_ms": 680,
+        "l2_passed": true,
+        "l2_ms": 774,
+        "lane": 0
+      },
+      {
+        "keyword": "切换小爱",
+        "fed_ms": 48480,
+        "lag_ms": 1219,
+        "wake_dur_ms": 760,
+        "l2_passed": true,
+        "l2_ms": 1028,
+        "lane": 0
+      }
+    ]
+  },
+  "native_gateway_and_core": {
+    "blocks": 525,
+    "frames_per_track": 672000,
+    "elapsed_ms": 48434,
+    "max_write_late_ms": 7386,
+    "ready_ms": 36422,
+    "duplicate_candidates": 5,
+    "core": [
+      {
+        "seq": 13,
+        "kind": "keyword_source",
+        "keyword": "你好高达",
+        "fed_ms": 2080,
+        "reason": null
+      },
+      {
+        "seq": 14,
+        "kind": "keyword_wake",
+        "keyword": "你好高达",
+        "fed_ms": 2080,
+        "reason": null
+      },
+      {
+        "seq": 18,
+        "kind": "keyword_source",
+        "keyword": "你好高达",
+        "fed_ms": 4960,
+        "reason": null
+      },
+      {
+        "seq": 19,
+        "kind": "keyword_wake",
+        "keyword": "你好高达",
+        "fed_ms": 4960,
+        "reason": null
+      },
+      {
+        "seq": 23,
+        "kind": "keyword_source",
+        "keyword": "你好高达",
+        "fed_ms": 14240,
+        "reason": null
+      },
+      {
+        "seq": 24,
+        "kind": "keyword_wake",
+        "keyword": "你好高达",
+        "fed_ms": 14240,
+        "reason": null
+      },
+      {
+        "seq": 28,
+        "kind": "keyword_source",
+        "keyword": "你好高达",
+        "fed_ms": 16800,
+        "reason": null
+      },
+      {
+        "seq": 29,
+        "kind": "keyword_wake",
+        "keyword": "你好高达",
+        "fed_ms": 16800,
+        "reason": null
+      },
+      {
+        "seq": 33,
+        "kind": "keyword_source",
+        "keyword": "你好高达",
+        "fed_ms": 20320,
+        "reason": null
+      },
+      {
+        "seq": 34,
+        "kind": "keyword_wake",
+        "keyword": "你好高达",
+        "fed_ms": 20320,
+        "reason": null
+      },
+      {
+        "seq": 37,
+        "kind": "keyword_source",
+        "keyword": "你好高达",
+        "fed_ms": 22880,
+        "reason": null
+      },
+      {
+        "seq": 38,
+        "kind": "keyword_wake",
+        "keyword": "你好高达",
+        "fed_ms": 22880,
+        "reason": null
+      },
+      {
+        "seq": 41,
+        "kind": "keyword_source",
+        "keyword": "你好高达",
+        "fed_ms": 26080,
+        "reason": null
+      },
+      {
+        "seq": 42,
+        "kind": "keyword_wake",
+        "keyword": "你好高达",
+        "fed_ms": 26080,
+        "reason": null
+      },
+      {
+        "seq": 46,
+        "kind": "keyword_source",
+        "keyword": "你好高达",
+        "fed_ms": 28960,
+        "reason": null
+      },
+      {
+        "seq": 47,
+        "kind": "keyword_wake",
+        "keyword": "你好高达",
+        "fed_ms": 28960,
+        "reason": null
+      }
+    ],
+    "aaudio_peak_xruns": 0,
+    "vpm_peak_queued_frames": 1280,
+    "gateway_dropped_blocks_while_running": [
+      2,
+      2,
+      2,
+      2,
+      2,
+      2
+    ]
+  },
+  "television_positive_trials": 10,
+  "television_non_target_trials": 4,
+  "synthesized_switch_trials_solo": 3,
+  "configuration_checks": [
+    "release=field-a",
+    "stopped",
+    "boot=disabled",
+    "408",
+    "453",
+    "- STREAM_MUSIC:",
+    "   Muted: false",
+    "   Min: 1",
+    "   Max: 20",
+    "   Current: 2 (speaker): 2, 4000000 (usb_headset): 2, 40000000 (default): 10",
+    "   Devices: speaker"
+  ]
+}

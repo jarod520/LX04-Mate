@@ -1,0 +1,37 @@
+diff --git a/driver.c b/driver.c
+index 52666b9..efeb9db 100644
+--- a/driver.c
++++ b/driver.c
+@@ -193,12 +193,13 @@ static int run_l2_slice_verify(const SherpaOnnxKeywordSpotter *spotter,
+   if (!l2) return 0;
+
+   // Slice [wake_start - context .. wake_end + chunk_latency] from the 2.5 s ring
+-  // buffer (clamped to [1500 ms, 2200 ms]) plus 320 ms zero tail so Zipformer
++  // buffer plus 320 ms zero tail so Zipformer
+   // chunk-16 buffering phase delay (~400-760 ms, especially on tight oneshots)
+   // never clips the opening syllable of the wake word.
+   double want_ms = wake_dur_ms + 900.0;
+   if (want_ms < 1500.0) want_ms = 1500.0;
+-  if (want_ms > 2200.0) want_ms = 2200.0;
++  // Use a shorter L2 window with the five-path L1 search on LX04.
++  if (want_ms > 1620.0) want_ms = 1620.0;
+   size_t want_samples = (size_t)(want_ms * (double)(SAMPLE_RATE / 1000));
+   size_t got;
+   if (snapshot) {
+@@ -664,7 +665,7 @@ int main(int argc, char **argv) {
+   config.model_config.provider = "cpu";
+   config.model_config.debug = 0;
+   config.model_config.model_type = args.model_type;
+-  config.max_active_paths = 4;
++  config.max_active_paths = 5;
+   config.num_trailing_blanks = args.trailing_blanks;
+   config.keywords_score = args.score;
+   config.keywords_threshold = args.threshold;
+@@ -741,6 +742,7 @@ int main(int argc, char **argv) {
+     review.paired = paired;
+     if (paired) fprintf(stderr, "[kws] paired PCM input enabled\n");
+     review.detections = &detections;
++    config.max_active_paths = 4;
+     review.spotter = SherpaOnnxCreateKeywordSpotter(&config);
+     if (!review.spotter || pthread_create(&review.thread, NULL, review_candidates, &review) != 0) {
+       if (review.spotter) SherpaOnnxDestroyKeywordSpotter(review.spotter);
