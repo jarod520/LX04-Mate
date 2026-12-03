@@ -56,16 +56,34 @@ try {
     $closed = @($target | Where-Object kind -eq 'mic_segment_closed' | ForEach-Object {
         @{ event = $_; identity = if ($_.ticket) { $_.ticket | ConvertTo-Json -Depth 30 -Compress } }
     })
+    function Find-ClosedSegment($transcript) {
+        if (!$transcript.ticket) { return }
+        $key = $transcript.ticket | ConvertTo-Json -Depth 30 -Compress
+        $matches = @($closed | Where-Object { $_.event.seq -lt $transcript.seq -and $_.identity -ceq $key })
+        if ($matches.Count -eq 1) { $matches[0].event }
+    }
+    $failures = foreach ($failure in ($target | Where-Object kind -eq 'mic_asr_failed')) {
+        $transcript = @($transcripts | Where-Object {
+            $_.input_id -eq $failure.input_id -and $_.outcome -eq 'failed' -and $_.seq -lt $failure.seq
+        })
+        $segment = if ($transcript.Count -eq 1) { Find-ClosedSegment $transcript[0] }
+        [pscustomobject]@{
+            seq = $failure.seq
+            input_id = $failure.input_id
+            close_seq = $segment.seq
+            close_reason = $segment.close_reason
+            close_to_failure_ms = if ($segment) { $failure.ts_ms - $segment.ts_ms }
+            reason = if ($failure.error -match '^input recognition deadline expired$') { 'core_recognition_deadline' }
+                     elseif ($failure.error -match 'timed out|timeout') { 'timeout' }
+                     else { 'other' }
+        }
+    }
     $turns = foreach ($request in $requests) {
         $previous = ($requests | Where-Object seq -lt $request.seq | Select-Object -Last 1).seq
         $next = ($requests | Where-Object seq -gt $request.seq | Select-Object -First 1).seq
         $inputs = @($transcripts | Where-Object { $_.seq -lt $request.seq -and $_.seq -gt $previous })
         $recognized = if ($inputs.Count -eq 1 -and $inputs[0].outcome -eq 'ok' -and $request.ts_ms - $inputs[0].ts_ms -le 250) { $inputs[0] }
-        $segment = if ($recognized.ticket) {
-            $key = $recognized.ticket | ConvertTo-Json -Depth 30 -Compress
-            $matches = @($closed | Where-Object { $_.event.seq -lt $recognized.seq -and $_.identity -ceq $key })
-            if ($matches.Count -eq 1) { $matches[0].event }
-        }
+        $segment = Find-ClosedSegment $recognized
         $turnEnd = @($target | Where-Object {
             $_.kind -eq 'turn_end' -and $_.seq -gt $request.seq -and (!$next -or $_.seq -lt $next) -and
             $_.timeline -and [math]::Abs($_.ts_ms - $_.timeline.turn_ms - $request.ts_ms) -le 250
@@ -99,7 +117,8 @@ try {
         end_sequence = $latest.seq
         event_source = $source
         wake_sequences = @($target | Where-Object kind -eq 'keyword_wake' | ForEach-Object seq)
-        asr_failures = @($target | Where-Object kind -eq 'mic_asr_failed' | Select-Object seq,input_id)
+        asr_failures = @($failures | Where-Object { $null -ne $_ })
+        unwoken_sequences = @($target | Where-Object kind -eq 'mic_ignored_unwoken' | ForEach-Object seq)
         requests = @($turns | Where-Object { $null -ne $_ })
     } | ConvertTo-Json -Depth 6
 } finally {
