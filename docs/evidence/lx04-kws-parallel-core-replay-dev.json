@@ -1,0 +1,294 @@
+{
+  "date": "2026-12-03",
+  "device": "LX04 development .61",
+  "scope": "Paced dual-track KWS input fixture, production ARMv7 KWS and gateway event forwarding, isolated production Core. The physical capture path ran concurrently with quiet input; its PCM was discarded at the KWS launcher. The isolated Core used empty configuration and reported zero played cues. The replay measures KWS event routing from an annotated fixture.",
+  "input_sha256": "5c8f307ee99d91c5ae7a845c75dba7803e251e9acd8a6c5c3f53af1d679f7bea",
+  "pcm": {
+    "sample_rate_hz": 16000,
+    "frames_per_track": 672000,
+    "positive_trials": 10,
+    "negative_trials": 4,
+    "blocks": 525,
+    "elapsed_ms": 42028,
+    "max_write_late_ms": 1836
+  },
+  "ready_ms": 35242,
+  "gateway_candidates": [
+    {
+      "fed_ms": 2080,
+      "trial": 1,
+      "lag_ms": 2222,
+      "tier": "real",
+      "l2_passed": true,
+      "l2_ms": 2003
+    },
+    {
+      "fed_ms": 2400,
+      "trial": 1,
+      "lag_ms": 3290,
+      "tier": "real",
+      "l2_passed": true,
+      "l2_ms": 1388
+    },
+    {
+      "fed_ms": 4960,
+      "trial": 2,
+      "lag_ms": 1664,
+      "tier": "real",
+      "l2_passed": true,
+      "l2_ms": 1369
+    },
+    {
+      "fed_ms": 11040,
+      "trial": 4,
+      "lag_ms": 218,
+      "tier": "suspect",
+      "l2_passed": false,
+      "l2_ms": 0
+    },
+    {
+      "fed_ms": 14240,
+      "trial": 5,
+      "lag_ms": 1850,
+      "tier": "real",
+      "l2_passed": true,
+      "l2_ms": 1523
+    },
+    {
+      "fed_ms": 14240,
+      "trial": 5,
+      "lag_ms": 3516,
+      "tier": "real",
+      "l2_passed": true,
+      "l2_ms": 1666
+    },
+    {
+      "fed_ms": 16800,
+      "trial": 6,
+      "lag_ms": 2161,
+      "tier": "real",
+      "l2_passed": true,
+      "l2_ms": 1783
+    },
+    {
+      "fed_ms": 17120,
+      "trial": 6,
+      "lag_ms": 3019,
+      "tier": "real",
+      "l2_passed": true,
+      "l2_ms": 1249
+    },
+    {
+      "fed_ms": 22880,
+      "trial": 8,
+      "lag_ms": 1684,
+      "tier": "real",
+      "l2_passed": true,
+      "l2_ms": 1403
+    },
+    {
+      "fed_ms": 22880,
+      "trial": 8,
+      "lag_ms": 3209,
+      "tier": "real",
+      "l2_passed": true,
+      "l2_ms": 1525
+    },
+    {
+      "fed_ms": 26080,
+      "trial": 9,
+      "lag_ms": 2077,
+      "tier": "real",
+      "l2_passed": true,
+      "l2_ms": 1818
+    },
+    {
+      "fed_ms": 26080,
+      "trial": 9,
+      "lag_ms": 4069,
+      "tier": "real",
+      "l2_passed": true,
+      "l2_ms": 1991
+    },
+    {
+      "fed_ms": 28960,
+      "trial": 10,
+      "lag_ms": 2210,
+      "tier": "real",
+      "l2_passed": true,
+      "l2_ms": 1585
+    },
+    {
+      "fed_ms": 38560,
+      "trial": 13,
+      "lag_ms": 368,
+      "tier": "suspect",
+      "l2_passed": false,
+      "l2_ms": 0
+    },
+    {
+      "fed_ms": 38560,
+      "trial": 13,
+      "lag_ms": 369,
+      "tier": "suspect",
+      "l2_passed": false,
+      "l2_ms": 0
+    },
+    {
+      "fed_ms": 41120,
+      "trial": 14,
+      "lag_ms": 2564,
+      "tier": "suspect",
+      "l2_passed": false,
+      "l2_ms": 2310
+    },
+    {
+      "fed_ms": 41120,
+      "trial": 14,
+      "lag_ms": 3561,
+      "tier": "suspect",
+      "l2_passed": false,
+      "l2_ms": 997
+    }
+  ],
+  "suppressed_duplicate_lanes": [
+    0,
+    1,
+    0,
+    1,
+    1
+  ],
+  "core_accepted": [
+    {
+      "trial": 1,
+      "fed_ms": 2080,
+      "in_target": true,
+      "lag_ms": 2222,
+      "gateway_to_core_decision_ms": 9,
+      "core_seq": 14
+    },
+    {
+      "trial": 2,
+      "fed_ms": 4960,
+      "in_target": true,
+      "lag_ms": 1664,
+      "gateway_to_core_decision_ms": 16,
+      "core_seq": 19
+    },
+    {
+      "trial": 5,
+      "fed_ms": 14240,
+      "in_target": true,
+      "lag_ms": 1850,
+      "gateway_to_core_decision_ms": 3,
+      "core_seq": 26
+    },
+    {
+      "trial": 6,
+      "fed_ms": 16800,
+      "in_target": true,
+      "lag_ms": 2161,
+      "gateway_to_core_decision_ms": 4,
+      "core_seq": 31
+    },
+    {
+      "trial": 8,
+      "fed_ms": 22880,
+      "in_target": true,
+      "lag_ms": 1684,
+      "gateway_to_core_decision_ms": 22,
+      "core_seq": 36
+    },
+    {
+      "trial": 9,
+      "fed_ms": 26080,
+      "in_target": true,
+      "lag_ms": 2077,
+      "gateway_to_core_decision_ms": 219,
+      "core_seq": 41
+    },
+    {
+      "trial": 10,
+      "fed_ms": 28960,
+      "in_target": true,
+      "lag_ms": 2210,
+      "gateway_to_core_decision_ms": 134,
+      "core_seq": 46
+    }
+  ],
+  "core_rejected": [
+    {
+      "seq": 24,
+      "reason": "l2_or_duration_rejected"
+    },
+    {
+      "seq": 51,
+      "reason": "l2_or_duration_rejected"
+    },
+    {
+      "seq": 55,
+      "reason": "l2_or_duration_rejected"
+    }
+  ],
+  "playback_cue_count": 0,
+  "input_capture": [
+    {
+      "frames": 160000,
+      "xruns": 0
+    },
+    {
+      "frames": 320000,
+      "xruns": 0
+    },
+    {
+      "frames": 480000,
+      "xruns": 0
+    },
+    {
+      "frames": 640000,
+      "xruns": 0
+    },
+    {
+      "frames": 800000,
+      "xruns": 0
+    },
+    {
+      "frames": 960000,
+      "xruns": 0
+    },
+    {
+      "frames": 1120000,
+      "xruns": 0
+    },
+    {
+      "frames": 1280000,
+      "xruns": 0
+    },
+    {
+      "frames": 1440000,
+      "xruns": 0
+    }
+  ],
+  "gateway_drops_while_running": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "first_attempt": {
+    "elapsed_ms": 77335,
+    "max_write_late_ms": 37307,
+    "excluded": "The first sidecar exited with zero frames before replay. The second run held the FIFO open from the harness and reached steady state on the first start."
+  },
+  "installed_state_unchanged": {
+    "release": "field-a",
+    "running": false,
+    "autostart": false,
+    "media_level": 2,
+    "media_max": 20,
+    "mi_vpm_service_pid": 408,
+    "xiaonexus_resident_pid": 453
+  }
+}
