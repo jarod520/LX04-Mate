@@ -1,0 +1,78 @@
+diff --git a/driver.c b/driver.c
+index 1c0bd3f..1ffb364 100644
+--- a/driver.c
++++ b/driver.c
+@@ -552,6 +552,20 @@ static void submit_review(struct ReviewQueue *queue, const struct KwEntry *keywo
+   pthread_mutex_unlock(&queue->lock);
+ }
+
++struct ReviewModelLoad {
++  const SherpaOnnxKeywordSpotterConfig *config;
++  const SherpaOnnxKeywordSpotter *spotter;
++  uint64_t load_ms;
++};
++
++static void *load_review_model(void *opaque) {
++  struct ReviewModelLoad *load = opaque;
++  uint64_t started = monotonic_ms();
++  load->spotter = SherpaOnnxCreateKeywordSpotter(load->config);
++  load->load_ms = monotonic_ms() - started;
++  return NULL;
++}
++
+ int main(int argc, char **argv) {
+   contrast_label = getenv("LX04_KWS_CONTRAST_LABEL");
+   contrast_tokens = getenv("LX04_KWS_CONTRAST_TOKENS");
+@@ -623,8 +637,21 @@ int main(int argc, char **argv) {
+   }
+
+   uint64_t t0 = monotonic_ms();
++  const char *async_flag = getenv("LX04_KWS_ASYNC_REVIEW");
++  const int async = l2_enabled && async_flag && strcmp(async_flag, "1") == 0;
++  const char *paired_flag = getenv("LX04_KWS_PAIRED_INPUT");
++  const int paired = args.paired_input || (paired_flag && strcmp(paired_flag, "1") == 0);
++  const char *parallel_flag = getenv("LX04_KWS_TEST_PARALLEL_INIT");
++  struct ReviewModelLoad load = {.config = &config};
++  pthread_t loader;
++  const int loading = paired && async && parallel_flag && strcmp(parallel_flag, "1") == 0 &&
++                      pthread_create(&loader, NULL, load_review_model, &load) == 0;
++  uint64_t primary_started = monotonic_ms();
+   const SherpaOnnxKeywordSpotter *spotter = SherpaOnnxCreateKeywordSpotter(&config);
++  uint64_t primary_ms = monotonic_ms() - primary_started;
++  if (loading) pthread_join(loader, NULL);
+   if (!spotter) {
++    if (load.spotter) SherpaOnnxDestroyKeywordSpotter(load.spotter);
+     uint64_t load_ms = monotonic_ms() - t0;
+     fprintf(stderr, "[kws] model load failed (encoder=%s)\n", args.encoder);
+     printf("{\"event\":\"error\",\"stage\":\"load\",\"load_ms\":%llu}\n",
+@@ -636,6 +663,7 @@ int main(int argc, char **argv) {
+       ? SherpaOnnxCreateKeywordStreamWithKeywords(spotter, l1_buf)
+       : SherpaOnnxCreateKeywordStream(spotter);
+   if (!stream) {
++    if (load.spotter) SherpaOnnxDestroyKeywordSpotter(load.spotter);
+     fprintf(stderr, "[kws] keyword stream create failed\n");
+     printf("{\"event\":\"error\",\"stage\":\"stream\"}\n");
+     fflush(stdout);
+@@ -643,10 +671,6 @@ int main(int argc, char **argv) {
+     return 2;
+   }
+
+-  const char *async_flag = getenv("LX04_KWS_ASYNC_REVIEW");
+-  const int async = l2_enabled && async_flag && strcmp(async_flag, "1") == 0;
+-  const char *paired_flag = getenv("LX04_KWS_PAIRED_INPUT");
+-  const int paired = args.paired_input || (paired_flag && strcmp(paired_flag, "1") == 0);
+   if (paired && !async) {
+     fprintf(stderr, "[kws] paired input requires asynchronous verification\n");
+     SherpaOnnxDestroyOnlineStream(stream);
+@@ -662,7 +686,10 @@ int main(int argc, char **argv) {
+     review.paired = paired;
+     if (paired) fprintf(stderr, "[kws] paired PCM input enabled\n");
+     review.detections = &detections;
+-    review.spotter = SherpaOnnxCreateKeywordSpotter(&config);
++    if (!loading) load_review_model(&load);
++    review.spotter = load.spotter;
++    fprintf(stderr, "[kws] model init main_ms=%llu review_ms=%llu parallel=%d\n",
++            (unsigned long long)primary_ms, (unsigned long long)load.load_ms, loading);
+     if (!review.spotter || pthread_create(&review.thread, NULL, review_candidates, &review) != 0) {
+       if (review.spotter) SherpaOnnxDestroyKeywordSpotter(review.spotter);
+       SherpaOnnxDestroyOnlineStream(stream);
