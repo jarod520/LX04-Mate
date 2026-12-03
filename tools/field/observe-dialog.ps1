@@ -1,7 +1,8 @@
 param(
     [Parameter(Mandatory)][string]$AdbPath,
     [Parameter(Mandatory)][string]$Device,
-    [string]$Baseline
+    [string]$Baseline,
+    [switch]$IncludeAsrHttp
 )
 $ErrorActionPreference = 'Stop'
 function Invoke-Device {
@@ -62,6 +63,38 @@ try {
         $matches = @($closed | Where-Object { $_.event.seq -lt $transcript.seq -and $_.identity -ceq $key })
         if ($matches.Count -eq 1) { $matches[0].event }
     }
+    $httpRows = @()
+    if ($IncludeAsrHttp) {
+        $httpRows = @(Invoke-Device shell 'grep -F "mic_asr{" /data/adb/lx04-mate/core.log || :' | ForEach-Object {
+            $line = $_ -replace '\x1b\[[0-9;]*m', ''
+            if ($line -cmatch '^(?<ts>\S+)\s+INFO\s+mic_asr\{device=lx04-mate input_id=(?<id>\d+)\}:\s+hm_core::speech:\s+ASR (?<message>.*)$') {
+                [pscustomobject]@{
+                    ts_ms = [DateTimeOffset]::Parse($Matches.ts).ToUnixTimeMilliseconds()
+                    input_id = [long]$Matches.id
+                    message = $Matches.message
+                }
+            }
+        })
+    }
+    function Find-AsrHttpTiming($segment, $terminal) {
+        if (!$segment -or !$terminal.input_id) { return }
+        $records = @($httpRows | Where-Object {
+            $_.input_id -eq $terminal.input_id -and $_.ts_ms -ge $segment.ts_ms -and $_.ts_ms -le $terminal.ts_ms
+        })
+        $starts = @($records | Where-Object message -ceq 'HTTP request started')
+        if ($starts.Count -ne 1) { return }
+        $results = @($records | Where-Object {
+            $_.ts_ms -ge $starts[0].ts_ms -and $_.message -cmatch '^(response timing|error response timing|request failed before response headers)\b'
+        })
+        if ($results.Count -gt 1) { return }
+        $result = $results[0].message
+        [pscustomobject]@{
+            close_to_http_start_ms = $starts[0].ts_ms - $segment.ts_ms
+            response_headers_ms = if ($result -cmatch '\bresponse_headers_ms=(\d+)') { [long]$Matches[1] }
+            body_ms = if ($result -cmatch '\bbody(?:_and_decode)?_ms=(\d+)') { [long]$Matches[1] }
+            failure_before_headers_ms = if ($result -cmatch '^request failed before response headers elapsed_ms=(\d+)') { [long]$Matches[1] }
+        }
+    }
     $failures = foreach ($failure in ($target | Where-Object kind -eq 'mic_asr_failed')) {
         $transcript = @($transcripts | Where-Object {
             $_.input_id -eq $failure.input_id -and $_.outcome -eq 'failed' -and $_.seq -lt $failure.seq
@@ -70,6 +103,7 @@ try {
         [pscustomobject]@{
             seq = $failure.seq
             input_id = $failure.input_id
+            asr_http = if ($IncludeAsrHttp) { Find-AsrHttpTiming $segment $failure }
             close_seq = $segment.seq
             close_reason = $segment.close_reason
             close_to_failure_ms = if ($segment) { $failure.ts_ms - $segment.ts_ms }
@@ -103,6 +137,7 @@ try {
             close_seq = $segment.seq
             close_reason = $segment.close_reason
             input_id = $recognized.input_id
+            asr_http = if ($IncludeAsrHttp) { Find-AsrHttpTiming $segment $recognized }
             close_to_asr_ms = if ($segment) { $recognized.ts_ms - $segment.ts_ms }
             asr_to_request_ms = if ($recognized) { $request.ts_ms - $recognized.ts_ms }
             llm_first_byte_ms = if ($task) { $turnEnd[0].timeline.first_byte_ms }
