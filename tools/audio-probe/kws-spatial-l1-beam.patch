@@ -1,0 +1,73 @@
+diff --git a/driver.c b/driver.c
+index f28c046..d83bbf8 100644
+--- a/driver.c
++++ b/driver.c
+@@ -569,6 +569,7 @@ struct PeerDecoder {
+   pthread_cond_t done;
+   int pending;
+   int closed;
++  uint64_t cpu_ms;
+ };
+
+ static void *decode_peer(void *opaque) {
+@@ -578,8 +579,11 @@ static void *decode_peer(void *opaque) {
+     while (!peer->pending && !peer->closed) pthread_cond_wait(&peer->work, &peer->mutex);
+     if (peer->closed) break;
+     pthread_mutex_unlock(&peer->mutex);
++    const uint64_t begin = thread_cpu_ms();
+     SherpaOnnxDecodeKeywordStream(peer->spotter, peer->stream);
++    const uint64_t spent = thread_cpu_ms() - begin;
+     pthread_mutex_lock(&peer->mutex);
++    peer->cpu_ms += spent;
+     peer->pending = 0;
+     pthread_cond_signal(&peer->done);
+   }
+@@ -714,8 +718,13 @@ int main(int argc, char **argv) {
+   const int two_streams = parallel || (paired && test_mode &&
+       (strcmp(test_mode, "serial") == 0 || strcmp(test_mode, "batch") == 0));
+   const int batch_decode = two_streams && strcmp(test_mode, "batch") == 0;
++  SherpaOnnxKeywordSpotterConfig peer_config = config;
++  const char *narrow_peer = getenv("LX04_KWS_PROBE_NARROW_SPATIAL");
++  if (narrow_peer && strcmp(narrow_peer, "1") == 0) peer_config.max_active_paths = 3;
++  fprintf(stderr, "[l1-lanes] enhanced_paths=%d spatial_paths=%d\n",
++          config.max_active_paths, peer_config.max_active_paths);
+   const SherpaOnnxKeywordSpotter *peer_spotter = parallel
+-      ? SherpaOnnxCreateKeywordSpotter(&config) : spotter;
++      ? SherpaOnnxCreateKeywordSpotter(&peer_config) : spotter;
+   const SherpaOnnxOnlineStream *peer = two_streams && peer_spotter
+       ? SherpaOnnxCreateKeywordStreamWithKeywords(peer_spotter, l1_buf) : NULL;
+   struct PeerDecoder peer_decoder = {
+@@ -813,6 +822,7 @@ int main(int argc, char **argv) {
+   uint64_t pace_start = monotonic_ms();
+   uint64_t last_feed_ms = monotonic_ms();  // when the newest sample reached us
+   uint64_t pace_blocks = 0;
++  uint64_t main_decode_cpu_ms = 0, last_peer_cpu_ms = 0, both_chunks = 0;
+   uint64_t profile_start = 0, profile_cpu = 0, profile_fed = 0;
+   uint64_t read_ms = 0, feature_ms = 0, decode_ms = 0, decode_chunks = 0;
+
+@@ -923,8 +933,11 @@ int main(int argc, char **argv) {
+       uint64_t decode_start = monotonic_ms();
+       if (parallel && ready_count > 1) {
+         start_peer_chunk(&peer_decoder);
++        const uint64_t lane_begin = thread_cpu_ms();
+         SherpaOnnxDecodeKeywordStream(spotter, stream);
++        main_decode_cpu_ms += thread_cpu_ms() - lane_begin;
+         wait_peer_chunk(&peer_decoder);
++        ++both_chunks;
+       } else if (batch_decode && ready_count > 1) {
+         SherpaOnnxDecodeMultipleKeywordStreams(spotter, ready_streams, ready_count);
+       } else {
+@@ -977,6 +990,13 @@ int main(int argc, char **argv) {
+     uint64_t profile_now = monotonic_ms();
+     if (profile_now - profile_start >= 10000) {
+       uint64_t cpu_now = thread_cpu_ms();
++      const uint64_t peer_cpu_ms = peer_decoder.cpu_ms;
++      fprintf(stderr, "[l1-lanes] enhanced_cpu_ms=%llu spatial_cpu_ms=%llu paired_chunks=%llu\n",
++              (unsigned long long)main_decode_cpu_ms,
++              (unsigned long long)(peer_cpu_ms - last_peer_cpu_ms),
++              (unsigned long long)both_chunks);
++      last_peer_cpu_ms = peer_cpu_ms;
++      main_decode_cpu_ms = both_chunks = 0;
+       fprintf(stderr,
+               "[kws-perf] lane=%s monotonic_ms=%llu window_ms=%llu samples=%llu read_ms=%llu feature_ms=%llu decode_ms=%llu decode_chunks=%llu input_thread_cpu_ms=%llu\n",
+               args.name, (unsigned long long)profile_now,

@@ -1,0 +1,409 @@
+{
+  "date": "2026-12-04",
+  "device": "LX04 development .61",
+  "scope": "One baseline and two narrow-spatial native gateway, VPM and Core replays. Identical instrumented ARMv7 sidecar, release vocabulary and annotation. Installed Mic and VPM were running concurrently with replacement KWS input from a 42-second recording.",
+  "pcm_sha256": "5c8f307ee99d91c5ae7a845c75dba7803e251e9acd8a6c5c3f53af1d679f7bea",
+  "binary_sha256": "074a6b75db589bb764dc06f2f19bbadec38412a105c715ec1a095d3467f63c49",
+  "runs": {
+    "peer5": {
+      "l1_enhanced_paths": 5,
+      "l1_spatial_paths": 5,
+      "l2_paths": 4,
+      "television_positive_trials": 10,
+      "television_non_target_trials": 4,
+      "hits": [
+        1,
+        2,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "non_targets_triggered": 0,
+      "core_wakes": [
+        {
+          "trial": 1,
+          "fed_ms": 2080,
+          "seq": 14,
+          "target": true
+        },
+        {
+          "trial": 2,
+          "fed_ms": 4960,
+          "seq": 19,
+          "target": true
+        },
+        {
+          "trial": 5,
+          "fed_ms": 14240,
+          "seq": 26,
+          "target": true
+        },
+        {
+          "trial": 6,
+          "fed_ms": 16800,
+          "seq": 31,
+          "target": true
+        },
+        {
+          "trial": 7,
+          "fed_ms": 20320,
+          "seq": 36,
+          "target": true
+        },
+        {
+          "trial": 8,
+          "fed_ms": 22880,
+          "seq": 41,
+          "target": true
+        },
+        {
+          "trial": 9,
+          "fed_ms": 26080,
+          "seq": 46,
+          "target": true
+        },
+        {
+          "trial": 10,
+          "fed_ms": 28960,
+          "seq": 51,
+          "target": true
+        }
+      ],
+      "blocks": 525,
+      "frames_per_track": 672000,
+      "elapsed_ms": 48567,
+      "max_write_late_ms": 7461,
+      "keyword_sha256": "dbecc3a4b4fe8036065a94d9be8d0b97e5fc312c5398d0647ee0cfe77d47b3ff",
+      "enhanced_cpu_per_paired_chunk_ms": 199.3,
+      "spatial_cpu_per_paired_chunk_ms": 196.1,
+      "combined_l1_wall_per_track_chunk_ms": 190.2,
+      "first_four_profile_windows": [
+        {
+          "window_ms": 10347,
+          "samples": 120320,
+          "read_ms": 1409,
+          "decode_ms": 8592,
+          "decode_chunks": 46,
+          "enhanced_cpu_ms": 4613,
+          "spatial_cpu_ms": 4556,
+          "paired_chunks": 23
+        },
+        {
+          "window_ms": 10020,
+          "samples": 143360,
+          "read_ms": 22,
+          "decode_ms": 9640,
+          "decode_chunks": 56,
+          "enhanced_cpu_ms": 5526,
+          "spatial_cpu_ms": 5441,
+          "paired_chunks": 28
+        },
+        {
+          "window_ms": 10217,
+          "samples": 122880,
+          "read_ms": 16,
+          "decode_ms": 9796,
+          "decode_chunks": 48,
+          "enhanced_cpu_ms": 4785,
+          "spatial_cpu_ms": 4709,
+          "paired_chunks": 24
+        },
+        {
+          "window_ms": 10094,
+          "samples": 122880,
+          "read_ms": 1,
+          "decode_ms": 9631,
+          "decode_chunks": 48,
+          "enhanced_cpu_ms": 4802,
+          "spatial_cpu_ms": 4708,
+          "paired_chunks": 24
+        }
+      ],
+      "duplicates": 5,
+      "xruns": 0,
+      "vpm_peak_queued_frames": 1280,
+      "gateway_drops_while_running": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "peer3": {
+      "l1_enhanced_paths": 5,
+      "l1_spatial_paths": 3,
+      "l2_paths": 4,
+      "television_positive_trials": 10,
+      "television_non_target_trials": 4,
+      "hits": [
+        1,
+        2,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "non_targets_triggered": 0,
+      "core_wakes": [
+        {
+          "trial": 1,
+          "fed_ms": 2080,
+          "seq": 14,
+          "target": true
+        },
+        {
+          "trial": 2,
+          "fed_ms": 4960,
+          "seq": 19,
+          "target": true
+        },
+        {
+          "trial": 5,
+          "fed_ms": 14240,
+          "seq": 26,
+          "target": true
+        },
+        {
+          "trial": 6,
+          "fed_ms": 17120,
+          "seq": 31,
+          "target": true
+        },
+        {
+          "trial": 7,
+          "fed_ms": 20320,
+          "seq": 36,
+          "target": true
+        },
+        {
+          "trial": 8,
+          "fed_ms": 22880,
+          "seq": 40,
+          "target": true
+        },
+        {
+          "trial": 9,
+          "fed_ms": 26080,
+          "seq": 44,
+          "target": true
+        },
+        {
+          "trial": 10,
+          "fed_ms": 28960,
+          "seq": 49,
+          "target": true
+        }
+      ],
+      "blocks": 525,
+      "frames_per_track": 672000,
+      "elapsed_ms": 46504,
+      "max_write_late_ms": 5507,
+      "keyword_sha256": "dbecc3a4b4fe8036065a94d9be8d0b97e5fc312c5398d0647ee0cfe77d47b3ff",
+      "enhanced_cpu_per_paired_chunk_ms": 199.2,
+      "spatial_cpu_per_paired_chunk_ms": 193.4,
+      "combined_l1_wall_per_track_chunk_ms": 179.3,
+      "first_four_profile_windows": [
+        {
+          "window_ms": 10087,
+          "samples": 120320,
+          "read_ms": 1571,
+          "decode_ms": 8117,
+          "decode_chunks": 46,
+          "enhanced_cpu_ms": 4604,
+          "spatial_cpu_ms": 4456,
+          "paired_chunks": 23
+        },
+        {
+          "window_ms": 10030,
+          "samples": 148480,
+          "read_ms": 16,
+          "decode_ms": 9582,
+          "decode_chunks": 58,
+          "enhanced_cpu_ms": 5745,
+          "spatial_cpu_ms": 5592,
+          "paired_chunks": 29
+        },
+        {
+          "window_ms": 10622,
+          "samples": 133120,
+          "read_ms": 14,
+          "decode_ms": 10215,
+          "decode_chunks": 52,
+          "enhanced_cpu_ms": 5198,
+          "spatial_cpu_ms": 5023,
+          "paired_chunks": 26
+        },
+        {
+          "window_ms": 10127,
+          "samples": 138240,
+          "read_ms": 6,
+          "decode_ms": 9733,
+          "decode_chunks": 54,
+          "enhanced_cpu_ms": 5371,
+          "spatial_cpu_ms": 5240,
+          "paired_chunks": 27
+        }
+      ],
+      "duplicates": 4,
+      "xruns": 0,
+      "vpm_peak_queued_frames": 1280,
+      "gateway_drops_while_running": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "peer3-repeat": {
+      "l1_enhanced_paths": 5,
+      "l1_spatial_paths": 3,
+      "l2_paths": 4,
+      "television_positive_trials": 10,
+      "television_non_target_trials": 4,
+      "hits": [
+        1,
+        2,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "non_targets_triggered": 0,
+      "core_wakes": [
+        {
+          "trial": 1,
+          "fed_ms": 2080,
+          "seq": 14,
+          "target": true
+        },
+        {
+          "trial": 2,
+          "fed_ms": 4960,
+          "seq": 19,
+          "target": true
+        },
+        {
+          "trial": 5,
+          "fed_ms": 14240,
+          "seq": 24,
+          "target": true
+        },
+        {
+          "trial": 6,
+          "fed_ms": 17120,
+          "seq": 29,
+          "target": true
+        },
+        {
+          "trial": 7,
+          "fed_ms": 20320,
+          "seq": 34,
+          "target": true
+        },
+        {
+          "trial": 8,
+          "fed_ms": 22880,
+          "seq": 38,
+          "target": true
+        },
+        {
+          "trial": 9,
+          "fed_ms": 26080,
+          "seq": 42,
+          "target": true
+        },
+        {
+          "trial": 10,
+          "fed_ms": 28960,
+          "seq": 47,
+          "target": true
+        }
+      ],
+      "blocks": 525,
+      "frames_per_track": 672000,
+      "elapsed_ms": 46293,
+      "max_write_late_ms": 5401,
+      "keyword_sha256": "dbecc3a4b4fe8036065a94d9be8d0b97e5fc312c5398d0647ee0cfe77d47b3ff",
+      "enhanced_cpu_per_paired_chunk_ms": 198.1,
+      "spatial_cpu_per_paired_chunk_ms": 192.2,
+      "combined_l1_wall_per_track_chunk_ms": 175.6,
+      "first_four_profile_windows": [
+        {
+          "window_ms": 10230,
+          "samples": 135680,
+          "read_ms": 804,
+          "decode_ms": 8966,
+          "decode_chunks": 52,
+          "enhanced_cpu_ms": 5145,
+          "spatial_cpu_ms": 5031,
+          "paired_chunks": 26
+        },
+        {
+          "window_ms": 10065,
+          "samples": 143360,
+          "read_ms": 6,
+          "decode_ms": 9682,
+          "decode_chunks": 56,
+          "enhanced_cpu_ms": 5560,
+          "spatial_cpu_ms": 5390,
+          "paired_chunks": 28
+        },
+        {
+          "window_ms": 10303,
+          "samples": 138240,
+          "read_ms": 26,
+          "decode_ms": 9839,
+          "decode_chunks": 54,
+          "enhanced_cpu_ms": 5362,
+          "spatial_cpu_ms": 5171,
+          "paired_chunks": 27
+        },
+        {
+          "window_ms": 10212,
+          "samples": 143360,
+          "read_ms": 5,
+          "decode_ms": 9787,
+          "decode_chunks": 56,
+          "enhanced_cpu_ms": 5529,
+          "spatial_cpu_ms": 5355,
+          "paired_chunks": 28
+        }
+      ],
+      "duplicates": 4,
+      "xruns": 0,
+      "vpm_peak_queued_frames": 1280,
+      "gateway_drops_while_running": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "installed_state": [
+    "release=field-a",
+    "stopped",
+    "boot=disabled",
+    "408",
+    "453",
+    "- STREAM_MUSIC:",
+    "   Muted: false",
+    "   Min: 1",
+    "   Max: 20",
+    "   Current: 2 (speaker): 2, 4000000 (usb_headset): 2, 40000000 (default): 10",
+    "   Devices: speaker"
+  ]
+}
