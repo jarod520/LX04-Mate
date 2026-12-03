@@ -163,6 +163,86 @@
       "trial_10_candidates": []
     },
     {
+      "condition": "silence_2080_ms",
+      "prefix_ms": 2080,
+      "input_sha256": "916b57cd7c1def7ae319438165d056a249efa3fdac40a802b16a40c4c4d4403d",
+      "frames_per_lane": 832000,
+      "pacer_blocks": 650,
+      "pacer_elapsed_ms": 51920,
+      "pacer_max_feed_lateness_ms": 8,
+      "review_dropped": 0,
+      "accepted_trials": [
+        1,
+        2,
+        5,
+        6,
+        8,
+        9
+      ],
+      "off_target_accepts": [],
+      "switch_accept_times_relative_ms": [
+        44480,
+        46400,
+        48640
+      ],
+      "trial_7_candidates": [
+        {
+          "relative_ms": 20160,
+          "lane": 0,
+          "l2_passed": false,
+          "l2_ms": 2115
+        }
+      ],
+      "trial_10_candidates": []
+    },
+    {
+      "condition": "silence_2160_ms",
+      "prefix_ms": 2160,
+      "input_sha256": "42bc7a448a3ec124b3cbfeacb90f3cc33d3b6ab975f071acf4f540184630ee9b",
+      "frames_per_lane": 833280,
+      "pacer_blocks": 651,
+      "pacer_elapsed_ms": 52000,
+      "pacer_max_feed_lateness_ms": 9,
+      "review_dropped": 0,
+      "accepted_trials": [
+        1,
+        2,
+        5,
+        8,
+        9,
+        10
+      ],
+      "off_target_accepts": [
+        {
+          "keyword": "你好高达",
+          "relative_ms": 41200,
+          "lane": 0,
+          "l2_passed": true,
+          "l2_ms": 1835
+        }
+      ],
+      "switch_accept_times_relative_ms": [
+        44400,
+        46640,
+        48560
+      ],
+      "trial_7_candidates": [],
+      "trial_10_candidates": [
+        {
+          "relative_ms": 29040,
+          "lane": 0,
+          "l2_passed": true,
+          "l2_ms": 973
+        },
+        {
+          "relative_ms": 29040,
+          "lane": 1,
+          "l2_passed": false,
+          "l2_ms": 998
+        }
+      ]
+    },
+    {
       "condition": "tv_120_s_with_silence_2000_ms",
       "prefix_ms": 122000,
       "input_sha256": "01ca501ad04b5f94a0ee8bc7a6755e7d203b15d86f2ccbac48413cc6a81c7144",
@@ -188,5 +268,23 @@
       "trial_7_candidates": [],
       "trial_10_candidates": []
     }
-  ]
+  ],
+  "chunk_alignment": {
+    "feature_frame_step_ms": 10,
+    "models": [
+      {
+        "file": "encoder-epoch-13-avg-2-chunk-16-left-64.int8.onnx",
+        "sha256": "408bbd740838c42d5bf6d1c5b80b3c88b616c7860b92d980328b5b068c76ae48",
+        "T": 45,
+        "decode_chunk_len": 32
+      },
+      {
+        "file": "encoder-epoch-13-avg-2-chunk-8-left-64.int8.onnx",
+        "sha256": "2ca84d6bfe73e1ea3c9c49f600f7cad1c9ddd423c53c906b8bfe802444dd78d5",
+        "T": 29,
+        "decode_chunk_len": 16
+      }
+    ],
+    "note": "The v1.12.15 keyword spotter advances each feature read by ChunkShift. The Zipformer2 model obtains this shift from ONNX decode_chunk_len. Fixture results span four offsets within the 320 ms chunk-16 shift."
+  }
 }
