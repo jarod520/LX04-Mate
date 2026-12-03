@@ -1,0 +1,574 @@
+{
+  "date": "2026-12-04",
+  "device": "LX04 development .61",
+  "release": "field-spatial-repo",
+  "kws_sha256": "8344e3859cef4c1624ff32902d022f22d8786df97dfb91cd27cb53e4ea1376eb",
+  "launcher_sha256": "c0c37ceca6ba32410c925fe28840cd4ddb1a8984c1ccb54906422db3eefb3617",
+  "scope": "Offline original ARMv7 sidecars and launcher from the preceding comparison. The +/-3 dB controls scale each entire mono track uniformly. Full stream fed separately to both sidecars. The scale preserves the nominal mixture SNR prior to rounding and clipping. Only the spatial lane at +3 dB clipped.",
+  "baseline": "lx04-spatial-launcher-switch-dev.json",
+  "phases_ms": [
+    160,
+    240
+  ],
+  "segments": {
+    "wake": 10,
+    "tv": 2,
+    "near": 2,
+    "switch_control": 3
+  },
+  "stages": "Best event in the annotated wake-to-end-plus-one-second window: pass, review_reject, timing_reject, or none. Cursor scoring uses the same windows as the baseline.",
+  "cases": [
+    {
+      "phase_ms": 160,
+      "gain_db": -3,
+      "hits": [
+        1,
+        2,
+        5,
+        6,
+        8,
+        9
+      ],
+      "false_accepts": [],
+      "lanes": [
+        {
+          "lane": 0,
+          "input_sha256": "bc235c33b0b2addcaf6c11b388cf77cfe5f054d2ab967475c3104d7ecdd2bccd",
+          "clipped": 0,
+          "clipped_by_window": {},
+          "stages": [
+            "pass",
+            "pass",
+            "none",
+            "none",
+            "pass",
+            "pass",
+            "none",
+            "pass",
+            "pass",
+            "none"
+          ],
+          "passed": [
+            1,
+            2,
+            5,
+            6,
+            8,
+            9
+          ],
+          "false_accepts": [],
+          "switch_accepts": [
+            44480,
+            48640
+          ]
+        },
+        {
+          "lane": 1,
+          "input_sha256": "986abf4ee60f47bac08b7d6902b4159e92cfcef7bd6ca2c3bfcb4bd4d8eab3cb",
+          "clipped": 0,
+          "clipped_by_window": {},
+          "stages": [
+            "none",
+            "none",
+            "review_reject",
+            "none",
+            "pass",
+            "none",
+            "none",
+            "pass",
+            "pass",
+            "none"
+          ],
+          "passed": [
+            5,
+            8,
+            9
+          ],
+          "false_accepts": [],
+          "switch_accepts": []
+        }
+      ]
+    },
+    {
+      "phase_ms": 160,
+      "gain_db": 3,
+      "hits": [
+        1,
+        2,
+        5,
+        6,
+        8,
+        9
+      ],
+      "false_accepts": [],
+      "lanes": [
+        {
+          "lane": 0,
+          "input_sha256": "4bc6b28cc3730a9898a81d36e30ca4ad95e96c6949f26693c17cf11951018353",
+          "clipped": 0,
+          "clipped_by_window": {},
+          "stages": [
+            "pass",
+            "pass",
+            "none",
+            "timing_reject",
+            "pass",
+            "pass",
+            "none",
+            "pass",
+            "timing_reject",
+            "none"
+          ],
+          "passed": [
+            1,
+            2,
+            5,
+            6,
+            8
+          ],
+          "false_accepts": [],
+          "switch_accepts": [
+            44480,
+            46400,
+            48640
+          ]
+        },
+        {
+          "lane": 1,
+          "input_sha256": "e35beab7dd62d2739fe09ee7edde944e3c6f40074db23df89024d20c5720ca7a",
+          "clipped": 4074,
+          "clipped_by_window": {
+            "1": 1627,
+            "2": 63,
+            "3": 1,
+            "5": 42,
+            "8": 1612,
+            "9": 234,
+            "13": 495
+          },
+          "stages": [
+            "pass",
+            "none",
+            "review_reject",
+            "none",
+            "pass",
+            "none",
+            "none",
+            "pass",
+            "pass",
+            "none"
+          ],
+          "passed": [
+            1,
+            5,
+            8,
+            9
+          ],
+          "false_accepts": [],
+          "switch_accepts": []
+        }
+      ]
+    },
+    {
+      "phase_ms": 240,
+      "gain_db": -3,
+      "hits": [
+        1,
+        2,
+        5,
+        8,
+        9,
+        10
+      ],
+      "false_accepts": [],
+      "lanes": [
+        {
+          "lane": 0,
+          "input_sha256": "604a9a138a986e6b7a07122779462bffc9a160953d93c5030f74e9246026b2e8",
+          "clipped": 0,
+          "clipped_by_window": {},
+          "stages": [
+            "timing_reject",
+            "pass",
+            "none",
+            "none",
+            "pass",
+            "none",
+            "review_reject",
+            "pass",
+            "pass",
+            "pass"
+          ],
+          "passed": [
+            2,
+            5,
+            8,
+            9,
+            10
+          ],
+          "false_accepts": [],
+          "switch_accepts": [
+            44400,
+            46640,
+            48560
+          ]
+        },
+        {
+          "lane": 1,
+          "input_sha256": "395addd30726149cea1d8016b1e2aa8cb29d5adda953bc61114226374545f0c2",
+          "clipped": 0,
+          "clipped_by_window": {},
+          "stages": [
+            "pass",
+            "none",
+            "review_reject",
+            "none",
+            "pass",
+            "none",
+            "none",
+            "pass",
+            "pass",
+            "none"
+          ],
+          "passed": [
+            1,
+            5,
+            8,
+            9
+          ],
+          "false_accepts": [],
+          "switch_accepts": []
+        }
+      ]
+    },
+    {
+      "phase_ms": 240,
+      "gain_db": 3,
+      "hits": [
+        1,
+        2,
+        5,
+        8,
+        9
+      ],
+      "false_accepts": [],
+      "lanes": [
+        {
+          "lane": 0,
+          "input_sha256": "67d1290c6315b8d19126c085bb45a76c5d8ccd51fdc8ac4f87b15212e42cdfd1",
+          "clipped": 0,
+          "clipped_by_window": {},
+          "stages": [
+            "timing_reject",
+            "pass",
+            "none",
+            "none",
+            "pass",
+            "none",
+            "timing_reject",
+            "pass",
+            "pass",
+            "review_reject"
+          ],
+          "passed": [
+            2,
+            5,
+            8,
+            9
+          ],
+          "false_accepts": [],
+          "switch_accepts": [
+            46640,
+            48560
+          ]
+        },
+        {
+          "lane": 1,
+          "input_sha256": "3423dc1346b26d7eed1198198a2bc3d245acdf7fd9bcc688596af9923e684f42",
+          "clipped": 4074,
+          "clipped_by_window": {
+            "1": 1627,
+            "2": 63,
+            "3": 1,
+            "5": 42,
+            "8": 1612,
+            "9": 234,
+            "13": 495
+          },
+          "stages": [
+            "pass",
+            "none",
+            "review_reject",
+            "none",
+            "pass",
+            "none",
+            "none",
+            "pass",
+            "pass",
+            "none"
+          ],
+          "passed": [
+            1,
+            5,
+            8,
+            9
+          ],
+          "false_accepts": [],
+          "switch_accepts": []
+        }
+      ]
+    }
+  ],
+  "independent_lane_combinations": [
+    {
+      "phase_ms": 160,
+      "primary_gain_db": -3,
+      "peer_gain_db": -3,
+      "hits": [
+        1,
+        2,
+        5,
+        6,
+        8,
+        9
+      ],
+      "false_accepts": []
+    },
+    {
+      "phase_ms": 160,
+      "primary_gain_db": -3,
+      "peer_gain_db": 0,
+      "hits": [
+        1,
+        2,
+        5,
+        6,
+        8,
+        9
+      ],
+      "false_accepts": []
+    },
+    {
+      "phase_ms": 160,
+      "primary_gain_db": -3,
+      "peer_gain_db": 3,
+      "hits": [
+        1,
+        2,
+        5,
+        6,
+        8,
+        9
+      ],
+      "false_accepts": []
+    },
+    {
+      "phase_ms": 160,
+      "primary_gain_db": 0,
+      "peer_gain_db": -3,
+      "hits": [
+        1,
+        2,
+        5,
+        6,
+        8,
+        9
+      ],
+      "false_accepts": []
+    },
+    {
+      "phase_ms": 160,
+      "primary_gain_db": 0,
+      "peer_gain_db": 0,
+      "hits": [
+        1,
+        2,
+        5,
+        6,
+        8,
+        9
+      ],
+      "false_accepts": []
+    },
+    {
+      "phase_ms": 160,
+      "primary_gain_db": 0,
+      "peer_gain_db": 3,
+      "hits": [
+        1,
+        2,
+        5,
+        6,
+        8,
+        9
+      ],
+      "false_accepts": []
+    },
+    {
+      "phase_ms": 160,
+      "primary_gain_db": 3,
+      "peer_gain_db": -3,
+      "hits": [
+        1,
+        2,
+        5,
+        6,
+        8,
+        9
+      ],
+      "false_accepts": []
+    },
+    {
+      "phase_ms": 160,
+      "primary_gain_db": 3,
+      "peer_gain_db": 0,
+      "hits": [
+        1,
+        2,
+        5,
+        6,
+        8,
+        9
+      ],
+      "false_accepts": []
+    },
+    {
+      "phase_ms": 160,
+      "primary_gain_db": 3,
+      "peer_gain_db": 3,
+      "hits": [
+        1,
+        2,
+        5,
+        6,
+        8,
+        9
+      ],
+      "false_accepts": []
+    },
+    {
+      "phase_ms": 240,
+      "primary_gain_db": -3,
+      "peer_gain_db": -3,
+      "hits": [
+        1,
+        2,
+        5,
+        8,
+        9,
+        10
+      ],
+      "false_accepts": []
+    },
+    {
+      "phase_ms": 240,
+      "primary_gain_db": -3,
+      "peer_gain_db": 0,
+      "hits": [
+        1,
+        2,
+        5,
+        8,
+        9,
+        10
+      ],
+      "false_accepts": []
+    },
+    {
+      "phase_ms": 240,
+      "primary_gain_db": -3,
+      "peer_gain_db": 3,
+      "hits": [
+        1,
+        2,
+        5,
+        8,
+        9,
+        10
+      ],
+      "false_accepts": []
+    },
+    {
+      "phase_ms": 240,
+      "primary_gain_db": 0,
+      "peer_gain_db": -3,
+      "hits": [
+        1,
+        2,
+        5,
+        8,
+        9,
+        10
+      ],
+      "false_accepts": []
+    },
+    {
+      "phase_ms": 240,
+      "primary_gain_db": 0,
+      "peer_gain_db": 0,
+      "hits": [
+        1,
+        2,
+        5,
+        8,
+        9,
+        10
+      ],
+      "false_accepts": []
+    },
+    {
+      "phase_ms": 240,
+      "primary_gain_db": 0,
+      "peer_gain_db": 3,
+      "hits": [
+        1,
+        2,
+        5,
+        8,
+        9,
+        10
+      ],
+      "false_accepts": []
+    },
+    {
+      "phase_ms": 240,
+      "primary_gain_db": 3,
+      "peer_gain_db": -3,
+      "hits": [
+        1,
+        2,
+        5,
+        8,
+        9
+      ],
+      "false_accepts": []
+    },
+    {
+      "phase_ms": 240,
+      "primary_gain_db": 3,
+      "peer_gain_db": 0,
+      "hits": [
+        1,
+        2,
+        5,
+        8,
+        9
+      ],
+      "false_accepts": []
+    },
+    {
+      "phase_ms": 240,
+      "primary_gain_db": 3,
+      "peer_gain_db": 3,
+      "hits": [
+        1,
+        2,
+        5,
+        8,
+        9
+      ],
+      "false_accepts": []
+    }
+  ],
+  "installed_mate_oem_voice_xiaonexus_and_media_state_matched_before_after": true
+}
