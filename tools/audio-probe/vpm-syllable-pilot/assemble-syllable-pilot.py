@@ -18,7 +18,7 @@ def read(name):
     return np.fromfile(ROOT / "volc" / f"{name}.pcm", dtype="<i2").astype(np.float32)
 
 
-def assemble(name, voice, phrase, mix, voice_index):
+def assemble(name, voice, phrase, mix, voice_index, background=None):
     pcm = read(name)
     hits = np.flatnonzero(np.abs(pcm) > 180)
     if not len(hits):
@@ -27,7 +27,7 @@ def assemble(name, voice, phrase, mix, voice_index):
     padded = np.pad(pcm, (3840, 8320))
     padded = np.pad(padded, (0, -len(padded) % 320))
     if mix:
-        tv = read("room_bgB" if voice == "child" else "room_bgA")
+        tv = read(background or ("room_bgB" if voice == "child" else "room_bgA"))
         offset = (phrase * 12019 + voice_index * 3271) % len(tv)
         noise = tv[(np.arange(len(padded)) + offset) % len(tv)]
         ratio = np.sqrt(np.mean(pcm ** 2) / np.mean(noise ** 2)) / (10 ** (6 / 20))

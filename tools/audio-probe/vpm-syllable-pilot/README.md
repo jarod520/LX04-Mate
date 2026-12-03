@@ -12,3 +12,9 @@
 声学诊断文件按每窗 5 行展开，连续窗口重叠 3 行。读取时逐文件验证，保留首窗的 5 行，之后每窗只追加最后 2 行。末窗重叠不一致时跳过末窗。train_syllable_pilot.py --layout raw 可复查最初按原始转储行抽样的基线。
 
 score-syllable-pilot.py 汇总普通检测。rank-syllable-pilot.py 用既定短句做整句 CTC 分数排名，仅用于诊断。在独立语音和背景上检查该规则之前，排名命中不能作为实际触发计数。
+
+## 新音色和特征对照
+
+扩展输入仍为 16 kHz、单声道、S16LE。合成音色文件前缀为 atlas、jade、willow、cub。前两个用于训练，后两个完全留出。按 assemble-expanded-pilot.py 的顺序合成词条。前八条与首轮相同，后四条为「会议改到星期五」「请打开客厅的灯」「你好小智」「小智你好」。用 -10 和 3 两档语速，文件名例如 atlas_expanded0_-10.pcm。测试背景为两段新节目播报 program_vidA.pcm 与 program_vidB.pcm。
+
+分别运行 assemble-expanded-pilot.py train 和 assemble-expanded-pilot.py blind。各自按前一节的方式提取原厂特征并拉回 expanded-train-features 和 expanded-blind-features。运行 train-expanded-pilot.py train 训练后，用 test 检测冻结权重。加 --baseline 可验证相同训练流程使用旧 60 条样本得到的结果。加 --frontend logmel 可用相同短句直接从第一麦的 PCM 计算 40 维 log-mel 作为对照。整句排名及模拟背景均用于诊断。
