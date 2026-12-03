@@ -77,6 +77,7 @@ $port = (Invoke-Lx04Adb forward tcp:0 tcp:31889).Trim()
 if ($port -notmatch '^\d+$') { throw 'Cannot establish ADB forwarding' }
 $origin = "http://127.0.0.1:$port"
 $base = "$origin/api/v0"
+$activationAttempted = $false
 $selected = $false
 $restoreRunning = $false
 $gatewayVolumeCommands = 0
@@ -88,15 +89,10 @@ try {
         Invoke-Lx04Adb shell "$ctl stop"
         if ((Invoke-Lx04Adb shell "$ctl status") -notcontains 'stopped') { throw 'Installed Mate did not stop' }
     }
-    try {
-        Invoke-Lx04Adb shell "$ctl activate $Release"
-        $selected = $true
-    } catch {
-        # ADB can lose the command result after the device changes the active release.
-        $activationFailure = $_
-        $selected = (Invoke-Lx04Adb shell "$ctl status") -contains "release=$Release"
-        throw $activationFailure
-    }
+    # ADB can lose the result after activate has changed the selected release.
+    $activationAttempted = $true
+    Invoke-Lx04Adb shell "$ctl activate $Release"
+    $selected = $true
     $kwsLayout = (Invoke-Lx04Adb shell "if [ -f /data/adb/lx04-mate/releases/$Release/kws/parallel-first-pass ]; then echo parallel; elif [ -f /data/adb/lx04-mate/releases/$Release/gateway-dual-kws ] || [ -f /data/adb/lx04-mate/releases/$Release/soft-reference.f32 ]; then echo dual; fi")
     $dualKws = $kwsLayout -eq 'dual'
     Invoke-Lx04Adb shell "$ctl start"
@@ -386,7 +382,15 @@ try {
         }
     } finally {
         try {
-            if ($selected) { Invoke-Lx04Adb shell "$ctl stop && $ctl activate $oldRelease" }
+            if ($activationAttempted) {
+                $restoreRelease = "$ctl stop && $ctl activate $oldRelease"
+                try {
+                    Invoke-Lx04Adb shell $restoreRelease
+                } catch {
+                    Start-Sleep -Seconds 1
+                    Invoke-Lx04Adb shell $restoreRelease
+                }
+            }
             if ($restoreRunning) { Invoke-Lx04Adb shell "$ctl start" }
         } finally { Invoke-Lx04Adb forward --remove "tcp:$port" }
     }

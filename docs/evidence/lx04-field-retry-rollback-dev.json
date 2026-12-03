@@ -1,0 +1,94 @@
+{
+  "date": "2026-12-04",
+  "device": "192.168.0.61:5555",
+  "candidate": "field-endpoint-timing-7365814",
+  "original_release": "field-a",
+  "scope": "Development LX04 real native manager with an ADB test wrapper. The wrapper confirmed selection on-device before discarding the acknowledgement, then failed the first rollback command before dispatch. Each run returned an activation error after restoring the initial state.",
+  "trace_stopped": [
+    "device_selected_candidate_ack_dropped",
+    "initial_rollback_not_dispatched",
+    "rollback_succeeded",
+    "forward_removed"
+  ],
+  "rollback_initially_stopped": {
+    "mate_status_match": true,
+    "speaker_volume_before": 2,
+    "speaker_volume_after": 2,
+    "media_volume_log_available": true,
+    "gateway_volume_before": null,
+    "gateway_volume_after": null,
+    "gateway_muted_before": null,
+    "gateway_muted_after": null,
+    "gateway_audio_state_available": false,
+    "gateway_audio_state_match": null,
+    "gateway_volume_commands": 0,
+    "media_volume_commands": 0,
+    "default_stream_volume_adjustments": 0,
+    "xiaonexus_pid_match": true,
+    "stock_voice_pid_match": true
+  },
+  "trace_running": [
+    "device_selected_candidate_ack_dropped",
+    "initial_rollback_not_dispatched",
+    "rollback_succeeded",
+    "forward_removed"
+  ],
+  "rollback_initially_running": {
+    "mate_status_match": true,
+    "speaker_volume_before": 2,
+    "speaker_volume_after": 2,
+    "media_volume_log_available": true,
+    "gateway_volume_before": null,
+    "gateway_volume_after": null,
+    "gateway_muted_before": null,
+    "gateway_muted_after": null,
+    "gateway_audio_state_available": false,
+    "gateway_audio_state_match": null,
+    "gateway_volume_commands": 0,
+    "media_volume_commands": 0,
+    "default_stream_volume_adjustments": 0,
+    "xiaonexus_pid_match": true,
+    "stock_voice_pid_match": true
+  },
+  "normal_preflight": [
+    {
+      "web_index": 200,
+      "web_entry": 200,
+      "web_stylesheet": 200
+    },
+    {
+      "release": "field-endpoint-timing-7365814",
+      "kws": "running",
+      "endpoint": "silero",
+      "frames": 297,
+      "speaker_volume": 2,
+      "gateway_volume": null,
+      "gateway_muted": null,
+      "wake_ack_enabled": true,
+      "wake_ack_phrase_count": 5,
+      "wake_ack_ready_count": 5,
+      "follow_window_enabled": true,
+      "follow_window_ms": 9000,
+      "followup_credits": null,
+      "missing_cloud_configuration": []
+    },
+    {
+      "mate_status_match": true,
+      "speaker_volume_before": 2,
+      "speaker_volume_after": 2,
+      "media_volume_log_available": true,
+      "gateway_volume_before": null,
+      "gateway_volume_after": null,
+      "gateway_muted_before": null,
+      "gateway_muted_after": null,
+      "gateway_audio_state_available": false,
+      "gateway_audio_state_match": null,
+      "gateway_volume_commands": 0,
+      "media_volume_commands": 0,
+      "default_stream_volume_adjustments": 0,
+      "xiaonexus_pid_match": true,
+      "stock_voice_pid_match": true
+    }
+  ],
+  "development_final_release_stopped_boot_disabled": true
+}
