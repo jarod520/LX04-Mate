@@ -1,0 +1,72 @@
+{
+  "date": "2026-12-04",
+  "scope": "Full LX04 runtime startup and rollback using the installed matectl on the development device. This test observes startup and idle physical microphone capture. Sofa voice and speaker onset require a separate test.",
+  "device": "192.168.0.61:5555",
+  "candidate": "field-endpoint-timing-7365814",
+  "core_sha256": "86ec7fdef610c24998621d966c96ed84525270299de1eb83b8037e8f62177bcd",
+  "byte_matching_files_on_dev_and_room": 78,
+  "initial_development_state": [
+    "release=field-a",
+    "stopped",
+    "boot=disabled"
+  ],
+  "running_room_release_after": [
+    "release=field-wake-latency",
+    "running=27479",
+    "boot=disabled"
+  ],
+  "web": {
+    "web_index": 200,
+    "web_entry": 200,
+    "web_stylesheet": 200
+  },
+  "ready": {
+    "release": "field-endpoint-timing-7365814",
+    "kws": "running",
+    "endpoint": "silero",
+    "frames": 297,
+    "speaker_volume": 2,
+    "gateway_volume": null,
+    "gateway_muted": null,
+    "wake_ack_enabled": true,
+    "wake_ack_phrase_count": 5,
+    "wake_ack_ready_count": 5,
+    "follow_window_enabled": true,
+    "follow_window_ms": 9000,
+    "followup_credits": null,
+    "missing_cloud_configuration": []
+  },
+  "physical_capture": {
+    "rate_hz": 16000,
+    "channels": 3,
+    "format": "S16",
+    "sharing": "shared",
+    "cancellers": 2,
+    "reference_channels": 1,
+    "aec_gain": 32,
+    "frames_at_checkpoint": 160000,
+    "xruns": 0
+  },
+  "rollback": {
+    "mate_status_match": true,
+    "speaker_volume_before": 2,
+    "speaker_volume_after": 2,
+    "media_volume_log_available": true,
+    "gateway_volume_before": null,
+    "gateway_volume_after": null,
+    "gateway_muted_before": null,
+    "gateway_muted_after": null,
+    "gateway_audio_state_available": false,
+    "gateway_audio_state_match": null,
+    "gateway_volume_commands": 0,
+    "media_volume_commands": 0,
+    "default_stream_volume_adjustments": 0,
+    "xiaonexus_pid_match": true,
+    "stock_voice_pid_match": true
+  },
+  "final_development_state": [
+    "release=field-a",
+    "stopped",
+    "boot=disabled"
+  ]
+}
