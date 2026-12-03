@@ -33,5 +33,25 @@
     "speaker_volume_after": 3,
     "xiaonexus_pid_match_all_trials": true,
     "stock_voice_pid_match_all_trials": true
-  }
+  },
+  "stage_trials": [
+    {
+      "start_return_ms": 1408,
+      "silero_first_observed_ms": 8153,
+      "kws_first_observed_ms": 16846,
+      "ready_observed_ms": 16848,
+      "poll": 15,
+      "silero_frames": 280,
+      "gateway_kws_ready_ms": 13760
+    },
+    {
+      "start_return_ms": 1384,
+      "silero_first_observed_ms": 4812,
+      "kws_first_observed_ms": 15527,
+      "ready_observed_ms": 15527,
+      "poll": 14,
+      "silero_frames": 365,
+      "gateway_kws_ready_ms": 12252
+    }
+  ]
 }
