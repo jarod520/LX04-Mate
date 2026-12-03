@@ -99,8 +99,9 @@ start_service() {
     release=$(cat "$root/active") || return 1
     valid_id "$release" || fail 'invalid active release'
     release_ready "$root/releases/$release"
-    # Clear old readiness markers before booting the new process group.
-    : > "$root/gateway.log" || return 1
+    # Replace the file so a retiring child can only write to its old inode.
+    : > "$root/gateway.log.next" || return 1
+    mv -f "$root/gateway.log.next" "$root/gateway.log" || return 1
     setsid /system/bin/sh "$ctl" run </dev/null > "$root/supervisor.log" 2>&1 9>&- &
     attempt=0
     until running; do
@@ -156,15 +157,19 @@ recover_ota() {
 }
 
 wait_for_ota_health() {
-    local bundle=$1 attempt=0 ready=0
-    while [ "$attempt" -lt 35 ]; do
+    local bundle=$1 attempt=0 ready=0 limit=35 kws_ready='[kws] sidecar ready'
+    if [ -f "$bundle/gateway-dual-kws" ] || [ -f "$bundle/soft-reference.f32" ]; then
+        limit=65
+        kws_ready='[kws-dual] both sidecars ready'
+    fi
+    while [ "$attempt" -lt "$limit" ]; do
         if [ -f "$bundle/lx04-vpm-worker" ] &&
-           grep -Eq '\[vpm\] (cannot start worker|worker stalled or exited)' "$root/gateway.log" 2>/dev/null; then
+           grep -Eq '\[vpm\] (cannot start worker|worker stalled or exited|spatial worker unavailable)' "$root/gateway.log" 2>/dev/null; then
             printf '%s\n' 'OTA candidate VPM fell back to the original KWS audio' >&2
             return 1
         fi
         if running && grep -Fq '[firmware] connected to core' "$root/gateway.log" &&
-           grep -Fq '[kws] sidecar ready' "$root/gateway.log" &&
+           grep -Fq "$kws_ready" "$root/gateway.log" &&
            "$root/lx04-ota" health >/dev/null 2>&1 &&
            { [ ! -f "$bundle/lx04-vpm-worker" ] ||
              grep -Eq '^\[vpm\] submitted=[1-9][0-9]* received=[1-9][0-9]* queued_frames=[0-9]+$' "$root/gateway.log"; }; then

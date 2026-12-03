@@ -14,7 +14,9 @@ param(
     [Parameter(Mandatory, ParameterSetName = 'OtaOnly')][Parameter(ParameterSetName = 'Release')][string]$OtaPublicKey,
     [Parameter(ParameterSetName = 'Release')][switch]$ExperimentalPlaybackGain,
     [Parameter(ParameterSetName = 'Release')][ValidateSet(1, 8, 16, 32, 64)][int]$ExperimentalAecGain,
-    [Parameter(ParameterSetName = 'Release')][string]$ExperimentalVpmWorker
+    [Parameter(ParameterSetName = 'Release')][string]$ExperimentalVpmWorker,
+    [Parameter(ParameterSetName = 'Release')][switch]$ExperimentalDualKws,
+    [Parameter(ParameterSetName = 'Release')][string]$ExperimentalSpatialProfile
 )
 $ErrorActionPreference = 'Stop'
 function Invoke-MateAdb {
@@ -40,6 +42,19 @@ if (!$OtaOnly) {
         }
         . "$PSScriptRoot/web-assets.ps1"
         Assert-MateWebAssets $WebDist
+    }
+    if ($ExperimentalSpatialProfile) {
+        if ($ExperimentalDualKws -or !$ExperimentalVpmWorker -or !$ExperimentalAecGain) {
+            throw 'ExperimentalSpatialProfile requires ExperimentalVpmWorker and ExperimentalAecGain and cannot be combined with ExperimentalDualKws'
+        }
+        $ExperimentalSpatialProfile = (Resolve-Path -LiteralPath $ExperimentalSpatialProfile).Path
+        $profile = Get-Item -LiteralPath $ExperimentalSpatialProfile
+        if ($profile.PSIsContainer -or $profile.Length -ne 2064) {
+            throw 'ExperimentalSpatialProfile must be a 2064-byte soft-reference.f32 file'
+        }
+    }
+    if ($ExperimentalDualKws -and !$ExperimentalVpmWorker) {
+        throw 'ExperimentalDualKws requires ExperimentalVpmWorker and ExperimentalAecGain'
     }
     if ($ExperimentalVpmWorker) {
         if (!$ExperimentalAecGain) { throw 'ExperimentalVpmWorker requires ExperimentalAecGain' }
@@ -68,7 +83,7 @@ $stage = "$root/incoming/$stageName"
 Invoke-MateAdb shell '[ "$(id -u)" = 0 ] && [ "$(getprop ro.product.model)" = LX04 ]'
 $payload = @($OtaBinary, $OtaPublicKey, "$PSScriptRoot/matectl.sh")
 if (!$OtaOnly) {
-    $payload += @($Core, $Gateway, $KwsDir, $SileroModel, $WebDist, $PowerKeyWatcher, $ExperimentalVpmWorker,
+    $payload += @($Core, $Gateway, $KwsDir, $SileroModel, $WebDist, $PowerKeyWatcher, $ExperimentalVpmWorker, $ExperimentalSpatialProfile,
             "$PSScriptRoot/core-options.sh", "$PSScriptRoot/gateway-options.sh", "$PSScriptRoot/boot.sh")
 }
 $requiredKiB = 0L
@@ -126,6 +141,13 @@ try {
             if ($ExperimentalVpmWorker) {
                 Invoke-MateAdb push $ExperimentalVpmWorker "$stage/lx04-vpm-worker"
                 Invoke-MateAdb shell "chmod 700 '$stage/lx04-vpm-worker'"
+            }
+            if ($ExperimentalSpatialProfile) {
+                Invoke-MateAdb push $ExperimentalSpatialProfile "$stage/soft-reference.f32"
+                Invoke-MateAdb shell "chmod 600 '$stage/soft-reference.f32'"
+            }
+            if ($ExperimentalDualKws) {
+                Invoke-MateAdb shell "touch '$stage/gateway-dual-kws' && chmod 600 '$stage/gateway-dual-kws'"
             }
             Invoke-MateAdb shell "/system/bin/sh -n '$stage/lx04-mate-gateway' && chmod 700 '$stage/lx04-mate-gateway.bin'"
         } else {
