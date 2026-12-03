@@ -1,0 +1,58 @@
+{
+  "release": "field-spatial-preflight",
+  "device_suffix": ".61",
+  "variant": "development test wrapper with spatial profile, L2 threshold 0.045, token gap 420 ms",
+  "preflight": [
+    {
+      "web_index": 200,
+      "web_entry": 200,
+      "web_stylesheet": 200
+    },
+    {
+      "release": "field-spatial-preflight",
+      "kws": "running",
+      "endpoint": "silero",
+      "frames": 382,
+      "speaker_volume": 3,
+      "gateway_volume": null,
+      "gateway_muted": null,
+      "wake_ack_enabled": true,
+      "wake_ack_phrase_count": 5,
+      "wake_ack_ready_count": 5,
+      "follow_window_enabled": true,
+      "follow_window_ms": 9000,
+      "followup_credits": null,
+      "missing_cloud_configuration": []
+    },
+    {
+      "vpm_ready": true,
+      "vpm_fallback": false,
+      "vpm_checkpoints": [
+        "[vpm] submitted=160000 received=158720 queued_frames=1280"
+      ]
+    },
+    {
+      "mate_status_match": true,
+      "speaker_volume_before": 3,
+      "speaker_volume_after": 3,
+      "media_volume_log_available": true,
+      "gateway_volume_before": null,
+      "gateway_volume_after": null,
+      "gateway_muted_before": null,
+      "gateway_muted_after": null,
+      "gateway_audio_state_available": false,
+      "gateway_audio_state_match": null,
+      "gateway_volume_commands": 0,
+      "media_volume_commands": 0,
+      "default_stream_volume_adjustments": 0,
+      "xiaonexus_pid_match": true,
+      "stock_voice_pid_match": true
+    }
+  ],
+  "gateway_log": [
+    "[vpm] LX04 worker started channels=2",
+    "LX04 AAudio input frames=160000 xruns=0",
+    "LX04 AAudio input frames=320000 xruns=0",
+    "[kws-dual] both sidecars ready (reload_gen=0)"
+  ]
+}
