@@ -20,8 +20,15 @@ try {
     if (!$events.Count -or !$events[-1].core_epoch) { throw 'No Core event baseline' }
     $latest = $events[-1]
     if (!$Baseline) {
-        [pscustomobject]@{ device = $Device; core_epoch = $latest.core_epoch; after_sequence = $latest.seq } |
-            ConvertTo-Json -Compress
+        $endpoint = $speaker.mic.vad.endpoint
+        [pscustomobject]@{
+            device = $Device
+            core_epoch = $latest.core_epoch
+            after_sequence = $latest.seq
+            kws_state = $speaker.kws.state
+            endpoint_kind = $endpoint.kind
+            endpoint_frames = $endpoint.stats.frames
+        } | ConvertTo-Json -Compress
         return
     }
 
@@ -117,8 +124,11 @@ try {
     $turns = foreach ($request in $requests) {
         $previous = ($requests | Where-Object seq -lt $request.seq | Select-Object -Last 1).seq
         $next = ($requests | Where-Object seq -gt $request.seq | Select-Object -First 1).seq
-        $inputs = @($transcripts | Where-Object { $_.seq -lt $request.seq -and $_.seq -gt $previous })
-        $recognized = if ($inputs.Count -eq 1 -and $inputs[0].outcome -eq 'ok' -and $request.ts_ms - $inputs[0].ts_ms -le 250) { $inputs[0] }
+        $inputs = @($transcripts | Where-Object {
+            $_.seq -lt $request.seq -and $_.seq -gt $previous -and
+            $_.ts_ms -ge ($request.ts_ms - 250) -and $_.ts_ms -le $request.ts_ms
+        })
+        $recognized = if ($inputs.Count -eq 1 -and $inputs[0].outcome -eq 'ok') { $inputs[0] }
         $segment = Find-ClosedSegment $recognized
         $turnEnd = @($target | Where-Object {
             $_.kind -eq 'turn_end' -and $_.seq -gt $request.seq -and (!$next -or $_.seq -lt $next) -and
@@ -162,9 +172,11 @@ try {
             request_seq = $request.seq
             request_ms = $request.ts_ms
             close_seq = $segment.seq
+            close_ms = $segment.ts_ms
             close_reason = $segment.close_reason
             endpoint_quiet_audio_ms = $segment.endpoint_quiet_audio_ms
             input_id = $recognized.input_id
+            asr_result_ms = $recognized.ts_ms
             asr_http = if ($IncludeAsrHttp) { Find-AsrHttpTiming $segment $recognized }
             close_to_asr_ms = if ($segment) { $recognized.ts_ms - $segment.ts_ms }
             asr_to_request_ms = if ($recognized) { $request.ts_ms - $recognized.ts_ms }
@@ -172,6 +184,7 @@ try {
             turn_to_answer_submitted_ms = if ($task) { $turnEnd[0].timeline.first_audio_ms }
             request_to_answer_accepted_ms = if ($accepted) { $accepted.ts_ms - $request.ts_ms }
             close_to_answer_accepted_ms = if ($segment -and $accepted) { $accepted.ts_ms - $segment.ts_ms }
+            answer_accepted_ms = $accepted.ts_ms
             answer_finished_ms = $finishedMs
             previous_answer_finished_to_close_ms = $gapMs
         }
@@ -183,6 +196,7 @@ try {
         end_sequence = $latest.seq
         event_source = $source
         wake_sequences = @($target | Where-Object kind -eq 'keyword_wake' | ForEach-Object seq)
+        wake_events = @($target | Where-Object kind -eq 'keyword_wake' | Select-Object seq, ts_ms)
         asr_failures = @($failures | Where-Object { $null -ne $_ })
         unwoken_sequences = @($target | Where-Object kind -eq 'mic_ignored_unwoken' | ForEach-Object seq)
         requests = @($turns | Where-Object { $null -ne $_ })

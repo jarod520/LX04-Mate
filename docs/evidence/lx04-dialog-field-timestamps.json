@@ -1,0 +1,46 @@
+{
+  "date": "2026-12-04",
+  "scope": "Living-room device read-only validation of the baseline and journal reporting using the current release. Turn 714 is a historical first question.",
+  "active_release": "field-wake-latency",
+  "baseline": {
+    "device": "192.168.0.192:5555",
+    "core_epoch": 1796289465370,
+    "after_sequence": 3751,
+    "kws_state": "running",
+    "endpoint_kind": "silero",
+    "endpoint_frames": 999627
+  },
+  "journal": {
+    "from": 641,
+    "to": 3751,
+    "linked_turn": {
+      "kind": "First",
+      "request_seq": 714,
+      "request_ms": 1796290328522,
+      "close_seq": 708,
+      "close_ms": 1796290322908,
+      "close_reason": "quiet",
+      "endpoint_quiet_audio_ms": null,
+      "input_id": 103,
+      "asr_result_ms": 1796290328514,
+      "asr_http": null,
+      "close_to_asr_ms": 5606,
+      "asr_to_request_ms": 8,
+      "llm_first_byte_ms": 958,
+      "turn_to_answer_submitted_ms": 1530,
+      "request_to_answer_accepted_ms": 1535,
+      "close_to_answer_accepted_ms": 7149,
+      "answer_accepted_ms": 1796290330057,
+      "answer_finished_ms": 1796290330784,
+      "previous_answer_finished_to_close_ms": null
+    },
+    "wake_event_timestamp_count": 3
+  },
+  "after_prior_observation": {
+    "from": 768,
+    "to": 3751,
+    "keyword_wakes": 0,
+    "requests": 0
+  },
+  "unchanged_process_and_media_state": true
+}
