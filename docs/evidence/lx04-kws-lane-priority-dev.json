@@ -1,0 +1,862 @@
+{
+  "date": "2026-12-04",
+  "device": "LX04 development .61",
+  "scope": "Same ARMv7 binary, full shipping keyword vocabulary, and paired replay paced at 80 ms. Isolated Core, gateway, physical capture, and VPM run concurrently. Narrow spatial search and early enhanced dispatch are enabled throughout. No cloud calls on the replay path.",
+  "pcm_sha256": "5c8f307ee99d91c5ae7a845c75dba7803e251e9acd8a6c5c3f53af1d679f7bea",
+  "binary_sha256": "db1ef4a72bdf9808376e86f17712fe77c208c019c35365b8528e8d2ea6c5758c",
+  "wake_targets": 10,
+  "non_targets": 4,
+  "runs": {
+    "baseline-first": {
+      "blocks": 525,
+      "elapsed_ms": 46296,
+      "max_write_late_ms": 5438,
+      "first_four_windows": [
+        {
+          "early": 1,
+          "enhanced_wall_ms": 7130,
+          "spatial_finish_wall_ms": 7056,
+          "main_first": 12,
+          "pair_wait_ms": 663,
+          "early_wait_ms": 655,
+          "enhanced_cpu_ms": 4379,
+          "spatial_cpu_ms": 4258,
+          "paired_chunks": 22,
+          "window_ms": 10019,
+          "samples": 115200,
+          "read_ms": 1887,
+          "feature_ms": 163,
+          "decode_ms": 7793,
+          "decode_chunks": 44,
+          "input_thread_cpu_ms": 4630
+        },
+        {
+          "early": 1,
+          "enhanced_wall_ms": 8708,
+          "spatial_finish_wall_ms": 8772,
+          "main_first": 17,
+          "pair_wait_ms": 936,
+          "early_wait_ms": 926,
+          "enhanced_cpu_ms": 5963,
+          "spatial_cpu_ms": 5759,
+          "paired_chunks": 30,
+          "window_ms": 10058,
+          "samples": 153600,
+          "read_ms": 33,
+          "feature_ms": 189,
+          "decode_ms": 9644,
+          "decode_chunks": 60,
+          "input_thread_cpu_ms": 6297
+        },
+        {
+          "early": 1,
+          "enhanced_wall_ms": 8821,
+          "spatial_finish_wall_ms": 9060,
+          "main_first": 11,
+          "pair_wait_ms": 1121,
+          "early_wait_ms": 1131,
+          "enhanced_cpu_ms": 5167,
+          "spatial_cpu_ms": 5025,
+          "paired_chunks": 26,
+          "window_ms": 10424,
+          "samples": 133120,
+          "read_ms": 7,
+          "feature_ms": 197,
+          "decode_ms": 9942,
+          "decode_chunks": 52,
+          "input_thread_cpu_ms": 5450
+        },
+        {
+          "early": 1,
+          "enhanced_wall_ms": 8983,
+          "spatial_finish_wall_ms": 8835,
+          "main_first": 13,
+          "pair_wait_ms": 758,
+          "early_wait_ms": 754,
+          "enhanced_cpu_ms": 5368,
+          "spatial_cpu_ms": 5223,
+          "paired_chunks": 27,
+          "window_ms": 10158,
+          "samples": 138240,
+          "read_ms": 18,
+          "feature_ms": 180,
+          "decode_ms": 9741,
+          "decode_chunks": 54,
+          "input_thread_cpu_ms": 5660
+        }
+      ],
+      "paired_chunks": 105,
+      "first_positive_kws_lag_ms": {
+        "1": 2487,
+        "2": 1669,
+        "5": 1906,
+        "6": 1505,
+        "7": 3828,
+        "8": 2239,
+        "9": 1983,
+        "10": 2474
+      },
+      "first_positive_review_ms": {
+        "1": 2266,
+        "2": 1425,
+        "5": 1705,
+        "6": 1239,
+        "7": 3520,
+        "8": 1822,
+        "9": 1743,
+        "10": 2035
+      },
+      "audio_capture_xruns": 0,
+      "vpm_peak_queued_frames": 1280,
+      "gateway_drops_while_running": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "core_wakes": [
+        {
+          "trial": 1,
+          "fed_ms": 2080,
+          "seq": 14,
+          "target": true
+        },
+        {
+          "trial": 2,
+          "fed_ms": 4960,
+          "seq": 19,
+          "target": true
+        },
+        {
+          "trial": 5,
+          "fed_ms": 14240,
+          "seq": 26,
+          "target": true
+        },
+        {
+          "trial": 6,
+          "fed_ms": 17120,
+          "seq": 31,
+          "target": true
+        },
+        {
+          "trial": 7,
+          "fed_ms": 20320,
+          "seq": 36,
+          "target": true
+        },
+        {
+          "trial": 8,
+          "fed_ms": 22880,
+          "seq": 40,
+          "target": true
+        },
+        {
+          "trial": 9,
+          "fed_ms": 26080,
+          "seq": 44,
+          "target": true
+        },
+        {
+          "trial": 10,
+          "fed_ms": 28960,
+          "seq": 49,
+          "target": true
+        }
+      ],
+      "keyword_sha256": "dbecc3a4b4fe8036065a94d9be8d0b97e5fc312c5398d0647ee0cfe77d47b3ff",
+      "finish_summary": {
+        "enhanced_wall_per_chunk_ms": 320.4,
+        "spatial_finish_per_chunk_ms": 321.2,
+        "enhanced_cpu_per_chunk_ms": 198.8,
+        "spatial_cpu_per_chunk_ms": 193.0,
+        "enhanced_finishes_first": 53,
+        "later_spatial_offset_total_ms": 3478,
+        "later_spatial_offset_mean_when_later_ms": 65.6,
+        "earlier_enhanced_job_remaining_wait_total_ms": 3466
+      },
+      "thread_nice": {
+        "spatial": 0,
+        "enhanced": 0,
+        "review": 0
+      },
+      "scheduler": {
+        "window_ms": 40430,
+        "cpu_online": [
+          "0-3"
+        ],
+        "freq_khz": [
+          1500000
+        ],
+        "surviving_thread_ms": {
+          "hm-core.bin": {
+            "cpu": 5262,
+            "runnable_wait": 12091
+          },
+          "hm-kws": {
+            "cpu": 55999,
+            "runnable_wait": 35009
+          },
+          "lx04-mate-gatew": {
+            "cpu": 4452,
+            "runnable_wait": 7800
+          },
+          "lx04-vpm-worker": {
+            "cpu": 25503,
+            "runnable_wait": 6509
+          }
+        }
+      },
+      "cold_ready_ms": 35725,
+      "wake_count": 8,
+      "non_target_events": 0,
+      "median_first_positive_kws_lag_ms": 2111.0,
+      "max_first_positive_kws_lag_ms": 3828,
+      "median_first_positive_review_ms": 1782.5
+    },
+    "first-pass-high": {
+      "blocks": 525,
+      "elapsed_ms": 45240,
+      "max_write_late_ms": 4248,
+      "first_four_windows": [
+        {
+          "early": 1,
+          "enhanced_wall_ms": 8044,
+          "spatial_finish_wall_ms": 7837,
+          "main_first": 10,
+          "pair_wait_ms": 615,
+          "early_wait_ms": 615,
+          "enhanced_cpu_ms": 4737,
+          "spatial_cpu_ms": 4614,
+          "paired_chunks": 24,
+          "window_ms": 10388,
+          "samples": 125440,
+          "read_ms": 1431,
+          "feature_ms": 135,
+          "decode_ms": 8659,
+          "decode_chunks": 48,
+          "input_thread_cpu_ms": 5003
+        },
+        {
+          "early": 1,
+          "enhanced_wall_ms": 8772,
+          "spatial_finish_wall_ms": 9534,
+          "main_first": 19,
+          "pair_wait_ms": 1188,
+          "early_wait_ms": 1191,
+          "enhanced_cpu_ms": 6078,
+          "spatial_cpu_ms": 5937,
+          "paired_chunks": 31,
+          "window_ms": 10350,
+          "samples": 158720,
+          "read_ms": 7,
+          "feature_ms": 178,
+          "decode_ms": 9960,
+          "decode_chunks": 62,
+          "input_thread_cpu_ms": 6414
+        },
+        {
+          "early": 1,
+          "enhanced_wall_ms": 8769,
+          "spatial_finish_wall_ms": 8656,
+          "main_first": 10,
+          "pair_wait_ms": 920,
+          "early_wait_ms": 917,
+          "enhanced_cpu_ms": 5283,
+          "spatial_cpu_ms": 5168,
+          "paired_chunks": 27,
+          "window_ms": 10107,
+          "samples": 138240,
+          "read_ms": 35,
+          "feature_ms": 169,
+          "decode_ms": 9689,
+          "decode_chunks": 54,
+          "input_thread_cpu_ms": 5582
+        },
+        {
+          "early": 1,
+          "enhanced_wall_ms": 8847,
+          "spatial_finish_wall_ms": 8655,
+          "main_first": 12,
+          "pair_wait_ms": 813,
+          "early_wait_ms": 813,
+          "enhanced_cpu_ms": 5288,
+          "spatial_cpu_ms": 5143,
+          "paired_chunks": 27,
+          "window_ms": 10088,
+          "samples": 138240,
+          "read_ms": 8,
+          "feature_ms": 175,
+          "decode_ms": 9660,
+          "decode_chunks": 54,
+          "input_thread_cpu_ms": 5583
+        }
+      ],
+      "paired_chunks": 109,
+      "first_positive_kws_lag_ms": {
+        "1": 3282,
+        "2": 4484,
+        "5": 2728,
+        "6": 3138,
+        "7": 4370,
+        "8": 3598,
+        "9": 4821,
+        "10": 7206
+      },
+      "first_positive_review_ms": {
+        "1": 2915,
+        "2": 2285,
+        "5": 2501,
+        "6": 1619,
+        "7": 4097,
+        "8": 2159,
+        "9": 2617,
+        "10": 3012
+      },
+      "audio_capture_xruns": 0,
+      "vpm_peak_queued_frames": 1280,
+      "gateway_drops_while_running": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "core_wakes": [
+        {
+          "trial": 1,
+          "fed_ms": 2080,
+          "seq": 14,
+          "target": true
+        },
+        {
+          "trial": 2,
+          "fed_ms": 4960,
+          "seq": 19,
+          "target": true
+        },
+        {
+          "trial": 5,
+          "fed_ms": 14240,
+          "seq": 24,
+          "target": true
+        },
+        {
+          "trial": 6,
+          "fed_ms": 17120,
+          "seq": 29,
+          "target": true
+        },
+        {
+          "trial": 7,
+          "fed_ms": 20320,
+          "seq": 34,
+          "target": true
+        },
+        {
+          "trial": 8,
+          "fed_ms": 22880,
+          "seq": 38,
+          "target": true
+        },
+        {
+          "trial": 9,
+          "fed_ms": 26080,
+          "seq": 42,
+          "target": true
+        },
+        {
+          "trial": 10,
+          "fed_ms": 28960,
+          "seq": 47,
+          "target": true
+        }
+      ],
+      "keyword_sha256": "dbecc3a4b4fe8036065a94d9be8d0b97e5fc312c5398d0647ee0cfe77d47b3ff",
+      "finish_summary": {
+        "enhanced_wall_per_chunk_ms": 315.9,
+        "spatial_finish_per_chunk_ms": 318.2,
+        "enhanced_cpu_per_chunk_ms": 196.2,
+        "spatial_cpu_per_chunk_ms": 191.4,
+        "enhanced_finishes_first": 51,
+        "later_spatial_offset_total_ms": 3536,
+        "later_spatial_offset_mean_when_later_ms": 69.3,
+        "earlier_enhanced_job_remaining_wait_total_ms": 3536
+      },
+      "thread_nice": {
+        "spatial": -4,
+        "review": 0,
+        "enhanced": -4
+      },
+      "scheduler": {
+        "window_ms": 36500,
+        "cpu_online": [
+          "0-3"
+        ],
+        "freq_khz": [
+          1500000
+        ],
+        "surviving_thread_ms": {
+          "hm-core.bin": {
+            "cpu": 6641,
+            "runnable_wait": 20259
+          },
+          "hm-kws": {
+            "cpu": 50559,
+            "runnable_wait": 36516
+          },
+          "lx04-mate-gatew": {
+            "cpu": 3952,
+            "runnable_wait": 7103
+          },
+          "lx04-vpm-worker": {
+            "cpu": 22411,
+            "runnable_wait": 5940
+          }
+        }
+      },
+      "cold_ready_ms": 36053,
+      "wake_count": 8,
+      "non_target_events": 0,
+      "median_first_positive_kws_lag_ms": 3984.0,
+      "max_first_positive_kws_lag_ms": 7206,
+      "median_first_positive_review_ms": 2559.0
+    },
+    "review-low": {
+      "blocks": 525,
+      "elapsed_ms": 46441,
+      "max_write_late_ms": 4985,
+      "first_four_windows": [
+        {
+          "early": 1,
+          "enhanced_wall_ms": 8131,
+          "spatial_finish_wall_ms": 8485,
+          "main_first": 17,
+          "pair_wait_ms": 820,
+          "early_wait_ms": 823,
+          "enhanced_cpu_ms": 5164,
+          "spatial_cpu_ms": 4983,
+          "paired_chunks": 26,
+          "window_ms": 10167,
+          "samples": 135680,
+          "read_ms": 787,
+          "feature_ms": 192,
+          "decode_ms": 8951,
+          "decode_chunks": 52,
+          "input_thread_cpu_ms": 5456
+        },
+        {
+          "early": 1,
+          "enhanced_wall_ms": 8803,
+          "spatial_finish_wall_ms": 9353,
+          "main_first": 20,
+          "pair_wait_ms": 1043,
+          "early_wait_ms": 1039,
+          "enhanced_cpu_ms": 6138,
+          "spatial_cpu_ms": 5940,
+          "paired_chunks": 31,
+          "window_ms": 10270,
+          "samples": 158720,
+          "read_ms": 12,
+          "feature_ms": 197,
+          "decode_ms": 9846,
+          "decode_chunks": 62,
+          "input_thread_cpu_ms": 6474
+        },
+        {
+          "early": 1,
+          "enhanced_wall_ms": 8907,
+          "spatial_finish_wall_ms": 9043,
+          "main_first": 12,
+          "pair_wait_ms": 778,
+          "early_wait_ms": 779,
+          "enhanced_cpu_ms": 5118,
+          "spatial_cpu_ms": 5021,
+          "paired_chunks": 26,
+          "window_ms": 10166,
+          "samples": 133120,
+          "read_ms": 5,
+          "feature_ms": 191,
+          "decode_ms": 9685,
+          "decode_chunks": 52,
+          "input_thread_cpu_ms": 5403
+        },
+        {
+          "early": 1,
+          "enhanced_wall_ms": 8973,
+          "spatial_finish_wall_ms": 9205,
+          "main_first": 15,
+          "pair_wait_ms": 1043,
+          "early_wait_ms": 1043,
+          "enhanced_cpu_ms": 5339,
+          "spatial_cpu_ms": 5211,
+          "paired_chunks": 27,
+          "window_ms": 10375,
+          "samples": 138240,
+          "read_ms": 6,
+          "feature_ms": 172,
+          "decode_ms": 10016,
+          "decode_chunks": 54,
+          "input_thread_cpu_ms": 5624
+        }
+      ],
+      "paired_chunks": 110,
+      "first_positive_kws_lag_ms": {
+        "1": 4173,
+        "2": 5223,
+        "5": 2115,
+        "6": 3628,
+        "7": 5343,
+        "8": 5796,
+        "9": 7058,
+        "10": 9312
+      },
+      "first_positive_review_ms": {
+        "1": 3886,
+        "2": 2953,
+        "5": 1784,
+        "6": 1940,
+        "7": 5119,
+        "8": 3477,
+        "9": 3090,
+        "10": 3532
+      },
+      "audio_capture_xruns": 0,
+      "vpm_peak_queued_frames": 1280,
+      "gateway_drops_while_running": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "core_wakes": [
+        {
+          "trial": 1,
+          "fed_ms": 2080,
+          "seq": 14,
+          "target": true
+        },
+        {
+          "trial": 2,
+          "fed_ms": 4960,
+          "seq": 19,
+          "target": true
+        },
+        {
+          "trial": 5,
+          "fed_ms": 14240,
+          "seq": 24,
+          "target": true
+        },
+        {
+          "trial": 6,
+          "fed_ms": 17120,
+          "seq": 29,
+          "target": true
+        },
+        {
+          "trial": 7,
+          "fed_ms": 20320,
+          "seq": 34,
+          "target": true
+        },
+        {
+          "trial": 8,
+          "fed_ms": 22880,
+          "seq": 39,
+          "target": true
+        },
+        {
+          "trial": 9,
+          "fed_ms": 26080,
+          "seq": 44,
+          "target": true
+        },
+        {
+          "trial": 10,
+          "fed_ms": 28960,
+          "seq": 49,
+          "target": true
+        }
+      ],
+      "keyword_sha256": "dbecc3a4b4fe8036065a94d9be8d0b97e5fc312c5398d0647ee0cfe77d47b3ff",
+      "finish_summary": {
+        "enhanced_wall_per_chunk_ms": 316.5,
+        "spatial_finish_per_chunk_ms": 328.1,
+        "enhanced_cpu_per_chunk_ms": 197.8,
+        "spatial_cpu_per_chunk_ms": 192.3,
+        "enhanced_finishes_first": 64,
+        "later_spatial_offset_total_ms": 3684,
+        "later_spatial_offset_mean_when_later_ms": 57.6,
+        "earlier_enhanced_job_remaining_wait_total_ms": 3684
+      },
+      "thread_nice": {
+        "spatial": 0,
+        "enhanced": 0,
+        "review": 5
+      },
+      "scheduler": {
+        "window_ms": 40100,
+        "cpu_online": [
+          "0-3"
+        ],
+        "freq_khz": [
+          1500000
+        ],
+        "surviving_thread_ms": {
+          "hm-core.bin": {
+            "cpu": 5214,
+            "runnable_wait": 13132
+          },
+          "hm-kws": {
+            "cpu": 56198,
+            "runnable_wait": 46688
+          },
+          "lx04-mate-gatew": {
+            "cpu": 4442,
+            "runnable_wait": 7967
+          },
+          "lx04-vpm-worker": {
+            "cpu": 25478,
+            "runnable_wait": 6150
+          }
+        }
+      },
+      "cold_ready_ms": 36774,
+      "wake_count": 8,
+      "non_target_events": 0,
+      "median_first_positive_kws_lag_ms": 5283.0,
+      "max_first_positive_kws_lag_ms": 9312,
+      "median_first_positive_review_ms": 3283.5
+    },
+    "baseline-last": {
+      "blocks": 525,
+      "elapsed_ms": 55990,
+      "max_write_late_ms": 14262,
+      "first_four_windows": [
+        {
+          "early": 1,
+          "enhanced_wall_ms": 8193,
+          "spatial_finish_wall_ms": 7841,
+          "main_first": 9,
+          "pair_wait_ms": 630,
+          "early_wait_ms": 624,
+          "enhanced_cpu_ms": 4822,
+          "spatial_cpu_ms": 4653,
+          "paired_chunks": 24,
+          "window_ms": 10253,
+          "samples": 125440,
+          "read_ms": 1070,
+          "feature_ms": 171,
+          "decode_ms": 8823,
+          "decode_chunks": 48,
+          "input_thread_cpu_ms": 5099
+        },
+        {
+          "early": 1,
+          "enhanced_wall_ms": 8980,
+          "spatial_finish_wall_ms": 9076,
+          "main_first": 11,
+          "pair_wait_ms": 1170,
+          "early_wait_ms": 1172,
+          "enhanced_cpu_ms": 5413,
+          "spatial_cpu_ms": 5300,
+          "paired_chunks": 26,
+          "window_ms": 10574,
+          "samples": 133120,
+          "read_ms": 4,
+          "feature_ms": 167,
+          "decode_ms": 10150,
+          "decode_chunks": 52,
+          "input_thread_cpu_ms": 5706
+        },
+        {
+          "early": 1,
+          "enhanced_wall_ms": 9130,
+          "spatial_finish_wall_ms": 8917,
+          "main_first": 11,
+          "pair_wait_ms": 687,
+          "early_wait_ms": 677,
+          "enhanced_cpu_ms": 4744,
+          "spatial_cpu_ms": 4556,
+          "paired_chunks": 21,
+          "window_ms": 10222,
+          "samples": 107520,
+          "read_ms": 5,
+          "feature_ms": 224,
+          "decode_ms": 9817,
+          "decode_chunks": 42,
+          "input_thread_cpu_ms": 5007
+        },
+        {
+          "early": 1,
+          "enhanced_wall_ms": 8870,
+          "spatial_finish_wall_ms": 8720,
+          "main_first": 9,
+          "pair_wait_ms": 746,
+          "early_wait_ms": 744,
+          "enhanced_cpu_ms": 4245,
+          "spatial_cpu_ms": 4115,
+          "paired_chunks": 19,
+          "window_ms": 10045,
+          "samples": 97280,
+          "read_ms": 7,
+          "feature_ms": 182,
+          "decode_ms": 9616,
+          "decode_chunks": 38,
+          "input_thread_cpu_ms": 4483
+        }
+      ],
+      "paired_chunks": 90,
+      "first_positive_kws_lag_ms": {
+        "1": 2404,
+        "2": 1921,
+        "5": 2250,
+        "6": 2161,
+        "7": 4780,
+        "8": 2723,
+        "9": 2855,
+        "10": 3122
+      },
+      "first_positive_review_ms": {
+        "1": 2129,
+        "2": 1611,
+        "5": 1932,
+        "6": 1865,
+        "7": 4449,
+        "8": 2169,
+        "9": 2555,
+        "10": 2717
+      },
+      "audio_capture_xruns": 0,
+      "vpm_peak_queued_frames": 1280,
+      "gateway_drops_while_running": [
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4
+      ],
+      "core_wakes": [
+        {
+          "trial": 1,
+          "fed_ms": 2080,
+          "seq": 16,
+          "target": true
+        },
+        {
+          "trial": 2,
+          "fed_ms": 4960,
+          "seq": 21,
+          "target": true
+        },
+        {
+          "trial": 5,
+          "fed_ms": 14240,
+          "seq": 28,
+          "target": true
+        },
+        {
+          "trial": 6,
+          "fed_ms": 17120,
+          "seq": 33,
+          "target": true
+        },
+        {
+          "trial": 7,
+          "fed_ms": 20320,
+          "seq": 38,
+          "target": true
+        },
+        {
+          "trial": 8,
+          "fed_ms": 22880,
+          "seq": 43,
+          "target": true
+        },
+        {
+          "trial": 9,
+          "fed_ms": 26080,
+          "seq": 48,
+          "target": true
+        },
+        {
+          "trial": 10,
+          "fed_ms": 28960,
+          "seq": 53,
+          "target": true
+        }
+      ],
+      "keyword_sha256": "dbecc3a4b4fe8036065a94d9be8d0b97e5fc312c5398d0647ee0cfe77d47b3ff",
+      "finish_summary": {
+        "enhanced_wall_per_chunk_ms": 390.8,
+        "spatial_finish_per_chunk_ms": 383.9,
+        "enhanced_cpu_per_chunk_ms": 213.6,
+        "spatial_cpu_per_chunk_ms": 206.9,
+        "enhanced_finishes_first": 40,
+        "later_spatial_offset_total_ms": 3233,
+        "later_spatial_offset_mean_when_later_ms": 80.8,
+        "earlier_enhanced_job_remaining_wait_total_ms": 3217
+      },
+      "thread_nice": {
+        "spatial": 0,
+        "enhanced": 0,
+        "review": 0
+      },
+      "scheduler": {
+        "window_ms": 49030,
+        "cpu_online": [
+          "0-3"
+        ],
+        "freq_khz": [
+          1300000,
+          1500000
+        ],
+        "surviving_thread_ms": {
+          "hm-core.bin": {
+            "cpu": 9426,
+            "runnable_wait": 23366
+          },
+          "hm-kws": {
+            "cpu": 60684,
+            "runnable_wait": 49518
+          },
+          "lx04-mate-gatew": {
+            "cpu": 5983,
+            "runnable_wait": 10574
+          },
+          "lx04-vpm-worker": {
+            "cpu": 34021,
+            "runnable_wait": 8014
+          }
+        }
+      },
+      "cold_ready_ms": 36219,
+      "wake_count": 8,
+      "non_target_events": 0,
+      "median_first_positive_kws_lag_ms": 2563.5,
+      "max_first_positive_kws_lag_ms": 4780,
+      "median_first_positive_review_ms": 2149.0
+    }
+  },
+  "installed_state": [
+    "release=field-a",
+    "stopped",
+    "boot=disabled",
+    "408",
+    "453",
+    "- STREAM_MUSIC:",
+    "   Muted: false",
+    "   Min: 1",
+    "   Max: 20",
+    "   Current: 2 (speaker): 2, 4000000 (usb_headset): 2, 40000000 (default): 10",
+    "   Devices: speaker"
+  ]
+}

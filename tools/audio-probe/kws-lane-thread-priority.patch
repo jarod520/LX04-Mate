@@ -1,0 +1,50 @@
+diff --git a/driver.c b/driver.c
+--- a/driver.c
++++ b/driver.c
+@@ -39,6 +39,7 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
++#include <sys/resource.h>
+ #include <time.h>
+ #include <unistd.h>
+
+@@ -513,7 +514,21 @@
+   }
+ }
+
++static void priority_probe(const char *role, int requested) {
++  if (requested && setpriority(PRIO_PROCESS, 0, requested) != 0) {
++    fprintf(stderr, "[priority-probe] %s requested=%d error=%s\n", role, requested, strerror(errno));
++  }
++  fprintf(stderr, "[priority-probe] %s requested=%d actual=%d\n",
++          role, requested, getpriority(PRIO_PROCESS, 0));
++}
++
++static int priority_mode_is(const char *name) {
++  const char *mode = getenv("LX04_KWS_PROBE_THREAD_PRIORITY");
++  return mode && strcmp(mode, name) == 0;
++}
++
+ static void *review_candidates(void *opaque) {
++  priority_probe("review", priority_mode_is("review-low") ? 5 : 0);
+   struct ReviewQueue *queue = opaque;
+   pthread_mutex_lock(&queue->lock);
+   while (!atomic_load(&queue->cancel)) {
+@@ -575,6 +590,7 @@
+
+ static void *decode_peer(void *opaque) {
+   struct PeerDecoder *peer = opaque;
++  priority_probe("spatial", priority_mode_is("first-pass-high") ? -4 : 0);
+   pthread_mutex_lock(&peer->mutex);
+   while (!peer->closed) {
+     while (!peer->pending && !peer->closed) pthread_cond_wait(&peer->work, &peer->mutex);
+@@ -767,6 +783,8 @@
+       return 2;
+     }
+   }
++  // Adjust this thread after creating both workers so neither inherits its nice value.
++  if (parallel) priority_probe("enhanced", priority_mode_is("first-pass-high") ? -4 : 0);
+   uint64_t load_ms = monotonic_ms() - t0;
+
+   const SherpaOnnxVoiceActivityDetector *vad = NULL;
