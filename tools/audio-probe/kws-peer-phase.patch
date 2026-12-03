@@ -1,0 +1,22 @@
+diff --git a/driver.c b/driver.c
+index f28c046..b410dea 100644
+--- a/driver.c
++++ b/driver.c
+@@ -732,6 +732,17 @@ int main(int argc, char **argv) {
+     return 2;
+   }
+   if (two_streams) fprintf(stderr, "[kws] two streams batch=%d parallel=%d\n", batch_decode, parallel);
++
++  const char *probe_peer_phase = getenv("LX04_KWS_PROBE_PEER_PHASE");
++  if (peer && probe_peer_phase && strcmp(probe_peer_phase, "1") == 0) {
++    // Shift only the peer encoder grid by half a chunk. The PCM review ring
++    // and reported feed cursor still represent the original paired input.
++    float prefix[SAMPLE_RATE * 160 / 1000] = {0};
++    SherpaOnnxOnlineStreamAcceptWaveform(peer, SAMPLE_RATE, prefix,
++                                       (int32_t)(sizeof(prefix) / sizeof(prefix[0])));
++    fprintf(stderr, "[kws] experimental peer phase offset=160 ms\n");
++  }
++
+   uint64_t detections = 0;
+   static struct ReviewQueue review = {
+     .lock = PTHREAD_MUTEX_INITIALIZER, .wake = PTHREAD_COND_INITIALIZER,

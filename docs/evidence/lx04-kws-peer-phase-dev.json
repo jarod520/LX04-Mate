@@ -1,0 +1,369 @@
+{
+  "date": "2026-12-04",
+  "device": "LX04 development .61",
+  "scope": "Isolated ARMv7 KWS with compact review, paired post-processed PCM, the full keyword vocabulary and 80-ms pacing. The experiment adds a 160-ms zero prefix only to the spatial-mic feature stream before live samples arrive. The L2 audio ring and reported input cursor use original samples.",
+  "probe_sha256": "eee5794e775e74626011ad869a1556ac9e0e1dc0a3f98002344045124204638a",
+  "keyword_sha256": "dbecc3a4b4fe8036065a94d9be8d0b97e5fc312c5398d0647ee0cfe77d47b3ff",
+  "installed_mate_oem_voice_xiaonexus_and_media_state_matched_before_after": true,
+  "runs": [
+    {
+      "condition": "control-80",
+      "input_sha256": "c7c46e1d2f9783c4071b916e735c270520ac87a995f5540107da9e3e281a993e",
+      "prefix_ms": 2000,
+      "peer_offset_ms": 0,
+      "frames_per_lane": 830720,
+      "review_dropped": 0,
+      "elapsed_ms": 51840,
+      "max_feed_lateness_ms": 2,
+      "accepted_trials": [
+        1,
+        2,
+        5,
+        6,
+        8,
+        9
+      ],
+      "reference_accepted_trials": [
+        1,
+        2,
+        5,
+        6,
+        8,
+        9
+      ],
+      "off_target_accepts": [],
+      "switches": [
+        {
+          "keyword": "切换小爱",
+          "lane": 0,
+          "relative_ms": 44560,
+          "passed": true,
+          "lag_ms": 1249,
+          "l2_ms": 1054
+        },
+        {
+          "keyword": "切换小爱",
+          "lane": 0,
+          "relative_ms": 46480,
+          "passed": true,
+          "lag_ms": 1245,
+          "l2_ms": 1031
+        },
+        {
+          "keyword": "切换小爱",
+          "lane": 0,
+          "relative_ms": 48400,
+          "passed": true,
+          "lag_ms": 1203,
+          "l2_ms": 989
+        }
+      ],
+      "passed_targets_by_track": [
+        [
+          1,
+          2,
+          5,
+          6,
+          8,
+          9
+        ],
+        [
+          1,
+          5,
+          8,
+          9
+        ]
+      ]
+    },
+    {
+      "condition": "shift-80",
+      "input_sha256": "c7c46e1d2f9783c4071b916e735c270520ac87a995f5540107da9e3e281a993e",
+      "prefix_ms": 2000,
+      "peer_offset_ms": 160,
+      "frames_per_lane": 830720,
+      "review_dropped": 0,
+      "elapsed_ms": 61097,
+      "max_feed_lateness_ms": 9257,
+      "accepted_trials": [
+        1,
+        2,
+        5,
+        6,
+        8,
+        9
+      ],
+      "reference_accepted_trials": [
+        1,
+        2,
+        5,
+        6,
+        8,
+        9
+      ],
+      "off_target_accepts": [],
+      "switches": [
+        {
+          "keyword": "切换小爱",
+          "lane": 0,
+          "relative_ms": 44560,
+          "passed": true,
+          "lag_ms": 1183,
+          "l2_ms": 1001
+        },
+        {
+          "keyword": "切换小爱",
+          "lane": 0,
+          "relative_ms": 46480,
+          "passed": true,
+          "lag_ms": 1226,
+          "l2_ms": 1047
+        },
+        {
+          "keyword": "切换小爱",
+          "lane": 0,
+          "relative_ms": 48400,
+          "passed": true,
+          "lag_ms": 1306,
+          "l2_ms": 1121
+        }
+      ],
+      "passed_targets_by_track": [
+        [
+          1,
+          2,
+          5,
+          6,
+          8,
+          9
+        ],
+        [
+          1,
+          5,
+          8,
+          9
+        ]
+      ]
+    },
+    {
+      "condition": "shift-0",
+      "input_sha256": "c037263e905bdc647e392b112aebfbf440c43592c99e49ebf391031596e1f306",
+      "prefix_ms": 1920,
+      "peer_offset_ms": 160,
+      "frames_per_lane": 829440,
+      "review_dropped": 0,
+      "elapsed_ms": 60743,
+      "max_feed_lateness_ms": 9060,
+      "accepted_trials": [
+        1,
+        2,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "reference_accepted_trials": [
+        1,
+        2,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "off_target_accepts": [],
+      "switches": [
+        {
+          "keyword": "切换小爱",
+          "lane": 0,
+          "relative_ms": 44640,
+          "passed": true,
+          "lag_ms": 961,
+          "l2_ms": 782
+        },
+        {
+          "keyword": "切换小爱",
+          "lane": 0,
+          "relative_ms": 46560,
+          "passed": true,
+          "lag_ms": 961,
+          "l2_ms": 784
+        },
+        {
+          "keyword": "切换小爱",
+          "lane": 0,
+          "relative_ms": 48480,
+          "passed": true,
+          "lag_ms": 1184,
+          "l2_ms": 1004
+        }
+      ],
+      "passed_targets_by_track": [
+        [
+          1,
+          2,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        [
+          1,
+          5,
+          8,
+          9
+        ]
+      ]
+    },
+    {
+      "condition": "shift-160",
+      "input_sha256": "916b57cd7c1def7ae319438165d056a249efa3fdac40a802b16a40c4c4d4403d",
+      "prefix_ms": 2080,
+      "peer_offset_ms": 160,
+      "frames_per_lane": 832000,
+      "review_dropped": 0,
+      "elapsed_ms": 60792,
+      "max_feed_lateness_ms": 8950,
+      "accepted_trials": [
+        1,
+        2,
+        5,
+        6,
+        8,
+        9
+      ],
+      "reference_accepted_trials": [
+        1,
+        2,
+        5,
+        6,
+        8,
+        9
+      ],
+      "off_target_accepts": [],
+      "switches": [
+        {
+          "keyword": "切换小爱",
+          "lane": 0,
+          "relative_ms": 44480,
+          "passed": true,
+          "lag_ms": 1174,
+          "l2_ms": 992
+        },
+        {
+          "keyword": "切换小爱",
+          "lane": 0,
+          "relative_ms": 46400,
+          "passed": true,
+          "lag_ms": 1150,
+          "l2_ms": 963
+        },
+        {
+          "keyword": "切换小爱",
+          "lane": 0,
+          "relative_ms": 48640,
+          "passed": true,
+          "lag_ms": 956,
+          "l2_ms": 782
+        }
+      ],
+      "passed_targets_by_track": [
+        [
+          2,
+          5,
+          6,
+          8,
+          9
+        ],
+        [
+          1,
+          5,
+          6,
+          8,
+          9
+        ]
+      ]
+    },
+    {
+      "condition": "shift-240",
+      "input_sha256": "42bc7a448a3ec124b3cbfeacb90f3cc33d3b6ab975f071acf4f540184630ee9b",
+      "prefix_ms": 2160,
+      "peer_offset_ms": 160,
+      "frames_per_lane": 833280,
+      "review_dropped": 0,
+      "elapsed_ms": 61397,
+      "max_feed_lateness_ms": 9397,
+      "accepted_trials": [
+        1,
+        2,
+        5,
+        8,
+        9,
+        10
+      ],
+      "reference_accepted_trials": [
+        1,
+        2,
+        5,
+        8,
+        9,
+        10
+      ],
+      "off_target_accepts": [
+        {
+          "keyword": "你好高达",
+          "lane": 0,
+          "relative_ms": 41200,
+          "passed": true,
+          "lag_ms": 2717,
+          "l2_ms": 1783,
+          "trial": 14
+        }
+      ],
+      "switches": [
+        {
+          "keyword": "切换小爱",
+          "lane": 0,
+          "relative_ms": 44400,
+          "passed": true,
+          "lag_ms": 1126,
+          "l2_ms": 943
+        },
+        {
+          "keyword": "切换小爱",
+          "lane": 0,
+          "relative_ms": 46640,
+          "passed": true,
+          "lag_ms": 983,
+          "l2_ms": 808
+        },
+        {
+          "keyword": "切换小爱",
+          "lane": 0,
+          "relative_ms": 48560,
+          "passed": true,
+          "lag_ms": 1194,
+          "l2_ms": 1012
+        }
+      ],
+      "passed_targets_by_track": [
+        [
+          2,
+          5,
+          9,
+          10
+        ],
+        [
+          1,
+          5,
+          8,
+          9
+        ]
+      ]
+    }
+  ]
+}
