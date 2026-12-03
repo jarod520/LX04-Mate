@@ -1,0 +1,118 @@
+diff --git a/crates/gateway/src/firmware/capture.rs b/crates/gateway/src/firmware/capture.rs
+index 4737f1f..601479f 100644
+--- a/crates/gateway/src/firmware/capture.rs
++++ b/crates/gateway/src/firmware/capture.rs
+@@ -225,6 +225,8 @@ pub(super) fn capture_thread(
+     let mut kws_enhanced = Vec::new();
+     let mut kws_reference = Vec::new();
+     let spatial_kws = hw.spatial_kws();
++    let paired_kws = hw.paired_kws();
++    let mut paired_block = [0i16; KWS_SLICE * 2];
+     let mut xrun_backoff = XrunBackoff::default();
+     loop {
+         if let Err(e) = super::capture_read::read_block(&mut buf, UPLINK_FRAMES, |bytes, frames| {
+@@ -668,8 +670,22 @@ pub(super) fn capture_thread(
+                     } else {
+                         &block
+                     };
+-                    for slice in audio.chunks(KWS_SLICE) {
+-                        feed.feed(slice);
++                    if paired_kws {
++                        // A single queue entry keeps both tracks aligned through drops.
++                        // During VPM recovery the capture fallback has no reference.
++                        let reference = if enhanced { kws_reference.as_slice() } else { &[] };
++                        for (index, slice) in audio.chunks(KWS_SLICE).enumerate() {
++                            for (frame, &primary) in slice.iter().enumerate() {
++                                paired_block[2 * frame] = primary;
++                                paired_block[2 * frame + 1] =
++                                    reference.get(index * KWS_SLICE + frame).copied().unwrap_or(0);
++                            }
++                            feed.feed(&paired_block[..slice.len() * 2]);
++                        }
++                    } else {
++                        for slice in audio.chunks(KWS_SLICE) {
++                            feed.feed(slice);
++                        }
+                     }
+                     if let Some(peer) = kws_peer.as_ref().filter(|_| enhanced) {
+                         let peer_audio = if spatial_kws { &kws_reference } else { &kws_enhanced };
+diff --git a/crates/gateway/src/firmware/kws.rs b/crates/gateway/src/firmware/kws.rs
+index 6518f6a..44b4e87 100644
+--- a/crates/gateway/src/firmware/kws.rs
++++ b/crates/gateway/src/firmware/kws.rs
+@@ -519,7 +519,7 @@ pub fn spawn(
+     retreat: Option<RetreatSink>,
+ ) -> KwsFeed {
+     spawn_with_admission(
+-        dir, cpu, device, north, guard, level, retreat, None, None, None, false,
++        dir, cpu, device, north, guard, level, retreat, None, None, None, false, false,
+     )
+ }
+
+@@ -571,6 +571,7 @@ pub(super) fn spawn_with_admission(
+     lifecycle: Option<KwsLifecycleSink>,
+     bundle_floor: Option<(Option<String>, u64)>,
+     is_vpm_peer: bool,
++    paired_input: bool,
+ ) -> KwsFeed {
+     let (init_id, init_gen) =
+         reconcile_bundle_meta("", 0, load_bundle_meta(&dir), bundle_floor.as_ref());
+@@ -632,6 +633,7 @@ pub(super) fn spawn_with_admission(
+                 vad_state,
+                 bundle_floor,
+                 is_vpm_peer,
++                paired_input,
+             )
+         })
+         .expect("spawn kws supervisor");
+@@ -686,6 +688,7 @@ fn supervise(
+     vad_state: Arc<AtomicU8>,
+     bundle_floor: Option<(Option<String>, u64)>,
+     is_vpm_peer: bool,
++    paired_input: bool,
+ ) {
+     let mut attempt = 0usize;
+     let mut reported_off = false;
+@@ -780,6 +783,8 @@ fn supervise(
+         cmd.current_dir(&dir).env("KWS_CPU", cpu.to_string());
+         if is_vpm_peer {
+             cmd.env("LX04_KWS_VPM_PEER", "1");
++        } else if paired_input {
++            cmd.env("LX04_KWS_PAIRED_INPUT", "1");
+         }
+         if let Some((t, s)) = tuning {
+             cmd.env("KWS_THRESHOLD", format!("{t:.3}"))
+diff --git a/crates/gateway/src/firmware/mod.rs b/crates/gateway/src/firmware/mod.rs
+index cd45884..ffe2b40 100644
+--- a/crates/gateway/src/firmware/mod.rs
++++ b/crates/gateway/src/firmware/mod.rs
+@@ -536,6 +536,9 @@ pub trait Hardware: Send + Sync + 'static {
+     fn spatial_kws(&self) -> bool {
+         false
+     }
++    fn paired_kws(&self) -> bool {
++        false
++    }
+     fn dual_kws(&self) -> bool {
+         false
+     }
+diff --git a/crates/gateway/src/firmware/role.rs b/crates/gateway/src/firmware/role.rs
+index 9edee17..b4b70cd 100644
+--- a/crates/gateway/src/firmware/role.rs
++++ b/crates/gateway/src/firmware/role.rs
+@@ -1032,6 +1032,7 @@ impl Firmware {
+                     peer_lifecycle,
+                     journal_kws_floor.clone(),
+                     true,
++                    false,
+                 )
+             });
+             let feed = kws::spawn_with_admission(
+@@ -1046,6 +1047,7 @@ impl Firmware {
+                 Some(on_lifecycle),
+                 journal_kws_floor,
+                 false,
++                hw.paired_kws(),
+             );
+             fwlog!(
+                 "[kws] sidecar enabled: {} (cpu{})",

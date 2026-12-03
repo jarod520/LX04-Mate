@@ -13,7 +13,12 @@ elif [ -n "${LX04_SWITCH_KEYWORDS:-}" ]; then
     mv "$LX04_SWITCH_KEYWORDS.next" "$LX04_SWITCH_KEYWORDS"
     keywords=$LX04_SWITCH_KEYWORDS
 fi
-exec ./hm-kws \
+set --
+if [ "${LX04_KWS_PAIRED_INPUT:-0}" = 1 ]; then
+    export LX04_KWS_ASYNC_REVIEW=1
+    set -- --paired-input=1
+fi
+exec ./hm-kws "$@" \
     --tokens model/tokens.txt \
     --encoder model/encoder-epoch-13-avg-2-chunk-16-left-64.int8.onnx \
     --decoder model/decoder-epoch-13-avg-2-chunk-16-left-64.onnx \

@@ -24,6 +24,9 @@ if [ -f "$bundle/gateway-dual-kws" ] || [ -f "$bundle/soft-reference.f32" ]; the
     export KWS_L2_THRESHOLD=0.045 KWS_MAX_TOKEN_GAP_MS=420
     if [ -f "$bundle/soft-reference.f32" ]; then
         set -- "$@" --experimental-spatial-kws "$bundle/soft-reference.f32"
+        if [ "${LX04_SPATIAL_PAIRED_REVIEW:-0}" = 1 ]; then
+            set -- "$@" --experimental-spatial-paired-review
+        fi
     else
         set -- "$@" --experimental-dual-kws
     fi

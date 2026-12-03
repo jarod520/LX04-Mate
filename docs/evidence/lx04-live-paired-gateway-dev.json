@@ -1,0 +1,116 @@
+{
+  "date": "2026-12-03",
+  "device": "LX04 development .61",
+  "entry_point": "gateway-options.sh with LX04_SPATIAL_PAIRED_REVIEW=1",
+  "reference": "field-spatial-repo profile and worker",
+  "scope": "isolated local Core, live microphones, quiet room, no prompted speech",
+  "gateway_sha256": "6917e42a11d7dc624b24cc915bd03f8142d579104286c9f6f89def6e95a4a264",
+  "kws_sha256": "58e013d87cfd3ee9297d36fcdaa8b07cc402130a81a1980cb6aac02e22c468b0",
+  "primary_paired_mode_explicitly_logged": true,
+  "paired_mode_log_instances": 1,
+  "both_kws_ready": true,
+  "core_kws_running_samples": 14,
+  "sidecar_load_ms_in_ready_order": [
+    18114,
+    45717
+  ],
+  "sample_interval_s": 20,
+  "start_process_metrics": [
+    {
+      "pid": 9863,
+      "rss_kb": 45680,
+      "cpu_ticks": 2841
+    },
+    {
+      "pid": 9864,
+      "rss_kb": 55916,
+      "cpu_ticks": 2728
+    }
+  ],
+  "end_process_metrics": [
+    {
+      "pid": 9863,
+      "rss_kb": 43516,
+      "cpu_ticks": 3651
+    },
+    {
+      "pid": 9864,
+      "rss_kb": 55748,
+      "cpu_ticks": 3706
+    }
+  ],
+  "aaudio_checkpoints": [
+    {
+      "frames": 160000,
+      "xruns": 0
+    },
+    {
+      "frames": 320000,
+      "xruns": 0
+    },
+    {
+      "frames": 480000,
+      "xruns": 0
+    },
+    {
+      "frames": 640000,
+      "xruns": 0
+    },
+    {
+      "frames": 800000,
+      "xruns": 0
+    },
+    {
+      "frames": 960000,
+      "xruns": 0
+    },
+    {
+      "frames": 1120000,
+      "xruns": 0
+    }
+  ],
+  "vpm_checkpoints": [
+    {
+      "submitted": 160000,
+      "received": 158720,
+      "queued_frames": 1280
+    },
+    {
+      "submitted": 320000,
+      "received": 318720,
+      "queued_frames": 1280
+    },
+    {
+      "submitted": 480000,
+      "received": 478720,
+      "queued_frames": 1280
+    },
+    {
+      "submitted": 640000,
+      "received": 638720,
+      "queued_frames": 1280
+    },
+    {
+      "submitted": 800000,
+      "received": 798720,
+      "queued_frames": 1280
+    },
+    {
+      "submitted": 960000,
+      "received": 958720,
+      "queued_frames": 1280
+    }
+  ],
+  "primary_and_peer_feed_queue_drop_count": null,
+  "no_logged_keyword_candidates": true,
+  "before_and_after": {
+    "installed_release": "field-a",
+    "mate_running": false,
+    "boot_enabled": false,
+    "speaker_volume": 3,
+    "speaker_volume_max": 20,
+    "oem_vpm_pid": 408,
+    "xiaonexus_resident_pid": 453
+  },
+  "test_sidecars_remaining_after_cleanup": 0
+}
