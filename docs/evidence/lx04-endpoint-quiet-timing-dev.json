@@ -58,5 +58,52 @@
     "close_to_http_start_ms": 70,
     "response_headers_ms": 328,
     "cap_endpoint_quiet_audio_ms": null
+  },
+  "repository_build": {
+    "commit": "ec8a3c3",
+    "stripped_binary_sha256": "46f16da641a4a712a17ea6931eceb25e7c770a0891ef45abd0f4e12a2620194e",
+    "device_results": {
+      "endpoint": "silero",
+      "endpoint_frames": 347,
+      "clock_uncertainty_ms": 71.5,
+      "question_clip_indices": [
+        11,
+        12,
+        13
+      ],
+      "speech_end_to_close_ms": [
+        662,
+        2271,
+        747
+      ],
+      "close_reasons": [
+        "quiet",
+        "quiet",
+        "quiet"
+      ],
+      "endpoint_quiet_audio_ms": [
+        640,
+        640,
+        640
+      ],
+      "close_to_asr_ms": [
+        481,
+        480,
+        468
+      ],
+      "installed_state": [
+        "release=field-a",
+        "stopped",
+        "boot=disabled",
+        "408",
+        "453",
+        "- STREAM_MUSIC:",
+        "   Muted: false",
+        "   Min: 1",
+        "   Max: 20",
+        "   Current: 2 (speaker): 2, 4000000 (usb_headset): 2, 40000000 (default): 10",
+        "   Devices: speaker"
+      ]
+    }
   }
 }
