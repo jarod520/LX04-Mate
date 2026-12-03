@@ -1,0 +1,190 @@
+{
+  "date": "2026-12-03",
+  "device": "LX04 development .61",
+  "input_manifest": "lx04-kws-model-chunk-dev.json",
+  "scope": "Same instrumented ARMv7 probe without per-node tracing; one inference thread; four-path batched dual-stream spotter with async review; change only the encoder asset in both model instances; candidate first.",
+  "control_encoder_sha256": "408bbd740838c42d5bf6d1c5b80b3c88b616c7860b92d980328b5b068c76ae48",
+  "candidate_encoder_sha256": "a8b25abf18750e5ea371818660ea13138628a23f7211ee9057de456a1ddb393b",
+  "executable_sha256": "be81b1b1017224db7bcaf1b58c5cabfaae5cfe4619f257bcbb4232b18475fe1a",
+  "host_equivalence": {
+    "float_tensor_comparisons": 608,
+    "batch_sizes": [
+      1,
+      2
+    ],
+    "chunks_per_batch": 8,
+    "integer_states_exact": true,
+    "max_abs_error": {
+      "batch": 1,
+      "chunk": 1,
+      "output": "encoder_out",
+      "max_abs_error": 0.0,
+      "normalized_rmse": 0.0
+    },
+    "max_normalized_rmse": {
+      "batch": 1,
+      "chunk": 1,
+      "output": "encoder_out",
+      "max_abs_error": 0.0,
+      "normalized_rmse": 0.0
+    },
+    "encoder_out_max_abs_error": {
+      "batch": 1,
+      "chunk": 1,
+      "output": "encoder_out",
+      "max_abs_error": 0.0,
+      "normalized_rmse": 0.0
+    }
+  },
+  "candidate_frame_lane_and_result_match": true,
+  "replay": {
+    "control": {
+      "frames_per_track": 672000,
+      "input_ms": 44907,
+      "max_write_late_ms": 2304,
+      "hits": [
+        1,
+        2,
+        4,
+        5,
+        6,
+        8,
+        9,
+        10
+      ],
+      "outside_target_hits": 0,
+      "candidate_count": 16,
+      "dropped_reviews": 0,
+      "cpu_online_before": "0-2",
+      "cpu_online_after": "0-3",
+      "stages": [
+        {
+          "thread": "first_pass",
+          "stage": "encoder",
+          "calls": 130,
+          "wall_ns": 38520813535,
+          "thread_cpu_ns": 38014364547,
+          "errors": 0
+        },
+        {
+          "thread": "first_pass",
+          "stage": "decoder",
+          "calls": 1040,
+          "wall_ns": 2070053390,
+          "thread_cpu_ns": 2042342609,
+          "errors": 0
+        },
+        {
+          "thread": "first_pass",
+          "stage": "joiner",
+          "calls": 1040,
+          "wall_ns": 623819688,
+          "thread_cpu_ns": 612499774,
+          "errors": 0
+        },
+        {
+          "thread": "review",
+          "stage": "encoder",
+          "calls": 74,
+          "wall_ns": 12758394456,
+          "thread_cpu_ns": 12359423641,
+          "errors": 0
+        },
+        {
+          "thread": "review",
+          "stage": "decoder",
+          "calls": 592,
+          "wall_ns": 724065321,
+          "thread_cpu_ns": 699235075,
+          "errors": 0
+        },
+        {
+          "thread": "review",
+          "stage": "joiner",
+          "calls": 592,
+          "wall_ns": 244972699,
+          "thread_cpu_ns": 231239156,
+          "errors": 0
+        }
+      ]
+    },
+    "candidate": {
+      "frames_per_track": 672000,
+      "input_ms": 45283,
+      "max_write_late_ms": 2735,
+      "hits": [
+        1,
+        2,
+        4,
+        5,
+        6,
+        8,
+        9,
+        10
+      ],
+      "outside_target_hits": 0,
+      "candidate_count": 16,
+      "dropped_reviews": 0,
+      "cpu_online_before": "0-2",
+      "cpu_online_after": "0-2",
+      "stages": [
+        {
+          "thread": "first_pass",
+          "stage": "encoder",
+          "calls": 130,
+          "wall_ns": 38916108840,
+          "thread_cpu_ns": 38404375025,
+          "errors": 0
+        },
+        {
+          "thread": "first_pass",
+          "stage": "decoder",
+          "calls": 1040,
+          "wall_ns": 2092179288,
+          "thread_cpu_ns": 2063171856,
+          "errors": 0
+        },
+        {
+          "thread": "first_pass",
+          "stage": "joiner",
+          "calls": 1040,
+          "wall_ns": 630888408,
+          "thread_cpu_ns": 615798697,
+          "errors": 0
+        },
+        {
+          "thread": "review",
+          "stage": "encoder",
+          "calls": 74,
+          "wall_ns": 12909757305,
+          "thread_cpu_ns": 12430971886,
+          "errors": 0
+        },
+        {
+          "thread": "review",
+          "stage": "decoder",
+          "calls": 592,
+          "wall_ns": 734146854,
+          "thread_cpu_ns": 701349003,
+          "errors": 0
+        },
+        {
+          "thread": "review",
+          "stage": "joiner",
+          "calls": 592,
+          "wall_ns": 242968298,
+          "thread_cpu_ns": 231302380,
+          "errors": 0
+        }
+      ]
+    }
+  },
+  "before_and_after": {
+    "installed_release": "field-a",
+    "mate_running": false,
+    "boot_enabled": false,
+    "volume": 2,
+    "oem_vpm_pid": 408,
+    "xiaonexus_resident_pid": 453
+  }
+}
