@@ -4,7 +4,8 @@ param(
     [long]$AfterSequence,
     [long]$CoreEpoch,
     [ValidateRange(1,20)][int]$Trials,
-    [ValidateRange(15,90)][int]$WindowSeconds = 15
+    [ValidateRange(15,90)][int]$WindowSeconds = 15,
+    [switch]$ManualTrials
 )
 $ErrorActionPreference = 'Stop'
 if ($PSBoundParameters.ContainsKey('AfterSequence') -ne $PSBoundParameters.ContainsKey('CoreEpoch')) {
@@ -13,6 +14,7 @@ if ($PSBoundParameters.ContainsKey('AfterSequence') -ne $PSBoundParameters.Conta
 if ($Trials -and $PSBoundParameters.ContainsKey('AfterSequence')) {
     throw 'Use either Trials or a saved sequence and epoch'
 }
+if ($ManualTrials -and !$Trials) { throw 'ManualTrials requires Trials' }
 $kinds = 'mic_speech_started','mic_segment_closed','mic_transcript_source','mic_ignored_unwoken','keyword_source',
     'keyword_wake','keyword_ignored','asr_wake_admitted','kws_bare_wake_confirmed',
     'kws_suspect_wake_dropped','wake_ack','wake_ack_settled','wake_ack_after_keyword_window','play_finished'
@@ -109,6 +111,19 @@ try {
         }
         $result.trials = @(
             for ($trial = 1; $trial -le $Trials; $trial++) {
+                if ($ManualTrials) {
+                    $null = Read-Host "Trial $trial/$Trials - press Enter when the speaker is ready"
+                    $previous = $latest
+                    $events = @((Invoke-RestMethod "$base/voice/log" -TimeoutSec 8).events | Sort-Object seq)
+                    if (!$events.Count -or $events[-1].core_epoch -ne $previous.core_epoch -or $events[-1].seq -lt $previous.seq) {
+                        throw "Core restarted before trial $trial"
+                    }
+                    if ($previous.seq -notin $events.seq) { throw "Voice log lost events before trial $trial" }
+                    $latest = $events[-1]
+                    $betweenTrial = @(Select-WakeEvents $events $previous.seq | Where-Object {
+                        $_.kind -in 'keyword_wake','asr_wake_admitted'
+                    })
+                }
                 $baseline = $latest
                 $beforeTrial = @(Select-WakeEvents $events 0)
                 $observed = [Collections.Generic.List[object]]::new()
@@ -125,7 +140,7 @@ try {
                 } while ($timer.Elapsed.TotalSeconds -lt $WindowSeconds)
                 $local = @($observed | Where-Object kind -eq 'keyword_wake')
                 $completed = @(Select-CompletedCue ($beforeTrial + $observed.ToArray()) $baseline.seq)
-                [pscustomobject]@{
+                $trialReport = [ordered]@{
                     trial = $trial
                     prompt_utc = $promptAt.ToString('o')
                     window_ms = $timer.ElapsedMilliseconds
@@ -139,6 +154,14 @@ try {
                     cue_timings = $completed
                     events = $observed.ToArray()
                 }
+                if ($ManualTrials) {
+                    do {
+                        $heard = (Read-Host 'Did you hear Mate respond? y = heard, n = missed, u = unsure').Trim().ToLowerInvariant()
+                    } until ($heard -in 'y','n','u')
+                    $trialReport['heard'] = switch ($heard) { 'y' { $true }; 'n' { $false }; 'u' { $null } }
+                    $trialReport['between_trial_wakes'] = $betweenTrial
+                }
+                [pscustomobject]$trialReport
             }
         )
         $result.current_sequence = $latest.seq
