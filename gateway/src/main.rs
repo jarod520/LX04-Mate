@@ -51,6 +51,7 @@ struct Lx04 {
     dual_kws: bool,
     spatial_kws: bool,
     paired_kws: bool,
+    parallel_kws: bool,
     output: Mutex<Playback>,
 }
 
@@ -111,6 +112,9 @@ impl Hardware for Lx04 {
         self.spatial_kws
     }
 
+    fn parallel_kws(&self) -> bool {
+        self.parallel_kws
+    }
     fn paired_kws(&self) -> bool {
         self.paired_kws
     }
@@ -302,7 +306,7 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     }
     let core_port: u16 = args
         .next()
-        .ok_or("usage: lx04-mate-gateway CORE_PORT STATE_DIR [KWS_DIR] [--experimental-playback-gain] [--experimental-barge-in] [--experimental-vpm WORKER] [--experimental-dual-kws | --experimental-spatial-kws PROFILE] [--experimental-spatial-paired-review] [--aec | --aec-measure [--aec-measure-secs SECONDS]] | --audio-smoke")?
+        .ok_or("usage: lx04-mate-gateway CORE_PORT STATE_DIR [KWS_DIR] [--experimental-playback-gain] [--experimental-barge-in] [--experimental-vpm WORKER] [--experimental-dual-kws | --experimental-spatial-kws PROFILE] [--experimental-spatial-paired-review | --spatial-parallel-kws] [--aec | --aec-measure [--aec-measure-secs SECONDS]] | --audio-smoke")?
         .parse()?;
     let state_dir = args.next().ok_or("missing STATE_DIR")?.into();
     let mut kws_dir = None;
@@ -315,6 +319,7 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let mut dual_kws = false;
     let mut spatial_profile = None;
     let mut paired_kws = false;
+    let mut parallel_kws = false;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--experimental-playback-gain" if !experimental_playback_gain => {
@@ -330,7 +335,8 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             "--experimental-spatial-kws" if spatial_profile.is_none() => {
                 spatial_profile = Some(PathBuf::from(args.next().ok_or("missing spatial profile path")?));
             }
-            "--experimental-spatial-paired-review" if !paired_kws => paired_kws = true,
+            "--experimental-spatial-paired-review" if !paired_kws && !parallel_kws => paired_kws = true,
+            "--spatial-parallel-kws" if !parallel_kws && !paired_kws => parallel_kws = true,
             "--aec" if !aec => aec = true,
             "--aec-measure" if !aec => {
                 aec = true;
@@ -362,8 +368,8 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         return Err("choose one dual wake input mode".into());
     }
     let spatial_kws = spatial_profile.is_some();
-    if paired_kws && !spatial_kws {
-        return Err("--experimental-spatial-paired-review requires --experimental-spatial-kws".into());
+    if (paired_kws || parallel_kws) && !spatial_kws {
+        return Err("Paired KWS requires --experimental-spatial-kws".into());
     }
     let dual_kws = dual_kws || spatial_kws;
     let mut cfg = FirmwareConfig {
@@ -402,7 +408,8 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let hardware = Lx04 {
         dual_kws,
         spatial_kws,
-        paired_kws,
+        paired_kws: paired_kws || parallel_kws,
+        parallel_kws,
         ..Lx04::default()
     };
     if let Some(path) = vpm_worker {

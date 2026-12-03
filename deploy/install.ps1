@@ -43,6 +43,9 @@ if (!$OtaOnly) {
         . "$PSScriptRoot/web-assets.ps1"
         Assert-MateWebAssets $WebDist
     }
+    if ((Test-Path -LiteralPath "$KwsDir/parallel-first-pass" -PathType Leaf) -and !$ExperimentalSpatialProfile) {
+        throw 'Parallel KWS requires ExperimentalSpatialProfile'
+    }
     if ($ExperimentalSpatialProfile) {
         if ($ExperimentalDualKws -or !$ExperimentalVpmWorker -or !$ExperimentalAecGain) {
             throw 'ExperimentalSpatialProfile requires ExperimentalVpmWorker and ExperimentalAecGain and cannot be combined with ExperimentalDualKws'

@@ -32,6 +32,10 @@ if ($dual -and $dual.PSIsContainer) { throw 'gateway-dual-kws must be a file' }
 if ($spatial -and ($spatial.PSIsContainer -or $spatial.Length -ne 2064)) {
     throw 'soft-reference.f32 must be a 2064-byte file'
 }
+$parallel = Get-Item -LiteralPath (Join-Path $Bundle 'kws/parallel-first-pass') -ErrorAction SilentlyContinue
+if ($parallel -and ($parallel.PSIsContainer -or !$spatial)) {
+    throw 'Parallel KWS requires a marker file and soft-reference.f32'
+}
 if ($dual -or $spatial) {
     foreach ($dependency in 'gateway-aec-gain', 'lx04-vpm-worker') {
         $file = Get-Item -LiteralPath (Join-Path $Bundle $dependency) -ErrorAction SilentlyContinue

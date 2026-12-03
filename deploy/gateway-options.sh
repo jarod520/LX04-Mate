@@ -16,6 +16,10 @@ fi
 if [ -x "$bundle/lx04-vpm-worker" ]; then
     set -- "$@" --experimental-vpm "$bundle/lx04-vpm-worker"
 fi
+if [ -f "$bundle/kws/parallel-first-pass" ] && [ ! -f "$bundle/soft-reference.f32" ]; then
+    printf '%s\n' 'Parallel KWS requires the LX04 spatial profile' >&2
+    exit 1
+fi
 if [ -f "$bundle/gateway-dual-kws" ] || [ -f "$bundle/soft-reference.f32" ]; then
     if [ ! -x "$bundle/lx04-vpm-worker" ] || [ ! -f "$bundle/gateway-aec-gain" ]; then
         printf '%s\n' 'Dual KWS requires the LX04 VPM worker and AEC gain' >&2
@@ -24,7 +28,9 @@ if [ -f "$bundle/gateway-dual-kws" ] || [ -f "$bundle/soft-reference.f32" ]; the
     export KWS_L2_THRESHOLD=0.045 KWS_MAX_TOKEN_GAP_MS=420
     if [ -f "$bundle/soft-reference.f32" ]; then
         set -- "$@" --experimental-spatial-kws "$bundle/soft-reference.f32"
-        if [ "${LX04_SPATIAL_PAIRED_REVIEW:-0}" = 1 ]; then
+        if [ -f "$bundle/kws/parallel-first-pass" ]; then
+            set -- "$@" --spatial-parallel-kws
+        elif [ "${LX04_SPATIAL_PAIRED_REVIEW:-0}" = 1 ]; then
             set -- "$@" --experimental-spatial-paired-review
         fi
     else

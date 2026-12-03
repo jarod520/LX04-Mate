@@ -16,6 +16,9 @@ fi
 set --
 if [ "${LX04_KWS_PAIRED_INPUT:-0}" = 1 ]; then
     export LX04_KWS_ASYNC_REVIEW=1
+    if [ -f parallel-first-pass ]; then
+        export LX04_KWS_TEST_TWO_STREAMS=parallel
+    fi
     set -- --paired-input=1
 fi
 exec ./hm-kws "$@" \

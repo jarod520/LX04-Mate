@@ -93,10 +93,11 @@ try {
         $selected = (Invoke-Lx04Adb shell "$ctl status") -contains "release=$Release"
         throw $activationFailure
     }
-    $dualKws = (Invoke-Lx04Adb shell "if [ -f /data/adb/lx04-mate/releases/$Release/gateway-dual-kws ] || [ -f /data/adb/lx04-mate/releases/$Release/soft-reference.f32 ]; then echo dual; fi") -eq 'dual'
+    $kwsLayout = (Invoke-Lx04Adb shell "if [ -f /data/adb/lx04-mate/releases/$Release/kws/parallel-first-pass ]; then echo parallel; elif [ -f /data/adb/lx04-mate/releases/$Release/gateway-dual-kws ] || [ -f /data/adb/lx04-mate/releases/$Release/soft-reference.f32 ]; then echo dual; fi")
+    $dualKws = $kwsLayout -eq 'dual'
     Invoke-Lx04Adb shell "$ctl start"
     $ready = $false
-    $readyAttempts = if ($dualKws) { 65 } else { 45 }
+    $readyAttempts = if ($kwsLayout -in 'dual','parallel') { 65 } else { 45 }
     for ($attempt = 0; $attempt -lt $readyAttempts; $attempt++) {
         try {
             $mode = Invoke-RestMethod "$base/mode" -TimeoutSec 2

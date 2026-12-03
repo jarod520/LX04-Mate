@@ -1,0 +1,85 @@
+{
+  "date": "2026-12-03",
+  "device": "LX04 development .61",
+  "scope": "Repository gateway wrapper and KWS launcher with one child, production capture path and isolated Core. Quiet, no keyword or speaker playback in the test.",
+  "gateway_sha256": "68b731230183a0bd3a54bde2b38b3ecdf065586c80ac1fd2efc9bc7aa988ed0f",
+  "kws_sha256": "2ec402410c5a1025b9ef07b129f9af1719738e57f70b1f049f76841ab0368625",
+  "initial_ready_ms": 35056,
+  "initial_kws_pid": 14390,
+  "reloaded_kws_pid": 14645,
+  "reload": {
+    "http_status": 200,
+    "elapsed_ms": 37452,
+    "state": "active",
+    "loaded_hash": "c9ead8f803b2ccb2",
+    "load_ms": 35442,
+    "threshold": 0.25,
+    "score": 3.0,
+    "keywords": 7,
+    "local_exit_words": 3,
+    "generation": 1
+  },
+  "after_reload": {
+    "kws_state": "running",
+    "silero_frames": 3072,
+    "primary_drop_counts": [
+      3387,
+      3387,
+      3387
+    ],
+    "new_drops_per_10_s_window": [
+      0,
+      0
+    ],
+    "input_capture": [
+      {
+        "frames": 160000,
+        "xruns": 0
+      },
+      {
+        "frames": 320000,
+        "xruns": 0
+      },
+      {
+        "frames": 480000,
+        "xruns": 0
+      },
+      {
+        "frames": 640000,
+        "xruns": 0
+      },
+      {
+        "frames": 800000,
+        "xruns": 0
+      },
+      {
+        "frames": 960000,
+        "xruns": 0
+      },
+      {
+        "frames": 1120000,
+        "xruns": 0
+      },
+      {
+        "frames": 1280000,
+        "xruns": 0
+      },
+      {
+        "frames": 1440000,
+        "xruns": 0
+      },
+      {
+        "frames": 1600000,
+        "xruns": 0
+      }
+    ]
+  },
+  "before_and_after": {
+    "installed_release": "field-a",
+    "mate_running": false,
+    "boot_enabled": false,
+    "volume": 2,
+    "oem_vpm_pid": 408,
+    "xiaonexus_resident_pid": 453
+  }
+}

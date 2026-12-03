@@ -2,7 +2,8 @@ param(
     [Parameter(Mandatory)][string]$NdkPath,
     [Parameter(Mandatory)][string]$SherpaArchive,
     [Parameter(Mandatory)][string]$ModelArchive,
-    [switch]$ExperimentalPairedInput
+    [switch]$ExperimentalPairedInput,
+    [switch]$ParallelFirstPass
 )
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path -LiteralPath "$PSScriptRoot/../..").Path
@@ -35,9 +36,16 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'LX04 asynchronous keyword review patch does not apply' }
     & git -C $repo apply --no-index --ignore-space-change "--directory=$relativeOut" "$PSScriptRoot/lx04-contrast.patch"
     if ($LASTEXITCODE -ne 0) { throw 'LX04 competing keyword patch does not apply' }
-    if ($ExperimentalPairedInput) {
+    if ($ExperimentalPairedInput -or $ParallelFirstPass) {
         & git -C $repo apply --no-index --ignore-space-change "--directory=$relativeOut" "$PSScriptRoot/lx04-paired-input.patch"
         if ($LASTEXITCODE -ne 0) { throw 'LX04 paired keyword input patch does not apply' }
+    }
+    if ($ParallelFirstPass) {
+        foreach ($patch in 'kws-live-stage-timings.patch', 'kws-two-stream-batch.patch', 'kws-two-stream-parallel.patch') {
+            & git -C $repo apply --no-index --ignore-space-change "--directory=$relativeOut" "$PSScriptRoot/../audio-probe/$patch"
+            if ($LASTEXITCODE -ne 0) { throw "LX04 parallel keyword decoder patch failed: $patch" }
+        }
+        New-Item -ItemType File -Path "$out/parallel-first-pass" | Out-Null
     }
     & $clang -O2 -Wall -Wextra -Werror -pthread '-I' (Split-Path -Parent $driver) $stagedDriver "-L$out" -lsherpa-onnx-c-api -o "$out/hm-kws"
     if ($LASTEXITCODE -ne 0) { throw 'Keyword spotter build failed' }

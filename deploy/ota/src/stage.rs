@@ -128,6 +128,11 @@ fn unpack(file: File, destination: &Path) -> Result<(), String> {
     if spatial.as_ref().is_some_and(|m| m.len() != 2064) {
         return Err("soft-reference.f32 must be a 2064-byte file".into());
     }
+    if let Ok(marker) = fs::metadata(destination.join("kws/parallel-first-pass")) {
+        if !marker.is_file() || spatial.is_none() {
+            return Err("parallel KWS requires a marker file and soft-reference.f32".into());
+        }
+    }
     if dual || spatial.is_some() {
         for name in ["gateway-aec-gain", "lx04-vpm-worker"] {
             if !fs::metadata(destination.join(name)).is_ok_and(|m| m.is_file() && m.len() > 0) {
@@ -236,6 +241,15 @@ mod tests {
                 Some("dual KWS requires release file: gateway-aec-gain"),
             ),
             ("spatial", true, false, true, Some(profile.as_slice()), None),
+            ("parallel", true, false, true, Some(profile.as_slice()), None),
+            (
+                "parallel_no_spatial",
+                true,
+                false,
+                true,
+                None,
+                Some("parallel KWS requires a marker file and soft-reference.f32"),
+            ),
             (
                 "spatial_no_worker",
                 false,
@@ -280,6 +294,7 @@ mod tests {
                 dual.then_some(("gateway-dual-kws", b"".as_slice())),
                 aec.then_some(("gateway-aec-gain", b"32\n".as_slice())),
                 spatial.map(|data| ("soft-reference.f32", data)),
+                label.starts_with("parallel").then_some(("kws/parallel-first-pass", b"".as_slice())),
             ];
             for (name, content) in entries
                 .chain(worker_entry)

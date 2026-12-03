@@ -158,7 +158,9 @@ recover_ota() {
 
 wait_for_ota_health() {
     local bundle=$1 attempt=0 ready=0 limit=35 kws_ready='[kws] sidecar ready'
-    if [ -f "$bundle/gateway-dual-kws" ] || [ -f "$bundle/soft-reference.f32" ]; then
+    if [ -f "$bundle/kws/parallel-first-pass" ]; then
+        limit=65
+    elif [ -f "$bundle/gateway-dual-kws" ] || [ -f "$bundle/soft-reference.f32" ]; then
         limit=65
         kws_ready='[kws-dual] both sidecars ready'
     fi

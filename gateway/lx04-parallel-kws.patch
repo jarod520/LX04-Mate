@@ -1,0 +1,137 @@
+diff --git a/crates/gateway/src/firmware/capture.rs b/crates/gateway/src/firmware/capture.rs
+index fb0d3b4..eac19fd 100644
+--- a/crates/gateway/src/firmware/capture.rs
++++ b/crates/gateway/src/firmware/capture.rs
+@@ -699,17 +699,21 @@ pub(super) fn capture_thread(
+         );
+         if paired_kws && now_mono.saturating_sub(paired_status_at_ms) >= 10_000 {
+             paired_status_at_ms = now_mono;
+-            if let (Some(primary), Some(peer)) = (&kws_feed, &kws_peer) {
++            if let Some(primary) = &kws_feed {
+                 let counts = |feed: &kws::KwsFeed| {
+                     let status = feed.status();
+                     let status = status.lock().unwrap_or_else(|e| e.into_inner());
+                     (status.state.clone(), status.dropped_blocks)
+                 };
+                 let (primary_state, primary_dropped) = counts(primary);
+-                let (peer_state, peer_dropped) = counts(peer);
+-                fwlog!(
+-                    "[kws-paired] primary_state={primary_state} primary_dropped_blocks={primary_dropped} peer_state={peer_state} peer_dropped_blocks={peer_dropped}"
+-                );
++                if let Some(peer) = &kws_peer {
++                    let (peer_state, peer_dropped) = counts(peer);
++                    fwlog!(
++                        "[kws-paired] primary_state={primary_state} primary_dropped_blocks={primary_dropped} peer_state={peer_state} peer_dropped_blocks={peer_dropped}"
++                    );
++                } else {
++                    fwlog!("[kws-paired] primary_state={primary_state} primary_dropped_blocks={primary_dropped}");
++                }
+             }
+         }
+         if let Some(frame) = eval_out.echo_health_frame {
+diff --git a/crates/gateway/src/firmware/mod.rs b/crates/gateway/src/firmware/mod.rs
+index ffe2b40..8e79663 100644
+--- a/crates/gateway/src/firmware/mod.rs
++++ b/crates/gateway/src/firmware/mod.rs
+@@ -536,6 +536,9 @@ pub trait Hardware: Send + Sync + 'static {
+     fn spatial_kws(&self) -> bool {
+         false
+     }
++    fn parallel_kws(&self) -> bool {
++        false
++    }
+     fn paired_kws(&self) -> bool {
+         false
+     }
+diff --git a/crates/gateway/src/firmware/role.rs b/crates/gateway/src/firmware/role.rs
+index b4b70cd..1a32d73 100644
+--- a/crates/gateway/src/firmware/role.rs
++++ b/crates/gateway/src/firmware/role.rs
+@@ -998,13 +998,14 @@ impl Firmware {
+             };
+             // The two sidecars share a vocabulary directory and restart together.
+             // Keep the primary as the authority for status, VAD and local exits.
+-            let (on_lifecycle, peer_lifecycle) = if hw.dual_kws() {
++            let split_sidecars = hw.dual_kws() && !hw.parallel_kws();
++            let (on_lifecycle, peer_lifecycle) = if split_sidecars {
+                 let (primary, peer) = dual_kws_lifecycle(on_lifecycle);
+                 (primary, Some(peer))
+             } else {
+                 (on_lifecycle, None)
+             };
+-            let (north, peer_north) = if hw.dual_kws() {
++            let (north, peer_north) = if split_sidecars {
+                 let recent = Arc::new(Mutex::new([None, None]));
+                 let (primary_source, peer_source) = if hw.spatial_kws() {
+                     ("vpm", "spatial")
+diff --git a/crates/gateway/src/firmware/kws.rs b/crates/gateway/src/firmware/kws.rs
+index 44b4e87..1c2b9ce 100644
+--- a/crates/gateway/src/firmware/kws.rs
++++ b/crates/gateway/src/firmware/kws.rs
+@@ -416,6 +416,7 @@ pub struct KeywordMeta {
+     pub wake_dur_ms: Option<u64>,
+     pub max_gap_ms: Option<u64>,
+     pub l2_passed: Option<bool>,
++    pub lane: Option<u64>,
+ }
+
+ /// One parsed stdout event from the driver (JSON lines, see kws/driver.c).
+@@ -478,6 +479,7 @@ pub fn parse_event_line(line: &str) -> DriverEvent {
+                 wake_dur_ms: v["wake_dur_ms"].as_u64(),
+                 max_gap_ms: v["max_gap_ms"].as_u64(),
+                 l2_passed: v["l2_passed"].as_bool(),
++                lane: v["lane"].as_u64(),
+             },
+         },
+         "vad" => match v["speech"].as_bool() {
+@@ -1040,6 +1042,7 @@ fn read_events(
+     saw_ready: &std::sync::atomic::AtomicBool,
+ ) {
+     let reader = BufReader::new(stdout);
++    let mut previous_lane_hits: [Option<(String, u64)>; 2] = [None, None];
+     for line in reader.lines() {
+         let Ok(line) = line else { return };
+         match parse_event_line(&line) {
+@@ -1096,6 +1099,22 @@ fn read_events(
+                 // half-duplex link), and the guard cannot know whether the
+                 // phrase came from our answer's text or from a person.
+                 let suspected = guard.as_ref().map(|g| g()).unwrap_or(false);
++                if let Some(lane) = meta.lane.filter(|&lane| lane <= 1).map(|lane| lane as usize) {
++                    let verified = meta.tier.as_deref() == Some("real") && meta.l2_passed == Some(true);
++                    let stock_switch = keyword.trim() == "切换小爱";
++                    if lane == 1 && (!verified || suspected || stock_switch || exit_words.contains(keyword.trim())) {
++                        continue;
++                    }
++                    if verified && !suspected {
++                        if previous_lane_hits[1 - lane].as_ref().is_some_and(|(word, time)| {
++                            word == &keyword && fed_ms.abs_diff(*time) <= 750
++                        }) {
++                            fwlog!("[kws-paired] duplicate ignored lane={lane}");
++                            continue;
++                        }
++                        previous_lane_hits[lane] = Some((keyword.clone(), fed_ms));
++                    }
++                }
+                 if keyword.trim() == "切换小爱"
+                     && std::env::var_os("LX04_SWITCH_KEYWORDS").is_some()
+                 {
+diff --git a/crates/gateway/src/firmware/kws_tests.rs b/crates/gateway/src/firmware/kws_tests.rs
+index aa33ef6..77ffb92 100644
+--- a/crates/gateway/src/firmware/kws_tests.rs
++++ b/crates/gateway/src/firmware/kws_tests.rs
+@@ -55,6 +55,7 @@ fn parses_ready_and_keyword_lines() {
+                 wake_dur_ms: Some(720),
+                 max_gap_ms: Some(160),
+                 l2_passed: Some(true),
++                lane: None,
+             },
+         }
+     );
+@@ -176,6 +177,7 @@ fn keyword_frame_carries_the_fact_and_counts() {
+         wake_dur_ms: Some(180),
+         max_gap_ms: Some(420),
+         l2_passed: Some(false),
++        lane: None,
+     };
+     let frame = north_keyword(
+         "dot2-d",
