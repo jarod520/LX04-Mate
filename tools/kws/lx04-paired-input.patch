@@ -1,0 +1,219 @@
+diff --git a/driver.c b/driver.c
+index 185b1de..96eab69 100644
+--- a/driver.c
++++ b/driver.c
+@@ -55,28 +55,30 @@
+ #define MAX_KEYWORDS 64
+
+ static float g_ring[RING_SAMPLES];
++static float g_reference_ring[RING_SAMPLES];
+ static size_t g_ring_pos = 0;
+ static uint64_t g_ring_total = 0;
+ static float g_l2_buf[RING_SAMPLES + L2_TAIL_PAD_SAMPLES];
+
+-static void ring_push(const float *samples, size_t n) {
++static void ring_push(const float *samples, const int16_t *paired, size_t n) {
+   for (size_t i = 0; i < n; i++) {
+     g_ring[g_ring_pos] = samples[i];
++    if (paired) g_reference_ring[g_ring_pos] = (float)paired[2 * i + 1] / 32768.0f;
+     g_ring_pos = (g_ring_pos + 1) % RING_SAMPLES;
+   }
+   g_ring_total += n;
+ }
+
+-static size_t ring_copy_tail(float *dst, size_t want) {
++static size_t ring_copy_tail(const float *ring, float *dst, size_t want) {
+   uint64_t avail = g_ring_total < RING_SAMPLES ? g_ring_total : RING_SAMPLES;
+   size_t n = want < (size_t)avail ? want : (size_t)avail;
+   size_t start = (g_ring_pos + RING_SAMPLES - n) % RING_SAMPLES;
+   if (start + n <= RING_SAMPLES) {
+-    memcpy(dst, g_ring + start, n * sizeof(float));
++    memcpy(dst, ring + start, n * sizeof(float));
+   } else {
+     size_t first = RING_SAMPLES - start;
+-    memcpy(dst, g_ring + start, first * sizeof(float));
+-    memcpy(dst + first, g_ring, (n - first) * sizeof(float));
++    memcpy(dst, ring + start, first * sizeof(float));
++    memcpy(dst + first, ring, (n - first) * sizeof(float));
+   }
+   return n;
+ }
+@@ -203,7 +205,7 @@ static int run_l2_slice_verify(const SherpaOnnxKeywordSpotter *spotter,
+     got = snapshot_count < want_samples ? snapshot_count : want_samples;
+     memcpy(g_l2_buf, snapshot + snapshot_count - got, got * sizeof(float));
+   } else {
+-    got = ring_copy_tail(g_l2_buf, want_samples);
++    got = ring_copy_tail(g_ring, g_l2_buf, want_samples);
+   }
+   memset(g_l2_buf + got, 0, L2_TAIL_PAD_SAMPLES * sizeof(float));
+
+@@ -217,6 +219,7 @@ static int run_l2_slice_verify(const SherpaOnnxKeywordSpotter *spotter,
+     if (contrast && lr && lr->keyword && strcmp(lr->keyword, "__lx04_contrast__") == 0) {
+       fprintf(stderr, "[kws] competing word rejected candidate %s\n", kw->label);
+       SherpaOnnxDestroyKeywordResult(lr);
++      matched = -1;
+       break;
+     }
+     if (lr && lr->keyword && strcmp(lr->keyword, kw->label) == 0) {
+@@ -410,6 +413,7 @@ struct ReviewJob {
+   double last_token, duration, max_gap;
+   size_t count;
+   float audio[RING_SAMPLES];
++  float reference[RING_SAMPLES];
+ };
+
+ struct ReviewQueue {
+@@ -417,7 +421,7 @@ struct ReviewQueue {
+   pthread_cond_t wake;
+   pthread_t thread;
+   unsigned head, count;
+-  int closed;
++  int closed, paired;
+   atomic_bool cancel;
+   uint64_t dropped;
+   const struct Args *args;
+@@ -430,7 +434,7 @@ static void verify_and_report(const SherpaOnnxKeywordSpotter *spotter,
+                               const struct Args *args, const struct KwEntry *kw,
+                               const char *keyword, uint64_t fed, uint64_t last_feed_ms,
+                               double last_ts, double wake_dur_ms, double max_gap_ms,
+-                              const float *snapshot, size_t snapshot_count,
++                              const float *snapshot, const float *reference, size_t snapshot_count,
+                               const atomic_bool *cancel, uint64_t *detections) {
+   unsigned long long wake_dur_u64 = (unsigned long long)(wake_dur_ms + 0.5);
+   unsigned long long max_gap_u64 = (unsigned long long)(max_gap_ms + 0.5);
+@@ -445,9 +449,17 @@ static void verify_and_report(const SherpaOnnxKeywordSpotter *spotter,
+                  max_gap_ms <= (double)args->max_token_gap_ms;
+     if (spotter && dur_ok) {
+       uint64_t l2_t0 = monotonic_ms();
+-      l2_passed = run_l2_slice_verify(spotter, kw, args->l2_score,
+-                                      args->l2_threshold, wake_dur_ms,
+-                                      snapshot, snapshot_count, cancel);
++      int verified = run_l2_slice_verify(spotter, kw, args->l2_score,
++                                         args->l2_threshold, wake_dur_ms,
++                                         snapshot, snapshot_count, cancel);
++      if (verified == 0 && reference && !atomic_load(cancel)) {
++        verified = run_l2_slice_verify(spotter, kw, args->l2_score,
++                                       args->l2_threshold, wake_dur_ms,
++                                       reference, snapshot_count, cancel);
++        fprintf(stderr, "[kws] paired fallback sample=%llu result=%s\n",
++                (unsigned long long)fed, verified > 0 ? "pass" : "fail");
++      }
++      l2_passed = verified > 0;
+       l2_ms = monotonic_ms() - l2_t0;
+       tier = (dur_ok && l2_passed) ? "real" : "suspect";
+     } else {
+@@ -505,7 +517,8 @@ static void *review_candidates(void *opaque) {
+     pthread_mutex_unlock(&queue->lock);
+     verify_and_report(queue->spotter, queue->args, job->keyword, job->keyword->label,
+                       job->fed, job->input_ms, job->last_token, job->duration, job->max_gap,
+-                      job->audio, job->count, &queue->cancel, queue->detections);
++                      job->audio, queue->paired ? job->reference : NULL, job->count,
++                      &queue->cancel, queue->detections);
+     pthread_mutex_lock(&queue->lock);
+     queue->head = (queue->head + 1) % REVIEW_CAPACITY;
+     queue->count--;
+@@ -529,7 +542,8 @@ static void submit_review(struct ReviewQueue *queue, const struct KwEntry *keywo
+     job->last_token = last_token;
+     job->duration = duration;
+     job->max_gap = max_gap;
+-    job->count = ring_copy_tail(job->audio, RING_SAMPLES);
++    job->count = ring_copy_tail(g_ring, job->audio, RING_SAMPLES);
++    if (queue->paired) ring_copy_tail(g_reference_ring, job->reference, job->count);
+     queue->count++;
+     pthread_cond_signal(&queue->wake);
+   }
+@@ -629,12 +643,21 @@ int main(int argc, char **argv) {
+
+   const char *async_flag = getenv("LX04_KWS_ASYNC_REVIEW");
+   const int async = l2_enabled && async_flag && strcmp(async_flag, "1") == 0;
++  const char *paired_flag = getenv("LX04_KWS_PAIRED_INPUT");
++  const int paired = paired_flag && strcmp(paired_flag, "1") == 0;
++  if (paired && !async) {
++    fprintf(stderr, "[kws] paired input requires asynchronous verification\n");
++    SherpaOnnxDestroyOnlineStream(stream);
++    SherpaOnnxDestroyKeywordSpotter(spotter);
++    return 2;
++  }
+   uint64_t detections = 0;
+   static struct ReviewQueue review = {
+     .lock = PTHREAD_MUTEX_INITIALIZER, .wake = PTHREAD_COND_INITIALIZER,
+   };
+   if (async) {
+     review.args = &args;
++    review.paired = paired;
+     review.detections = &detections;
+     review.spotter = SherpaOnnxCreateKeywordSpotter(&config);
+     if (!review.spotter || pthread_create(&review.thread, NULL, review_candidates, &review) != 0) {
+@@ -691,7 +714,10 @@ int main(int argc, char **argv) {
+           args.l2_threshold, args.l2_score,
+           vad ? "on" : "off", args.vad_gain);
+
+-  int16_t block[BLOCK_SAMPLES];
++  int16_t block[BLOCK_SAMPLES * 2];
++  const size_t frame_bytes = (paired ? 2 : 1) * sizeof(block[0]);
++  const size_t block_bytes = BLOCK_SAMPLES * frame_bytes;
++  int input_error = 0;
+   float samples[BLOCK_SAMPLES];
+   float vad_samples[BLOCK_SAMPLES];
+   uint64_t fed = 0;
+@@ -725,7 +751,7 @@ int main(int argc, char **argv) {
+     // spotter. The stop is checked on every slice, including the return from
+     // a signal-interrupted poll.
+     size_t got = 0;
+-    while (got < sizeof(block)) {
++    while (got < block_bytes) {
+       if (g_stop) break;
+       int ready = wait_stdin(STOP_POLL_MS);
+       if (ready == 0) continue;  // no audio in this window: re-check the stop flag
+@@ -733,7 +759,7 @@ int main(int argc, char **argv) {
+         fprintf(stderr, "[kws] stdin poll failed: %s\n", strerror(errno));
+         break;
+       }
+-      ssize_t n = read(STDIN_FILENO, (char *)block + got, sizeof(block) - got);
++      ssize_t n = read(STDIN_FILENO, (char *)block + got, block_bytes - got);
+       if (n < 0) {
+         if (errno == EINTR) continue;  // a signal: the top of the loop decides
+         fprintf(stderr, "[kws] stdin read failed: %s\n", strerror(errno));
+@@ -743,9 +769,14 @@ int main(int argc, char **argv) {
+       got += (size_t)n;
+     }
+     if (g_stop || got == 0) break;
+-    size_t nsamp = got / sizeof(int16_t);
+-    for (size_t i = 0; i < nsamp; i++) samples[i] = (float)block[i] / 32768.0f;
+-    ring_push(samples, nsamp);
++    if (paired && got % frame_bytes != 0) {
++      fprintf(stderr, "[kws] truncated paired PCM frame\n");
++      input_error = 1;
++      break;
++    }
++    size_t nsamp = got / frame_bytes;
++    for (size_t i = 0; i < nsamp; i++) samples[i] = (float)block[paired ? 2 * i : i] / 32768.0f;
++    ring_push(samples, paired ? block : NULL, nsamp);
+     if (vad) {
+       for (size_t i = 0; i < nsamp; i++) {
+         float x = samples[i] * args.vad_gain;
+@@ -805,7 +836,7 @@ int main(int argc, char **argv) {
+         } else {
+           verify_and_report(l2_enabled ? spotter : NULL, &args, kw, r->keyword,
+                             fed, last_feed_ms, last_ts, wake_dur_ms, max_gap_ms,
+-                            NULL, 0, NULL, &detections);
++                            NULL, NULL, 0, NULL, &detections);
+         }
+         // Reset so the same phrase can trigger again; the stream keeps its
+         // feature pipeline, the decoder state restarts.
+@@ -819,7 +850,7 @@ int main(int argc, char **argv) {
+   if (async) {
+     pthread_mutex_lock(&review.lock);
+     review.closed = 1;
+-    atomic_store(&review.cancel, g_stop != 0);
++    atomic_store(&review.cancel, g_stop != 0 || input_error);
+     pthread_cond_signal(&review.wake);
+     pthread_mutex_unlock(&review.lock);
+     pthread_join(review.thread, NULL);
+@@ -834,5 +865,5 @@ int main(int argc, char **argv) {
+   if (vad) SherpaOnnxDestroyVoiceActivityDetector(vad);
+   SherpaOnnxDestroyOnlineStream(stream);
+   SherpaOnnxDestroyKeywordSpotter(spotter);
+-  return 0;
++  return input_error ? 2 : 0;
+ }

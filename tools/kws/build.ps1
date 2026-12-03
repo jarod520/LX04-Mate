@@ -1,7 +1,8 @@
 param(
     [Parameter(Mandatory)][string]$NdkPath,
     [Parameter(Mandatory)][string]$SherpaArchive,
-    [Parameter(Mandatory)][string]$ModelArchive
+    [Parameter(Mandatory)][string]$ModelArchive,
+    [switch]$ExperimentalPairedInput
 )
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path -LiteralPath "$PSScriptRoot/../..").Path
@@ -34,6 +35,10 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'LX04 asynchronous keyword review patch does not apply' }
     & git -C $repo apply --no-index --ignore-space-change "--directory=$relativeOut" "$PSScriptRoot/lx04-contrast.patch"
     if ($LASTEXITCODE -ne 0) { throw 'LX04 competing keyword patch does not apply' }
+    if ($ExperimentalPairedInput) {
+        & git -C $repo apply --no-index --ignore-space-change "--directory=$relativeOut" "$PSScriptRoot/lx04-paired-input.patch"
+        if ($LASTEXITCODE -ne 0) { throw 'LX04 paired keyword input patch does not apply' }
+    }
     & $clang -O2 -Wall -Wextra -Werror -pthread '-I' (Split-Path -Parent $driver) $stagedDriver "-L$out" -lsherpa-onnx-c-api -o "$out/hm-kws"
     if ($LASTEXITCODE -ne 0) { throw 'Keyword spotter build failed' }
 } finally {

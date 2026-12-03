@@ -1,0 +1,220 @@
+{
+  "date": "2026-12-03",
+  "device": "LX04 development .61",
+  "baseline_driver_sha256": "8344e3859cef4c1624ff32902d022f22d8786df97dfb91cd27cb53e4ea1376eb",
+  "paired_driver_sha256": "22543eae87f12dfdc3c3a57f78a20b3123cfc112950eaf4de410f36a98a2c2fc",
+  "upstream_and_patch_chain": "pinned gateway driver plus tools/kws LX04 timings, asynchronous review, contrast, paired input",
+  "reuses_tracks_model_terms_and_thresholds_from": "lx04-spatial-paired-reference-ab.json",
+  "asynchronous_review": true,
+  "contrast_override": false,
+  "target_windows": 10,
+  "non_target_windows": 4,
+  "control": {
+    "secondary_track": "zeros",
+    "target_hits": [
+      1,
+      2,
+      5,
+      6,
+      9,
+      10
+    ],
+    "extra_accepts": 0,
+    "blocks": 525,
+    "samples": 672000,
+    "max_writer_late_ms": 8,
+    "dropped_reviews": 0,
+    "input_ms": 42039,
+    "readiness_ms": 26330,
+    "trial_7_fallback": "fail",
+    "candidates": [
+      {
+        "trial": 1,
+        "at_ms": 2400,
+        "in_target": true,
+        "passed": true,
+        "l2_ms": 1438,
+        "lag_ms": 1684
+      },
+      {
+        "trial": 2,
+        "at_ms": 4960,
+        "in_target": true,
+        "passed": true,
+        "l2_ms": 979,
+        "lag_ms": 1166
+      },
+      {
+        "trial": 4,
+        "at_ms": 11040,
+        "in_target": true,
+        "passed": false,
+        "l2_ms": 0,
+        "lag_ms": 230
+      },
+      {
+        "trial": 5,
+        "at_ms": 14240,
+        "in_target": true,
+        "passed": true,
+        "l2_ms": 986,
+        "lag_ms": 1172
+      },
+      {
+        "trial": 6,
+        "at_ms": 17120,
+        "in_target": true,
+        "passed": true,
+        "l2_ms": 836,
+        "lag_ms": 1050
+      },
+      {
+        "trial": 7,
+        "at_ms": 20320,
+        "in_target": true,
+        "passed": false,
+        "l2_ms": 1956,
+        "lag_ms": 2144
+      },
+      {
+        "trial": 9,
+        "at_ms": 26080,
+        "in_target": true,
+        "passed": true,
+        "l2_ms": 1993,
+        "lag_ms": 2239
+      },
+      {
+        "trial": 10,
+        "at_ms": 28960,
+        "in_target": true,
+        "passed": true,
+        "l2_ms": 1590,
+        "lag_ms": 1850
+      },
+      {
+        "trial": 13,
+        "at_ms": 38560,
+        "in_target": false,
+        "passed": false,
+        "l2_ms": 0,
+        "lag_ms": 181
+      },
+      {
+        "trial": 14,
+        "at_ms": 41120,
+        "in_target": false,
+        "passed": false,
+        "l2_ms": 1954,
+        "lag_ms": 2167
+      }
+    ]
+  },
+  "paired": {
+    "secondary_track": "spatial_mics",
+    "target_hits": [
+      1,
+      2,
+      5,
+      6,
+      7,
+      9,
+      10
+    ],
+    "extra_accepts": 0,
+    "blocks": 525,
+    "samples": 672000,
+    "max_writer_late_ms": 11,
+    "dropped_reviews": 0,
+    "input_ms": 42226,
+    "readiness_ms": 25101,
+    "trial_7_fallback": "pass",
+    "candidates": [
+      {
+        "trial": 1,
+        "at_ms": 2400,
+        "in_target": true,
+        "passed": true,
+        "l2_ms": 1590,
+        "lag_ms": 1865
+      },
+      {
+        "trial": 2,
+        "at_ms": 4960,
+        "in_target": true,
+        "passed": true,
+        "l2_ms": 1201,
+        "lag_ms": 1448
+      },
+      {
+        "trial": 4,
+        "at_ms": 11040,
+        "in_target": true,
+        "passed": false,
+        "l2_ms": 0,
+        "lag_ms": 221
+      },
+      {
+        "trial": 5,
+        "at_ms": 14240,
+        "in_target": true,
+        "passed": true,
+        "l2_ms": 1038,
+        "lag_ms": 1229
+      },
+      {
+        "trial": 6,
+        "at_ms": 17120,
+        "in_target": true,
+        "passed": true,
+        "l2_ms": 935,
+        "lag_ms": 1153
+      },
+      {
+        "trial": 7,
+        "at_ms": 20320,
+        "in_target": true,
+        "passed": true,
+        "l2_ms": 1763,
+        "lag_ms": 1948
+      },
+      {
+        "trial": 9,
+        "at_ms": 26080,
+        "in_target": true,
+        "passed": true,
+        "l2_ms": 1464,
+        "lag_ms": 1676
+      },
+      {
+        "trial": 10,
+        "at_ms": 28960,
+        "in_target": true,
+        "passed": true,
+        "l2_ms": 992,
+        "lag_ms": 1176
+      },
+      {
+        "trial": 13,
+        "at_ms": 38560,
+        "in_target": false,
+        "passed": false,
+        "l2_ms": 0,
+        "lag_ms": 254
+      },
+      {
+        "trial": 14,
+        "at_ms": 41120,
+        "in_target": false,
+        "passed": false,
+        "l2_ms": 2425,
+        "lag_ms": 2697
+      }
+    ]
+  },
+  "verified_oem_vpm_pid": 408,
+  "verified_xiaonexus_pid": 453,
+  "invalid_paired_frame_exit_code": 2,
+  "paired_without_async_exit_code": 2,
+  "verification_scope": "standalone process, hardware capture and Core admission excluded"
+}
