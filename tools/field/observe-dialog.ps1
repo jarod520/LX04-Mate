@@ -178,6 +178,11 @@ try {
             finished_ms = $finishedMs
         }
         $timeline = if ($task) { $turnEnd[0].timeline }
+        # The turn timeline is relative to the start of Core processing.
+        $turnStartMs = if ($null -ne $timeline.turn_ms) { $turnEnd[0].ts_ms - $timeline.turn_ms }
+        $answerSubmittedMs = if ($null -ne $turnStartMs -and $null -ne $timeline.first_audio_ms) {
+            $turnStartMs + $timeline.first_audio_ms
+        }
         [pscustomobject]@{
             kind = $request.request.kind
             request_seq = $request.seq
@@ -203,6 +208,11 @@ try {
                 $timeline.first_audio_ms - $timeline.first_byte_ms
             }
             tts_first_chunk_forward_ms = if ($firstStream.Count -eq 1) { $firstStream[0].first_chunk_ms }
+            estimated_answer_submitted_ms = $answerSubmittedMs
+            estimated_submit_to_answer_accepted_ms = if ($accepted -and $null -ne $answerSubmittedMs -and
+                $accepted.ts_ms -ge $answerSubmittedMs) {
+                $accepted.ts_ms - $answerSubmittedMs
+            }
             request_to_answer_accepted_ms = if ($accepted) { $accepted.ts_ms - $request.ts_ms }
             close_to_answer_accepted_ms = if ($segment -and $accepted) { $accepted.ts_ms - $segment.ts_ms }
             answer_accepted_ms = $accepted.ts_ms

@@ -30,13 +30,26 @@
       "turn_to_answer_submitted_ms": 1530,
       "llm_first_byte_to_answer_submitted_ms": 572,
       "tts_first_chunk_forward_ms": 571,
+      "estimated_answer_submitted_ms": 1796290330054,
+      "estimated_submit_to_answer_accepted_ms": 3,
       "request_to_answer_accepted_ms": 1535,
       "close_to_answer_accepted_ms": 7149,
       "answer_accepted_ms": 1796290330057,
       "answer_finished_ms": 1796290330784,
       "previous_answer_finished_to_close_ms": null
     },
-    "wake_event_timestamp_count": 3
+    "wake_event_timestamp_count": 3,
+    "answer_submission_cross_check": {
+      "tts_streamed_seq": 725,
+      "turn_end_seq": 726,
+      "turn_end_ts_ms": 1796290330056,
+      "turn_ms": 1532,
+      "first_audio_ms": 1530,
+      "answer_accepted_seq": 728,
+      "other_play_accepted_seq": 719,
+      "empty_recent_window_verified": true,
+      "excludes_turn_before_baseline": true
+    }
   },
   "after_prior_observation": {
     "from": 768,
