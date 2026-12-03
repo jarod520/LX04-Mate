@@ -1,8 +1,8 @@
 diff --git a/crates/hm-core/src/speech.rs b/crates/hm-core/src/speech.rs
-index 7f82a20..9aee5bb 100644
+index 7f82a20..3ba8868 100644
 --- a/crates/hm-core/src/speech.rs
 +++ b/crates/hm-core/src/speech.rs
-@@ -636,13 +636,19 @@ impl AsrClient for OpenaiAsr {
+@@ -636,13 +636,20 @@ impl AsrClient for OpenaiAsr {
          if !self.api_key.is_empty() {
              req = req.bearer_auth(&self.api_key);
          }
@@ -11,8 +11,9 @@ index 7f82a20..9aee5bb 100644
 -            .await
 -            .map_err(|e| SpeechError::Transport(e.to_string()))?;
 +        let started = std::time::Instant::now();
++        tracing::info!("ASR HTTP request started");
 +        let resp = req.send().await.map_err(|e| {
-+            tracing::debug!(elapsed_ms = started.elapsed().as_millis() as u64,
++            tracing::info!(elapsed_ms = started.elapsed().as_millis() as u64,
 +                timeout = e.is_timeout(), "ASR request failed before response headers");
 +            SpeechError::Transport(e.to_string())
 +        })?;
@@ -21,12 +22,12 @@ index 7f82a20..9aee5bb 100644
          if !status.is_success() {
              let detail = resp.text().await.unwrap_or_default();
 +            let total_ms = started.elapsed().as_millis() as u64;
-+            tracing::debug!(response_headers_ms, body_ms = total_ms - response_headers_ms,
++            tracing::info!(response_headers_ms, body_ms = total_ms - response_headers_ms,
 +                total_ms, status = status.as_u16(), "ASR error response timing");
              return Err(SpeechError::Http {
                  status: status.as_u16(),
                  detail: detail.chars().take(300).collect(),
-@@ -653,9 +659,11 @@ impl AsrClient for OpenaiAsr {
+@@ -653,9 +660,11 @@ impl AsrClient for OpenaiAsr {
              #[serde(default)]
              text: String,
          }
@@ -35,9 +36,27 @@ index 7f82a20..9aee5bb 100644
 -            .await
 +        let decoded = resp.json::<Transcription>().await;
 +        let total_ms = started.elapsed().as_millis() as u64;
-+        tracing::debug!(response_headers_ms, body_and_decode_ms = total_ms - response_headers_ms,
++        tracing::info!(response_headers_ms, body_and_decode_ms = total_ms - response_headers_ms,
 +            total_ms, decoded = decoded.is_ok(), "ASR response timing");
 +        let v = decoded
              .map_err(|e| SpeechError::Protocol(format!("bad transcription response: {e}")))?;
          // Empty text is honest: the caller decides how to handle silence.
          Ok(v.text.trim().to_string())
+diff --git a/crates/hm-core/src/voice/input_turn.rs b/crates/hm-core/src/voice/input_turn.rs
+index 432e3a8..2cdf129 100644
+--- a/crates/hm-core/src/voice/input_turn.rs
++++ b/crates/hm-core/src/voice/input_turn.rs
+@@ -538,7 +538,12 @@ impl VoicePipeline {
+                     let recognition = async {
+                         tokio::time::timeout_at(deadline, async {
+                             match (factory)() {
+-                                Ok(asr) => asr.transcribe(&wav).await.map_err(|e| e.to_string()),
++                                Ok(asr) => {
++                                    let span = tracing::info_span!("mic_asr", device = %dev, input_id);
++                                    tracing::Instrument::instrument(asr.transcribe(&wav), span)
++                                        .await
++                                        .map_err(|e| e.to_string())
++                                }
+                                 Err(e) => Err(e),
+                             }
+                         })
