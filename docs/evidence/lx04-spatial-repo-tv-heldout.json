@@ -259,5 +259,21 @@
         }
       ]
     }
-  ]
+  ],
+  "gap_460_comparison": {
+    "max_token_gap_ms": 460,
+    "candidate_positions_and_acceptance_match_420_ms": true,
+    "hits": [
+      1,
+      2,
+      5,
+      6,
+      8,
+      9,
+      10
+    ],
+    "non_target_accepts": 0,
+    "trial_4_review_ms": 1110,
+    "trial_4_passed": false
+  }
 }
