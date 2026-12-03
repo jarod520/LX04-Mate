@@ -86,5 +86,74 @@
         "load_ms": 12294
       }
     ]
+  },
+  "thread_comparison": {
+    "cpu": 3,
+    "input_rate_hz": 16000,
+    "input_format": "mono signed 16-bit PCM",
+    "trials": [
+      {
+        "input": "clean",
+        "threads": 1,
+        "hit_at_input_ms": [
+          1760,
+          3680,
+          5920
+        ],
+        "load_ms": 11901,
+        "samples": 112327,
+        "replay_wall_ms": 4147
+      },
+      {
+        "input": "clean",
+        "threads": 2,
+        "hit_at_input_ms": [
+          1760,
+          3680,
+          5920
+        ],
+        "load_ms": 13259,
+        "samples": 112327,
+        "replay_wall_ms": 10231
+      },
+      {
+        "input": "background",
+        "threads": 2,
+        "hit_at_input_ms": [],
+        "load_ms": 11573,
+        "samples": 112327,
+        "replay_wall_ms": 10703
+      },
+      {
+        "input": "background",
+        "threads": 1,
+        "hit_at_input_ms": [],
+        "load_ms": 12985,
+        "samples": 112327,
+        "replay_wall_ms": 4226
+      },
+      {
+        "input": "plus6",
+        "threads": 1,
+        "hit_at_input_ms": [
+          3680,
+          5920
+        ],
+        "load_ms": 11583,
+        "samples": 112327,
+        "replay_wall_ms": 4206
+      },
+      {
+        "input": "plus6",
+        "threads": 2,
+        "hit_at_input_ms": [
+          3680,
+          5920
+        ],
+        "load_ms": 12941,
+        "samples": 112327,
+        "replay_wall_ms": 11060
+      }
+    ]
   }
 }
