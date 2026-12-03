@@ -1,17 +1,18 @@
 diff --git a/crates/gateway/src/firmware/capture.rs b/crates/gateway/src/firmware/capture.rs
-index 4737f1f..601479f 100644
+index 4737f1f..fb0d3b4 100644
 --- a/crates/gateway/src/firmware/capture.rs
 +++ b/crates/gateway/src/firmware/capture.rs
-@@ -225,6 +225,8 @@ pub(super) fn capture_thread(
+@@ -225,6 +225,9 @@ pub(super) fn capture_thread(
      let mut kws_enhanced = Vec::new();
      let mut kws_reference = Vec::new();
      let spatial_kws = hw.spatial_kws();
 +    let paired_kws = hw.paired_kws();
 +    let mut paired_block = [0i16; KWS_SLICE * 2];
++    let mut paired_status_at_ms = kws::mono_ms();
      let mut xrun_backoff = XrunBackoff::default();
      loop {
          if let Err(e) = super::capture_read::read_block(&mut buf, UPLINK_FRAMES, |bytes, frames| {
-@@ -668,8 +670,22 @@ pub(super) fn capture_thread(
+@@ -668,8 +671,22 @@ pub(super) fn capture_thread(
                      } else {
                          &block
                      };
@@ -36,6 +37,28 @@ index 4737f1f..601479f 100644
                      }
                      if let Some(peer) = kws_peer.as_ref().filter(|_| enhanced) {
                          let peer_audio = if spatial_kws { &kws_reference } else { &kws_enhanced };
+@@ -680,6 +697,21 @@ pub(super) fn capture_thread(
+                 }
+             },
+         );
++        if paired_kws && now_mono.saturating_sub(paired_status_at_ms) >= 10_000 {
++            paired_status_at_ms = now_mono;
++            if let (Some(primary), Some(peer)) = (&kws_feed, &kws_peer) {
++                let counts = |feed: &kws::KwsFeed| {
++                    let status = feed.status();
++                    let status = status.lock().unwrap_or_else(|e| e.into_inner());
++                    (status.state.clone(), status.dropped_blocks)
++                };
++                let (primary_state, primary_dropped) = counts(primary);
++                let (peer_state, peer_dropped) = counts(peer);
++                fwlog!(
++                    "[kws-paired] primary_state={primary_state} primary_dropped_blocks={primary_dropped} peer_state={peer_state} peer_dropped_blocks={peer_dropped}"
++                );
++            }
++        }
+         if let Some(frame) = eval_out.echo_health_frame {
+             tx.send_ctrl(frame);
+         }
 diff --git a/crates/gateway/src/firmware/kws.rs b/crates/gateway/src/firmware/kws.rs
 index 6518f6a..44b4e87 100644
 --- a/crates/gateway/src/firmware/kws.rs

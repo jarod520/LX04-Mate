@@ -1,0 +1,468 @@
+{
+  "date": "2026-12-03",
+  "device": "LX04 development .61",
+  "gateway_sha256": "9011715c09ca70975223c1268b8743ce00fb5b3552a785b9c428032654b501da",
+  "kws_sha256": "58e013d87cfd3ee9297d36fcdaa8b07cc402130a81a1980cb6aac02e22c468b0",
+  "audio_manifest": "lx04-spatial-repo-tv-heldout.json",
+  "primary_sha256": "856c2434077d1d593077281dc9ac2d29453c2d009f50365580e49560a5ad12b2",
+  "spatial_mics_sha256": "8f46e637bafb290bd176c35d11c568fa174c3dc66bccb9d13a53ef62987f368f",
+  "replay_packet_ms": 80,
+  "target_windows": 10,
+  "pure_tv_windows": 2,
+  "near_word_windows": 2,
+  "scheduled_replay": {
+    "pacer_start_skew_ms": 3,
+    "primary": {
+      "cpu": -1,
+      "readiness_ms": 26005,
+      "input_samples": 672000,
+      "review_dropped": 0,
+      "pacer_start_ms": 191460499,
+      "pacer_blocks": 525,
+      "pacer_elapsed_ms": 42492,
+      "max_writer_late_ms": 3848,
+      "hits": [
+        1,
+        2,
+        5,
+        6,
+        7,
+        9,
+        10
+      ],
+      "non_target_passes": 0,
+      "candidates": [
+        {
+          "trial": 1,
+          "at_ms": 2400,
+          "in_target": true,
+          "passed": true,
+          "reported_after_ms": 1466,
+          "review_ms": 1272
+        },
+        {
+          "trial": 2,
+          "at_ms": 4960,
+          "in_target": true,
+          "passed": true,
+          "reported_after_ms": 1603,
+          "review_ms": 1416
+        },
+        {
+          "trial": 4,
+          "at_ms": 11040,
+          "in_target": true,
+          "passed": false,
+          "reported_after_ms": 329,
+          "review_ms": 0
+        },
+        {
+          "trial": 5,
+          "at_ms": 14240,
+          "in_target": true,
+          "passed": true,
+          "reported_after_ms": 3657,
+          "review_ms": 2761
+        },
+        {
+          "trial": 6,
+          "at_ms": 17120,
+          "in_target": true,
+          "passed": true,
+          "reported_after_ms": 1742,
+          "review_ms": 1502
+        },
+        {
+          "trial": 7,
+          "at_ms": 20320,
+          "in_target": true,
+          "passed": true,
+          "reported_after_ms": 2689,
+          "review_ms": 2466
+        },
+        {
+          "trial": 9,
+          "at_ms": 26080,
+          "in_target": true,
+          "passed": true,
+          "reported_after_ms": 3339,
+          "review_ms": 3153
+        },
+        {
+          "trial": 10,
+          "at_ms": 28960,
+          "in_target": true,
+          "passed": true,
+          "reported_after_ms": 3213,
+          "review_ms": 2667
+        },
+        {
+          "trial": 13,
+          "at_ms": 38560,
+          "in_target": false,
+          "passed": false,
+          "reported_after_ms": 270,
+          "review_ms": 0
+        },
+        {
+          "trial": 14,
+          "at_ms": 41120,
+          "in_target": false,
+          "passed": false,
+          "reported_after_ms": 2553,
+          "review_ms": 2340
+        }
+      ]
+    },
+    "peer": {
+      "cpu": -1,
+      "readiness_ms": 13901,
+      "input_samples": 672000,
+      "review_dropped": 0,
+      "pacer_start_ms": 191460502,
+      "pacer_blocks": 525,
+      "pacer_elapsed_ms": 46092,
+      "max_writer_late_ms": 7795,
+      "hits": [
+        1,
+        5,
+        6,
+        8,
+        9
+      ],
+      "non_target_passes": 0,
+      "candidates": [
+        {
+          "trial": 1,
+          "at_ms": 2080,
+          "in_target": true,
+          "passed": true,
+          "reported_after_ms": 1180,
+          "review_ms": 980
+        },
+        {
+          "trial": 3,
+          "at_ms": 8160,
+          "in_target": true,
+          "passed": false,
+          "reported_after_ms": 1528,
+          "review_ms": 1237
+        },
+        {
+          "trial": 5,
+          "at_ms": 14240,
+          "in_target": true,
+          "passed": true,
+          "reported_after_ms": 2401,
+          "review_ms": 2109
+        },
+        {
+          "trial": 6,
+          "at_ms": 16800,
+          "in_target": true,
+          "passed": true,
+          "reported_after_ms": 2560,
+          "review_ms": 1947
+        },
+        {
+          "trial": 8,
+          "at_ms": 22880,
+          "in_target": true,
+          "passed": true,
+          "reported_after_ms": 1330,
+          "review_ms": 1137
+        },
+        {
+          "trial": 9,
+          "at_ms": 26080,
+          "in_target": true,
+          "passed": true,
+          "reported_after_ms": 2211,
+          "review_ms": 1950
+        },
+        {
+          "trial": 13,
+          "at_ms": 38560,
+          "in_target": false,
+          "passed": false,
+          "reported_after_ms": 214,
+          "review_ms": 0
+        },
+        {
+          "trial": 14,
+          "at_ms": 41120,
+          "in_target": false,
+          "passed": false,
+          "reported_after_ms": 1304,
+          "review_ms": 1097
+        }
+      ]
+    },
+    "hit_union": [
+      1,
+      2,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ]
+  },
+  "pinned_replay": {
+    "pacer_start_skew_ms": 17,
+    "primary": {
+      "cpu": 3,
+      "readiness_ms": 25472,
+      "input_samples": 672000,
+      "review_dropped": 0,
+      "pacer_start_ms": 191697299,
+      "pacer_blocks": 525,
+      "pacer_elapsed_ms": 46227,
+      "max_writer_late_ms": 5089,
+      "hits": [
+        1,
+        2,
+        5,
+        6,
+        7,
+        9,
+        10
+      ],
+      "non_target_passes": 0,
+      "candidates": [
+        {
+          "trial": 1,
+          "at_ms": 2400,
+          "in_target": true,
+          "passed": true,
+          "reported_after_ms": 1508,
+          "review_ms": 1280
+        },
+        {
+          "trial": 2,
+          "at_ms": 4960,
+          "in_target": true,
+          "passed": true,
+          "reported_after_ms": 1268,
+          "review_ms": 1053
+        },
+        {
+          "trial": 4,
+          "at_ms": 11040,
+          "in_target": true,
+          "passed": false,
+          "reported_after_ms": 198,
+          "review_ms": 0
+        },
+        {
+          "trial": 5,
+          "at_ms": 14240,
+          "in_target": true,
+          "passed": true,
+          "reported_after_ms": 1382,
+          "review_ms": 1183
+        },
+        {
+          "trial": 6,
+          "at_ms": 17120,
+          "in_target": true,
+          "passed": true,
+          "reported_after_ms": 2120,
+          "review_ms": 1770
+        },
+        {
+          "trial": 7,
+          "at_ms": 20320,
+          "in_target": true,
+          "passed": true,
+          "reported_after_ms": 3193,
+          "review_ms": 2872
+        },
+        {
+          "trial": 9,
+          "at_ms": 26080,
+          "in_target": true,
+          "passed": true,
+          "reported_after_ms": 3180,
+          "review_ms": 2874
+        },
+        {
+          "trial": 10,
+          "at_ms": 28960,
+          "in_target": true,
+          "passed": true,
+          "reported_after_ms": 3080,
+          "review_ms": 2706
+        },
+        {
+          "trial": 13,
+          "at_ms": 38560,
+          "in_target": false,
+          "passed": false,
+          "reported_after_ms": 311,
+          "review_ms": 0
+        },
+        {
+          "trial": 14,
+          "at_ms": 41120,
+          "in_target": false,
+          "passed": false,
+          "reported_after_ms": 2346,
+          "review_ms": 2139
+        }
+      ]
+    },
+    "peer": {
+      "cpu": 2,
+      "readiness_ms": 13413,
+      "input_samples": 672000,
+      "review_dropped": 0,
+      "pacer_start_ms": 191697316,
+      "pacer_blocks": 525,
+      "pacer_elapsed_ms": 45077,
+      "max_writer_late_ms": 4492,
+      "hits": [
+        1,
+        5,
+        6,
+        8,
+        9
+      ],
+      "non_target_passes": 0,
+      "candidates": [
+        {
+          "trial": 1,
+          "at_ms": 2080,
+          "in_target": true,
+          "passed": true,
+          "reported_after_ms": 1353,
+          "review_ms": 1082
+        },
+        {
+          "trial": 3,
+          "at_ms": 8160,
+          "in_target": true,
+          "passed": false,
+          "reported_after_ms": 1231,
+          "review_ms": 1045
+        },
+        {
+          "trial": 5,
+          "at_ms": 14240,
+          "in_target": true,
+          "passed": true,
+          "reported_after_ms": 1358,
+          "review_ms": 1174
+        },
+        {
+          "trial": 6,
+          "at_ms": 16800,
+          "in_target": true,
+          "passed": true,
+          "reported_after_ms": 1826,
+          "review_ms": 1571
+        },
+        {
+          "trial": 8,
+          "at_ms": 22880,
+          "in_target": true,
+          "passed": true,
+          "reported_after_ms": 1434,
+          "review_ms": 1216
+        },
+        {
+          "trial": 9,
+          "at_ms": 26080,
+          "in_target": true,
+          "passed": true,
+          "reported_after_ms": 2583,
+          "review_ms": 2226
+        },
+        {
+          "trial": 13,
+          "at_ms": 38560,
+          "in_target": false,
+          "passed": false,
+          "reported_after_ms": 218,
+          "review_ms": 0
+        },
+        {
+          "trial": 14,
+          "at_ms": 41120,
+          "in_target": false,
+          "passed": false,
+          "reported_after_ms": 1291,
+          "review_ms": 1086
+        }
+      ]
+    },
+    "hit_union": [
+      1,
+      2,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ]
+  },
+  "live_quiet": {
+    "checkpoint_interval_ms": 10000,
+    "queue_block_audio_ms": 20,
+    "checkpoints": [
+      {
+        "primary_state": "starting",
+        "primary_dropped_blocks": 98,
+        "peer_state": "starting",
+        "peer_dropped_blocks": 48
+      },
+      {
+        "primary_state": "starting",
+        "primary_dropped_blocks": 600,
+        "peer_state": "starting",
+        "peer_dropped_blocks": 550
+      },
+      {
+        "primary_state": "starting",
+        "primary_dropped_blocks": 1105,
+        "peer_state": "running",
+        "peer_dropped_blocks": 855
+      },
+      {
+        "primary_state": "starting",
+        "primary_dropped_blocks": 1611,
+        "peer_state": "running",
+        "peer_dropped_blocks": 1065
+      },
+      {
+        "primary_state": "starting",
+        "primary_dropped_blocks": 2114,
+        "peer_state": "running",
+        "peer_dropped_blocks": 1160
+      },
+      {
+        "primary_state": "running",
+        "primary_dropped_blocks": 2482,
+        "peer_state": "running",
+        "peer_dropped_blocks": 1342
+      },
+      {
+        "primary_state": "running",
+        "primary_dropped_blocks": 2833,
+        "peer_state": "running",
+        "peer_dropped_blocks": 1709
+      }
+    ],
+    "last_capture_frames": 1120000,
+    "last_capture_xruns": 0,
+    "primary_drops_between_last_two_running_checks": 351,
+    "peer_drops_between_last_two_running_checks": 367,
+    "all_state_unchanged_after_temp_cleanup": true,
+    "installed_release": "field-a",
+    "volume_speaker": 3,
+    "voice_pid": 408,
+    "xiaonexus_pid": 453
+  }
+}
