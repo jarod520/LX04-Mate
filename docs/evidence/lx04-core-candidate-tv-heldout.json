@@ -148,5 +148,171 @@
       ]
     }
   ],
-  "device_state_match": true
+  "device_state_match": true,
+  "l2_comparison": {
+    "l2_threshold": 0.045,
+    "l2_score": 2.2,
+    "input_method": "offline PCM stdin, one track per process",
+    "tracks": [
+      {
+        "track": "enhanced",
+        "samples": 672000,
+        "elapsed_ms": 38636,
+        "events": [
+          {
+            "trial": 1,
+            "kind": "wake",
+            "at_ms": 2400,
+            "within_target": true,
+            "passed": true,
+            "l2_ms": 941
+          },
+          {
+            "trial": 2,
+            "kind": "wake",
+            "at_ms": 4960,
+            "within_target": true,
+            "passed": true,
+            "l2_ms": 955
+          },
+          {
+            "trial": 4,
+            "kind": "wake",
+            "at_ms": 11040,
+            "within_target": true,
+            "passed": false,
+            "l2_ms": 1253
+          },
+          {
+            "trial": 5,
+            "kind": "wake",
+            "at_ms": 14240,
+            "within_target": true,
+            "passed": true,
+            "l2_ms": 938
+          },
+          {
+            "trial": 6,
+            "kind": "wake",
+            "at_ms": 17120,
+            "within_target": true,
+            "passed": true,
+            "l2_ms": 1052
+          },
+          {
+            "trial": 7,
+            "kind": "wake",
+            "at_ms": 20320,
+            "within_target": true,
+            "passed": false,
+            "l2_ms": 1160
+          },
+          {
+            "trial": 9,
+            "kind": "wake",
+            "at_ms": 26080,
+            "within_target": true,
+            "passed": true,
+            "l2_ms": 1383
+          },
+          {
+            "trial": 10,
+            "kind": "wake",
+            "at_ms": 28960,
+            "within_target": true,
+            "passed": true,
+            "l2_ms": 943
+          },
+          {
+            "trial": 13,
+            "kind": "near",
+            "at_ms": 38560,
+            "within_target": false,
+            "passed": false,
+            "l2_ms": 1129
+          },
+          {
+            "trial": 14,
+            "kind": "near",
+            "at_ms": 41120,
+            "within_target": false,
+            "passed": false,
+            "l2_ms": 1083
+          }
+        ]
+      },
+      {
+        "track": "dual-mic",
+        "samples": 672000,
+        "elapsed_ms": 36547,
+        "events": [
+          {
+            "trial": 1,
+            "kind": "wake",
+            "at_ms": 2080,
+            "within_target": true,
+            "passed": true,
+            "l2_ms": 992
+          },
+          {
+            "trial": 3,
+            "kind": "wake",
+            "at_ms": 8160,
+            "within_target": true,
+            "passed": false,
+            "l2_ms": 1168
+          },
+          {
+            "trial": 5,
+            "kind": "wake",
+            "at_ms": 14240,
+            "within_target": true,
+            "passed": true,
+            "l2_ms": 1232
+          },
+          {
+            "trial": 6,
+            "kind": "wake",
+            "at_ms": 16800,
+            "within_target": true,
+            "passed": true,
+            "l2_ms": 1117
+          },
+          {
+            "trial": 8,
+            "kind": "wake",
+            "at_ms": 22880,
+            "within_target": true,
+            "passed": true,
+            "l2_ms": 920
+          },
+          {
+            "trial": 9,
+            "kind": "wake",
+            "at_ms": 26080,
+            "within_target": true,
+            "passed": true,
+            "l2_ms": 938
+          },
+          {
+            "trial": 13,
+            "kind": "near",
+            "at_ms": 38560,
+            "within_target": false,
+            "passed": true,
+            "l2_ms": 1319
+          },
+          {
+            "trial": 14,
+            "kind": "near",
+            "at_ms": 41120,
+            "within_target": false,
+            "passed": false,
+            "l2_ms": 1079
+          }
+        ]
+      }
+    ],
+    "device_state_match": true
+  }
 }
