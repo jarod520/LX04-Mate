@@ -53,5 +53,38 @@
       "silero_frames": 365,
       "gateway_kws_ready_ms": 12252
     }
-  ]
+  ],
+  "affinity_comparison": {
+    "candidate": "field-core-72bc832",
+    "method": "direct sidecar invocation with the release model, no PCM input",
+    "measured_call": "SherpaOnnxCreateKeywordSpotter",
+    "threads": 1,
+    "online_before_and_after": "0-3",
+    "trials": [
+      {
+        "cpu": 3,
+        "load_ms": 12329
+      },
+      {
+        "cpu": -1,
+        "load_ms": 11501
+      },
+      {
+        "cpu": -1,
+        "load_ms": 13625
+      },
+      {
+        "cpu": 3,
+        "load_ms": 12194
+      },
+      {
+        "cpu": 3,
+        "load_ms": 11374
+      },
+      {
+        "cpu": -1,
+        "load_ms": 12294
+      }
+    ]
+  }
 }
