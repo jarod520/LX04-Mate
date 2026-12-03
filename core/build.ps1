@@ -14,16 +14,22 @@ $sysroot = & rustc "+$RustToolchain" --print sysroot
 if ($LASTEXITCODE -ne 0) { throw 'Rust sysroot lookup failed' }
 $upstreamId = git -C $source rev-parse --short=12 HEAD
 if ($LASTEXITCODE -ne 0) { throw 'Core version lookup failed' }
-# Keep the entire build identity inside the upstream 64-byte ELF marker.
 $patch = "$PSScriptRoot/lx04-wake-cue.patch"
-$patchId = (Get-FileHash -LiteralPath $patch -Algorithm SHA256).Hash.Substring(0, 8).ToLowerInvariant()
 $levelPatch = "$PSScriptRoot/lx04-wake-level.patch"
-$levelPatchId = (Get-FileHash -LiteralPath $levelPatch -Algorithm SHA256).Hash.Substring(0, 8).ToLowerInvariant()
 $reloadPatch = "$PSScriptRoot/lx04-kws-reload.patch"
-$reloadPatchId = (Get-FileHash -LiteralPath $reloadPatch -Algorithm SHA256).Hash.Substring(0, 8).ToLowerInvariant()
 $asrTimingPatch = "$PSScriptRoot/lx04-asr-timing.patch"
-$asrTimingPatchId = (Get-FileHash -LiteralPath $asrTimingPatch -Algorithm SHA256).Hash.Substring(0, 8).ToLowerInvariant()
-$buildId = "$upstreamId-lx04-$patchId-$levelPatchId-$reloadPatchId-$asrTimingPatchId"
+# Hash the ordered patch digests into one id that fits the upstream 64-byte marker.
+$patchDigests = foreach ($file in @($patch, $levelPatch, $reloadPatch, $asrTimingPatch)) {
+    (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash
+}
+$sha = [System.Security.Cryptography.SHA256]::Create()
+try {
+    $bytes = [Text.Encoding]::ASCII.GetBytes($patchDigests -join ':')
+    $patchId = [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-', '').Substring(0, 16).ToLowerInvariant()
+} finally {
+    $sha.Dispose()
+}
+$buildId = "$upstreamId-lx04-$patchId"
 $vars = @{
     CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER = "$bin/armv7a-linux-androideabi27-clang.cmd"
     CC_armv7_linux_androideabi = "$bin/armv7a-linux-androideabi27-clang.cmd"
