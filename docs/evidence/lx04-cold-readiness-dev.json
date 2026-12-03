@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-03",
+  "device_suffix": ".61",
+  "release": "field-core-72bc832",
+  "sample_origin": "host stopwatch immediately before ADB invokes matectl start",
+  "readiness": "first approximately one-second poll with KWS running and Silero endpoint frames > 0",
+  "trials": [
+    {
+      "start_return_ms": 1360,
+      "ready_observed_ms": 18340,
+      "poll": 16,
+      "silero_frames": 452
+    },
+    {
+      "start_return_ms": 1355,
+      "ready_observed_ms": 14153,
+      "poll": 13,
+      "silero_frames": 325
+    },
+    {
+      "start_return_ms": 1439,
+      "ready_observed_ms": 17307,
+      "poll": 15,
+      "silero_frames": 425,
+      "gateway_kws_ready_ms": 14527
+    }
+  ],
+  "restoration": {
+    "release": "field-a",
+    "state": "stopped",
+    "boot": "disabled",
+    "speaker_volume_before": 3,
+    "speaker_volume_after": 3,
+    "xiaonexus_pid_match_all_trials": true,
+    "stock_voice_pid_match_all_trials": true
+  }
+}
