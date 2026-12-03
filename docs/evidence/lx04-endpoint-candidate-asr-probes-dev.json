@@ -1,0 +1,107 @@
+{
+  "date": "2026-12-04",
+  "device": "192.168.0.61:5555",
+  "candidate": "field-endpoint-timing-7365814",
+  "scope": "Sequential tests against the configured public ASR API via the Core service test endpoint and its built-in WAV. Each request paired with its own start and terminal timing log. Live VAD and speaker output are outside this probe.",
+  "stages": {
+    "response_headers_ms": "Includes connection, upload and remote waiting. These timings do not separately identify those phases.",
+    "body_and_decode_ms": "Response body read and JSON decode."
+  },
+  "trials": [
+    {
+      "trial": 1,
+      "probe_ok": true,
+      "probe_http_error": false,
+      "latency_ms": 4165,
+      "response_headers_ms": 4164,
+      "body_and_decode_ms": 1,
+      "before_headers_failure_ms": null,
+      "provider_status": null,
+      "transport_timeout": null
+    },
+    {
+      "trial": 2,
+      "probe_ok": true,
+      "probe_http_error": false,
+      "latency_ms": 705,
+      "response_headers_ms": 705,
+      "body_and_decode_ms": 0,
+      "before_headers_failure_ms": null,
+      "provider_status": null,
+      "transport_timeout": null
+    },
+    {
+      "trial": 3,
+      "probe_ok": true,
+      "probe_http_error": false,
+      "latency_ms": 466,
+      "response_headers_ms": 466,
+      "body_and_decode_ms": 0,
+      "before_headers_failure_ms": null,
+      "provider_status": null,
+      "transport_timeout": null
+    },
+    {
+      "trial": 4,
+      "probe_ok": true,
+      "probe_http_error": false,
+      "latency_ms": 466,
+      "response_headers_ms": 465,
+      "body_and_decode_ms": 0,
+      "before_headers_failure_ms": null,
+      "provider_status": null,
+      "transport_timeout": null
+    },
+    {
+      "trial": 5,
+      "probe_ok": true,
+      "probe_http_error": false,
+      "latency_ms": 228,
+      "response_headers_ms": 228,
+      "body_and_decode_ms": 0,
+      "before_headers_failure_ms": null,
+      "provider_status": null,
+      "transport_timeout": null
+    },
+    {
+      "trial": 6,
+      "probe_ok": true,
+      "probe_http_error": false,
+      "latency_ms": 4737,
+      "response_headers_ms": 4737,
+      "body_and_decode_ms": 0,
+      "before_headers_failure_ms": null,
+      "provider_status": null,
+      "transport_timeout": null
+    }
+  ],
+  "rollback": {
+    "mate_status_match": true,
+    "speaker_volume_before": 2,
+    "speaker_volume_after": 2,
+    "media_volume_log_available": true,
+    "gateway_volume_before": null,
+    "gateway_volume_after": null,
+    "gateway_muted_before": null,
+    "gateway_muted_after": null,
+    "gateway_audio_state_available": false,
+    "gateway_audio_state_match": null,
+    "gateway_volume_commands": 0,
+    "media_volume_commands": 0,
+    "default_stream_volume_adjustments": 0,
+    "xiaonexus_pid_match": true,
+    "stock_voice_pid_match": true
+  },
+  "states_after": {
+    "development": [
+      "release=field-a",
+      "stopped",
+      "boot=disabled"
+    ],
+    "living_room": [
+      "release=field-wake-latency",
+      "running=27479",
+      "boot=disabled"
+    ]
+  }
+}
