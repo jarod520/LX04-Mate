@@ -1,0 +1,152 @@
+{
+  "date": "2026-12-03",
+  "device_suffix": ".61",
+  "release": "field-core-72bc832",
+  "target_windows": 10,
+  "tv_windows": 2,
+  "near_word_windows": 2,
+  "l2_threshold": 0,
+  "tracks": [
+    {
+      "track": "enhanced",
+      "pcm_sha256": "856c2434077d1d593077281dc9ac2d29453c2d009f50365580e49560a5ad12b2",
+      "samples": 672000,
+      "events": [
+        {
+          "trial": 1,
+          "kind": "wake",
+          "at_ms": 2400,
+          "within_target": true,
+          "passed": true
+        },
+        {
+          "trial": 2,
+          "kind": "wake",
+          "at_ms": 4960,
+          "within_target": true,
+          "passed": true
+        },
+        {
+          "trial": 4,
+          "kind": "wake",
+          "at_ms": 11040,
+          "within_target": true,
+          "passed": false
+        },
+        {
+          "trial": 5,
+          "kind": "wake",
+          "at_ms": 14240,
+          "within_target": true,
+          "passed": true
+        },
+        {
+          "trial": 6,
+          "kind": "wake",
+          "at_ms": 17120,
+          "within_target": true,
+          "passed": true
+        },
+        {
+          "trial": 7,
+          "kind": "wake",
+          "at_ms": 20320,
+          "within_target": true,
+          "passed": true
+        },
+        {
+          "trial": 9,
+          "kind": "wake",
+          "at_ms": 26080,
+          "within_target": true,
+          "passed": true
+        },
+        {
+          "trial": 10,
+          "kind": "wake",
+          "at_ms": 28960,
+          "within_target": true,
+          "passed": true
+        },
+        {
+          "trial": 13,
+          "kind": "near",
+          "at_ms": 38560,
+          "within_target": false,
+          "passed": false
+        },
+        {
+          "trial": 14,
+          "kind": "near",
+          "at_ms": 41120,
+          "within_target": false,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "track": "dual-mic",
+      "pcm_sha256": "8f46e637bafb290bd176c35d11c568fa174c3dc66bccb9d13a53ef62987f368f",
+      "samples": 672000,
+      "events": [
+        {
+          "trial": 1,
+          "kind": "wake",
+          "at_ms": 2080,
+          "within_target": true,
+          "passed": true
+        },
+        {
+          "trial": 3,
+          "kind": "wake",
+          "at_ms": 8160,
+          "within_target": true,
+          "passed": true
+        },
+        {
+          "trial": 5,
+          "kind": "wake",
+          "at_ms": 14240,
+          "within_target": true,
+          "passed": true
+        },
+        {
+          "trial": 6,
+          "kind": "wake",
+          "at_ms": 16800,
+          "within_target": true,
+          "passed": true
+        },
+        {
+          "trial": 8,
+          "kind": "wake",
+          "at_ms": 22880,
+          "within_target": true,
+          "passed": true
+        },
+        {
+          "trial": 9,
+          "kind": "wake",
+          "at_ms": 26080,
+          "within_target": true,
+          "passed": true
+        },
+        {
+          "trial": 13,
+          "kind": "near",
+          "at_ms": 38560,
+          "within_target": false,
+          "passed": false
+        },
+        {
+          "trial": 14,
+          "kind": "near",
+          "at_ms": 41120,
+          "within_target": false,
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "device_state_match": true
+}
