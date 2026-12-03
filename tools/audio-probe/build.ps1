@@ -20,6 +20,6 @@ $binary = Join-Path $build 'audio-probe'
 & $clang -O2 -std=c11 -Wall -Wextra -Werror "-I$speex/include" "$PSScriptRoot/probe.c" @objects -o $binary -laaudio -lm
 if ($LASTEXITCODE -ne 0) { throw 'Probe build failed' }
 $vpm = Join-Path $build 'vpm-replay-probe'
-& $clang -O2 -std=c11 -Wall -Wextra -Werror "$PSScriptRoot/vpm-replay-probe.c" -o $vpm -ldl
+& $clang -O2 -std=c11 -Wall -Wextra -Werror -DFLOATING_POINT "-I$speex/include" "-I$speex/src" "$PSScriptRoot/vpm-replay-probe.c" "$build/kiss_fft.o" "$build/kiss_fftr.o" -o $vpm -ldl -lm
 if ($LASTEXITCODE -ne 0) { throw 'VPM probe build failed' }
 Write-Output $binary

@@ -16,4 +16,16 @@ fi
 if [ -x "$bundle/lx04-vpm-worker" ]; then
     set -- "$@" --experimental-vpm "$bundle/lx04-vpm-worker"
 fi
+if [ -f "$bundle/gateway-dual-kws" ] || [ -f "$bundle/soft-reference.f32" ]; then
+    if [ ! -x "$bundle/lx04-vpm-worker" ] || [ ! -f "$bundle/gateway-aec-gain" ]; then
+        printf '%s\n' 'Dual KWS requires the LX04 VPM worker and AEC gain' >&2
+        exit 1
+    fi
+    export KWS_L2_THRESHOLD=0.045 KWS_MAX_TOKEN_GAP_MS=420
+    if [ -f "$bundle/soft-reference.f32" ]; then
+        set -- "$@" --experimental-spatial-kws "$bundle/soft-reference.f32"
+    else
+        set -- "$@" --experimental-dual-kws
+    fi
+fi
 exec "$bundle/lx04-mate-gateway.bin" "$@"

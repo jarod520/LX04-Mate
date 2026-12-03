@@ -93,14 +93,17 @@ try {
         $selected = (Invoke-Lx04Adb shell "$ctl status") -contains "release=$Release"
         throw $activationFailure
     }
+    $dualKws = (Invoke-Lx04Adb shell "if [ -f /data/adb/lx04-mate/releases/$Release/gateway-dual-kws ] || [ -f /data/adb/lx04-mate/releases/$Release/soft-reference.f32 ]; then echo dual; fi") -eq 'dual'
     Invoke-Lx04Adb shell "$ctl start"
     $ready = $false
-    for ($attempt = 0; $attempt -lt 45; $attempt++) {
+    $readyAttempts = if ($dualKws) { 65 } else { 45 }
+    for ($attempt = 0; $attempt -lt $readyAttempts; $attempt++) {
         try {
             $mode = Invoke-RestMethod "$base/mode" -TimeoutSec 2
             $speaker = $mode.devices | Where-Object device -eq 'lx04-mate'
             if ($speaker.kws.state -eq 'running' -and $speaker.mic.vad.endpoint.kind -eq 'silero' -and $speaker.mic.vad.endpoint.stats.frames -gt 0) {
-                if (!$RequireVpm -or (Get-VpmLog) -match $vpmCheckpointPattern) {
+                $bothKwsReady = !$dualKws -or (Invoke-Lx04Adb shell 'grep -F "[kws-dual] both sidecars ready" /data/adb/lx04-mate/gateway.log || :')
+                if ($bothKwsReady -and (!$RequireVpm -or (Get-VpmLog) -match $vpmCheckpointPattern)) {
                     $ready = $true
                     break
                 }

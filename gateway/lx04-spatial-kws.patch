@@ -1,0 +1,111 @@
+diff --git a/crates/gateway/src/firmware/capture.rs b/crates/gateway/src/firmware/capture.rs
+index 3776f29..3c7b2bf 100644
+--- a/crates/gateway/src/firmware/capture.rs
++++ b/crates/gateway/src/firmware/capture.rs
+@@ -223,6 +223,8 @@ pub(super) fn capture_thread(
+         g
+     };
+     let mut kws_enhanced = Vec::new();
++    let mut kws_reference = Vec::new();
++    let spatial_kws = hw.spatial_kws();
+     let mut xrun_backoff = XrunBackoff::default();
+     loop {
+         if let Err(e) = super::capture_read::read_block(&mut buf, UPLINK_FRAMES, |bytes, frames| {
+@@ -660,8 +662,8 @@ pub(super) fn capture_thread(
+             now_ms(),
+             || {
+                 if let Some(feed) = &kws_feed {
+-                    let enhanced = hw.kws_frontend(&buf, &mut kws_enhanced);
+-                    let audio = if enhanced && kws_peer.is_none() {
++                    let enhanced = hw.kws_frontend(&buf, &mut kws_enhanced, &mut kws_reference);
++                    let audio = if enhanced && (kws_peer.is_none() || spatial_kws) {
+                         &kws_enhanced
+                     } else {
+                         &block
+@@ -670,7 +672,8 @@ pub(super) fn capture_thread(
+                         feed.feed(slice);
+                     }
+                     if let Some(peer) = kws_peer.as_ref().filter(|_| enhanced) {
+-                        for slice in kws_enhanced.chunks(KWS_SLICE) {
++                        let peer_audio = if spatial_kws { &kws_reference } else { &kws_enhanced };
++                        for slice in peer_audio.chunks(KWS_SLICE) {
+                             peer.feed(slice);
+                         }
+                     }
+diff --git a/crates/gateway/src/firmware/mod.rs b/crates/gateway/src/firmware/mod.rs
+index bb0af46..5a6d2d5 100644
+--- a/crates/gateway/src/firmware/mod.rs
++++ b/crates/gateway/src/firmware/mod.rs
+@@ -524,10 +524,18 @@ pub trait Hardware: Send + Sync + 'static {
+     fn capture_read(&self, buf: &mut [u8], frames: u32) -> io::Result<u32>;
+     /// Optionally provide a board-specific mono track for the wake sidecar.
+     /// Returning false selects the ordinary capture block.
+-    fn kws_frontend(&self, _raw: &[u8], _enhanced: &mut Vec<i16>) -> bool {
++    fn kws_frontend(
++        &self,
++        _raw: &[u8],
++        _enhanced: &mut Vec<i16>,
++        _reference: &mut Vec<i16>,
++    ) -> bool {
+         false
+     }
+     fn reset_kws_frontend(&self) {}
++    fn spatial_kws(&self) -> bool {
++        false
++    }
+     fn dual_kws(&self) -> bool {
+         false
+     }
+diff --git a/crates/gateway/src/firmware/role.rs b/crates/gateway/src/firmware/role.rs
+index b938f96..9ed4876 100644
+--- a/crates/gateway/src/firmware/role.rs
++++ b/crates/gateway/src/firmware/role.rs
+@@ -5,7 +5,12 @@ use super::*;
+ const DUAL_KWS_DUPLICATE_MS: u64 = 750;
+ type RecentKwsHits = Arc<Mutex<[Option<(String, u64)>; 2]>>;
+
+-fn dual_kws_sink(north: kws::NorthSink, recent: RecentKwsHits, peer: bool) -> kws::NorthSink {
++fn dual_kws_sink(
++    north: kws::NorthSink,
++    recent: RecentKwsHits,
++    peer: bool,
++    source: &'static str,
++) -> kws::NorthSink {
+     Arc::new(move |frame| {
+         if let GatewayFrame::Keyword {
+             keyword,
+@@ -29,16 +34,13 @@ fn dual_kws_sink(north: kws::NorthSink, recent: RecentKwsHits, peer: bool) -> kw
+                     word == keyword && timestamp.abs_diff(*previous) <= DUAL_KWS_DUPLICATE_MS
+                 }) {
+                     fwlog!(
+-                        "[kws-dual] duplicate ignored source={}",
+-                        if peer { "vpm" } else { "aec" }
++                        "[kws-dual] duplicate ignored source={source}"
+                     );
+                     return;
+                 }
+                 hits[track] = Some((keyword.clone(), timestamp));
+                 fwlog!(
+-                    "[kws-dual] verified source={} lag_ms={:?}",
+-                    if peer { "vpm" } else { "aec" },
+-                    lag_ms
++                    "[kws-dual] verified source={source} lag_ms={lag_ms:?}"
+                 );
+             }
+         } else if peer {
+@@ -1004,8 +1006,13 @@ impl Firmware {
+             };
+             let (north, peer_north) = if hw.dual_kws() {
+                 let recent = Arc::new(Mutex::new([None, None]));
+-                let primary = dual_kws_sink(north.clone(), recent.clone(), false);
+-                let peer = dual_kws_sink(north, recent, true);
++                let (primary_source, peer_source) = if hw.spatial_kws() {
++                    ("vpm", "spatial")
++                } else {
++                    ("aec", "vpm")
++                };
++                let primary = dual_kws_sink(north.clone(), recent.clone(), false, primary_source);
++                let peer = dual_kws_sink(north, recent, true, peer_source);
+                 (primary, Some(peer))
+             } else {
+                 (north, None)

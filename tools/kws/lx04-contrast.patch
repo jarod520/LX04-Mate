@@ -1,0 +1,61 @@
+diff --git a/driver.c b/driver.c
+index baac34e..f40a56b 100644
+--- a/driver.c
++++ b/driver.c
+@@ -167,15 +167,26 @@ static const struct KwEntry *find_kw(const struct KwEntry *entries, int n, const
+   return NULL;
+ }
+
++static const char *contrast_label;
++static const char *contrast_tokens;
++
+ static int run_l2_slice_verify(const SherpaOnnxKeywordSpotter *spotter,
+                                const struct KwEntry *kw,
+                                float l2_score, float l2_threshold,
+                                double wake_dur_ms, const float *snapshot,
+                                size_t snapshot_count, const atomic_bool *cancel) {
+   if (cancel && atomic_load(cancel)) return 0;
+-  char l2_line[512];
+-  snprintf(l2_line, sizeof(l2_line), "%s :%.2f #%.3f @%s\n",
+-           kw->tokens, l2_score, l2_threshold, kw->label);
++  char l2_line[1024];
++  const int contrast = contrast_label && strcmp(kw->label, contrast_label) == 0;
++  const int length = snprintf(l2_line, sizeof(l2_line), "%s :%.2f #%.3f @%s\n",
++                              kw->tokens, l2_score, l2_threshold, kw->label);
++  if (length < 0 || (size_t)length >= sizeof(l2_line)) return 0;
++  if (contrast) {
++    const size_t remaining = sizeof(l2_line) - (size_t)length;
++    const int extra = snprintf(l2_line + length, remaining, "%s :%.2f #%.3f @__lx04_contrast__\n",
++                               contrast_tokens, l2_score, l2_threshold);
++    if (extra < 0 || (size_t)extra >= remaining) return 0;
++  }
+   const SherpaOnnxOnlineStream *l2 = SherpaOnnxCreateKeywordStreamWithKeywords(spotter, l2_line);
+   if (!l2) return 0;
+
+@@ -203,6 +214,11 @@ static int run_l2_slice_verify(const SherpaOnnxKeywordSpotter *spotter,
+   while ((!cancel || !atomic_load(cancel)) && SherpaOnnxIsKeywordStreamReady(spotter, l2)) {
+     SherpaOnnxDecodeKeywordStream(spotter, l2);
+     const SherpaOnnxKeywordResult *lr = SherpaOnnxGetKeywordResult(spotter, l2);
++    if (contrast && lr && lr->keyword && strcmp(lr->keyword, "__lx04_contrast__") == 0) {
++      fprintf(stderr, "[kws] competing word rejected candidate %s\n", kw->label);
++      SherpaOnnxDestroyKeywordResult(lr);
++      break;
++    }
+     if (lr && lr->keyword && strcmp(lr->keyword, kw->label) == 0) {
+       matched = 1;
+       SherpaOnnxDestroyKeywordResult(lr);
+@@ -521,6 +537,14 @@ static void submit_review(struct ReviewQueue *queue, const struct KwEntry *keywo
+ }
+
+ int main(int argc, char **argv) {
++  contrast_label = getenv("LX04_KWS_CONTRAST_LABEL");
++  contrast_tokens = getenv("LX04_KWS_CONTRAST_TOKENS");
++  if ((contrast_label || contrast_tokens) &&
++      (!contrast_label || !*contrast_label || !contrast_tokens || !*contrast_tokens ||
++       strlen(contrast_tokens) > 255 || strpbrk(contrast_tokens, "\r\n@:#"))) {
++    fprintf(stderr, "[kws] invalid competing keyword\n");
++    return 2;
++  }
+   struct Args args;
+   int rc = parse_args(argc, argv, &args);
+   if (rc != 0) {
