@@ -1,0 +1,909 @@
+{
+  "date": "2026-12-04",
+  "device": "LX04 development .61",
+  "scope": "Paired TV mix directly feeds KWS at 80 ms cadence alongside physical capture, native VPM, gateway, and isolated Core. Complete vocabulary. Same ARMv7 binary throughout. Narrow spatial L1 and early dispatch of the enhanced candidate are on in all four runs. Only the L2 model differs. The two middle runs use a chunk-8 encoder, decoder and joiner from the same model archive. L1 uses the same chunk-16 models throughout. Both lanes are reviewed independently.",
+  "timing_basis": "Clock monotonic at verified sidecar output minus the fixture start clock and the labelled end of speech. This includes pacing and input backlog, unlike the sidecar lag measured after feed. Match each Core wake to the first verified sidecar output with the same fed sample. No cloud conversation or speaker cue in this test.",
+  "pcm_sha256": "5c8f307ee99d91c5ae7a845c75dba7803e251e9acd8a6c5c3f53af1d679f7bea",
+  "labels_sha256": "3a719af1d8c14d76f5bae3ce7a781e15d4d2f4c2e338f23ff15f1db5eb8f3978",
+  "binary_sha256": "1da4d774a175f0c5d466324485b100272e26e90fa02ff50ccd08918b68bf5b70",
+  "targets": 10,
+  "non_targets": 4,
+  "common_trials": [
+    1,
+    2,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+  ],
+  "chunk8_model_sha256": {
+    "decoder-epoch-13-avg-2-chunk-8-left-64.onnx": "63a22dd60f40fff082ac3e09afa507f6787da36df76ded2fbe145fa233e22c21",
+    "encoder-epoch-13-avg-2-chunk-8-left-64.int8.onnx": "2ca84d6bfe73e1ea3c9c49f600f7cad1c9ddd423c53c906b8bfe802444dd78d5",
+    "joiner-epoch-13-avg-2-chunk-8-left-64.int8.onnx": "190d4067b4cc20b72a42a1916e69d92052000fb7051a427ebb1bc72a69207dc1"
+  },
+  "runs": {
+    "base-first": {
+      "blocks": 525,
+      "paced_input_elapsed_ms": 46984,
+      "max_write_late_ms": 5916,
+      "ready_ms": 36122,
+      "median_fixture_end_to_verified_ms": 5396.0,
+      "max_fixture_end_to_verified_ms": 8379,
+      "review_chunk": 16,
+      "common_target_trials": [
+        1,
+        2,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "extra_or_repeated_core_wakes": 0,
+      "passing_review_results": [
+        {
+          "fed_samples": 33280,
+          "lane": 1,
+          "finish_ms_from_replay_start": 3955,
+          "review_ms": 1394
+        },
+        {
+          "fed_samples": 38400,
+          "lane": 0,
+          "finish_ms_from_replay_start": 5000,
+          "review_ms": 1044
+        },
+        {
+          "fed_samples": 79360,
+          "lane": 0,
+          "finish_ms_from_replay_start": 8489,
+          "review_ms": 2122
+        },
+        {
+          "fed_samples": 227840,
+          "lane": 0,
+          "finish_ms_from_replay_start": 17479,
+          "review_ms": 2072
+        },
+        {
+          "fed_samples": 227840,
+          "lane": 1,
+          "finish_ms_from_replay_start": 18863,
+          "review_ms": 1384
+        },
+        {
+          "fed_samples": 273920,
+          "lane": 0,
+          "finish_ms_from_replay_start": 21087,
+          "review_ms": 1232
+        },
+        {
+          "fed_samples": 325120,
+          "lane": 0,
+          "finish_ms_from_replay_start": 26375,
+          "review_ms": 2808
+        },
+        {
+          "fed_samples": 366080,
+          "lane": 0,
+          "finish_ms_from_replay_start": 28768,
+          "review_ms": 1855
+        },
+        {
+          "fed_samples": 366080,
+          "lane": 1,
+          "finish_ms_from_replay_start": 30632,
+          "review_ms": 1864
+        },
+        {
+          "fed_samples": 417280,
+          "lane": 0,
+          "finish_ms_from_replay_start": 32679,
+          "review_ms": 1538
+        },
+        {
+          "fed_samples": 417280,
+          "lane": 1,
+          "finish_ms_from_replay_start": 34508,
+          "review_ms": 1828
+        },
+        {
+          "fed_samples": 463360,
+          "lane": 0,
+          "finish_ms_from_replay_start": 36976,
+          "review_ms": 1851
+        }
+      ],
+      "all_nonzero_review_wall_ms": [
+        1394,
+        1044,
+        2122,
+        2072,
+        1384,
+        1232,
+        2808,
+        1855,
+        1864,
+        1538,
+        1828,
+        1851,
+        2456
+      ],
+      "frequency_khz_samples": {
+        "1500000": 9
+      },
+      "cpu_online": [
+        "0-3"
+      ],
+      "audio_capture_xruns": 0,
+      "vpm_peak_queued_frames": 1280,
+      "drops_while_kws_running": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "core_wakes": [
+        {
+          "trial": 1,
+          "fixture_kind": "wake",
+          "fed_ms": 2080,
+          "seq": 14,
+          "target": true,
+          "first_verified_lane": 1,
+          "review_ms": 1394,
+          "fixture_end_to_verified_ms": 1922
+        },
+        {
+          "trial": 2,
+          "fixture_kind": "wake",
+          "fed_ms": 4960,
+          "seq": 19,
+          "target": true,
+          "first_verified_lane": 0,
+          "review_ms": 2122,
+          "fixture_end_to_verified_ms": 3894
+        },
+        {
+          "trial": 5,
+          "fixture_kind": "wake",
+          "fed_ms": 14240,
+          "seq": 24,
+          "target": true,
+          "first_verified_lane": 0,
+          "review_ms": 2072,
+          "fixture_end_to_verified_ms": 3432
+        },
+        {
+          "trial": 6,
+          "fixture_kind": "wake",
+          "fed_ms": 17120,
+          "seq": 29,
+          "target": true,
+          "first_verified_lane": 0,
+          "review_ms": 1232,
+          "fixture_end_to_verified_ms": 4575
+        },
+        {
+          "trial": 7,
+          "fixture_kind": "wake",
+          "fed_ms": 20320,
+          "seq": 34,
+          "target": true,
+          "first_verified_lane": 0,
+          "review_ms": 2808,
+          "fixture_end_to_verified_ms": 6382
+        },
+        {
+          "trial": 8,
+          "fixture_kind": "wake",
+          "fed_ms": 22880,
+          "seq": 39,
+          "target": true,
+          "first_verified_lane": 0,
+          "review_ms": 1855,
+          "fixture_end_to_verified_ms": 6217
+        },
+        {
+          "trial": 9,
+          "fixture_kind": "wake",
+          "fed_ms": 26080,
+          "seq": 44,
+          "target": true,
+          "first_verified_lane": 0,
+          "review_ms": 1538,
+          "fixture_end_to_verified_ms": 6707
+        },
+        {
+          "trial": 10,
+          "fixture_kind": "wake",
+          "fed_ms": 28960,
+          "seq": 49,
+          "target": true,
+          "first_verified_lane": 0,
+          "review_ms": 1851,
+          "fixture_end_to_verified_ms": 8379
+        }
+      ],
+      "keyword_sha256": "dbecc3a4b4fe8036065a94d9be8d0b97e5fc312c5398d0647ee0cfe77d47b3ff",
+      "common_trials_median_ms": 5396.0,
+      "common_trials_median_review_ms": 1853.0
+    },
+    "chunk8-first": {
+      "blocks": 525,
+      "paced_input_elapsed_ms": 47629,
+      "max_write_late_ms": 6775,
+      "ready_ms": 36548,
+      "median_fixture_end_to_verified_ms": 6159.5,
+      "max_fixture_end_to_verified_ms": 9858,
+      "review_chunk": 8,
+      "common_target_trials": [
+        1,
+        2,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "extra_or_repeated_core_wakes": 1,
+      "passing_review_results": [
+        {
+          "fed_samples": 33280,
+          "lane": 1,
+          "finish_ms_from_replay_start": 3984,
+          "review_ms": 1700
+        },
+        {
+          "fed_samples": 38400,
+          "lane": 0,
+          "finish_ms_from_replay_start": 6240,
+          "review_ms": 2256
+        },
+        {
+          "fed_samples": 79360,
+          "lane": 0,
+          "finish_ms_from_replay_start": 8452,
+          "review_ms": 2212
+        },
+        {
+          "fed_samples": 227840,
+          "lane": 0,
+          "finish_ms_from_replay_start": 17758,
+          "review_ms": 1902
+        },
+        {
+          "fed_samples": 227840,
+          "lane": 1,
+          "finish_ms_from_replay_start": 19611,
+          "review_ms": 1851
+        },
+        {
+          "fed_samples": 273920,
+          "lane": 0,
+          "finish_ms_from_replay_start": 21602,
+          "review_ms": 1706
+        },
+        {
+          "fed_samples": 325120,
+          "lane": 0,
+          "finish_ms_from_replay_start": 27745,
+          "review_ms": 4546
+        },
+        {
+          "fed_samples": 366080,
+          "lane": 0,
+          "finish_ms_from_replay_start": 29780,
+          "review_ms": 2035
+        },
+        {
+          "fed_samples": 366080,
+          "lane": 1,
+          "finish_ms_from_replay_start": 32064,
+          "review_ms": 2283
+        },
+        {
+          "fed_samples": 417280,
+          "lane": 0,
+          "finish_ms_from_replay_start": 34115,
+          "review_ms": 2051
+        },
+        {
+          "fed_samples": 417280,
+          "lane": 1,
+          "finish_ms_from_replay_start": 35935,
+          "review_ms": 1819
+        },
+        {
+          "fed_samples": 463360,
+          "lane": 0,
+          "finish_ms_from_replay_start": 38455,
+          "review_ms": 2520
+        },
+        {
+          "fed_samples": 657920,
+          "lane": 0,
+          "finish_ms_from_replay_start": 48948,
+          "review_ms": 1330
+        }
+      ],
+      "all_nonzero_review_wall_ms": [
+        1700,
+        2256,
+        2212,
+        1902,
+        1851,
+        1706,
+        4546,
+        2035,
+        2283,
+        2051,
+        1819,
+        2520,
+        1330
+      ],
+      "frequency_khz_samples": {
+        "1500000": 9
+      },
+      "cpu_online": [
+        "0-3"
+      ],
+      "audio_capture_xruns": 0,
+      "vpm_peak_queued_frames": 1280,
+      "drops_while_kws_running": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "core_wakes": [
+        {
+          "trial": 1,
+          "fixture_kind": "wake",
+          "fed_ms": 2080,
+          "seq": 14,
+          "target": true,
+          "first_verified_lane": 1,
+          "review_ms": 1700,
+          "fixture_end_to_verified_ms": 1951
+        },
+        {
+          "trial": 2,
+          "fixture_kind": "wake",
+          "fed_ms": 4960,
+          "seq": 19,
+          "target": true,
+          "first_verified_lane": 0,
+          "review_ms": 2212,
+          "fixture_end_to_verified_ms": 3857
+        },
+        {
+          "trial": 5,
+          "fixture_kind": "wake",
+          "fed_ms": 14240,
+          "seq": 24,
+          "target": true,
+          "first_verified_lane": 0,
+          "review_ms": 1902,
+          "fixture_end_to_verified_ms": 3711
+        },
+        {
+          "trial": 6,
+          "fixture_kind": "wake",
+          "fed_ms": 17120,
+          "seq": 29,
+          "target": true,
+          "first_verified_lane": 0,
+          "review_ms": 1706,
+          "fixture_end_to_verified_ms": 5090
+        },
+        {
+          "trial": 7,
+          "fixture_kind": "wake",
+          "fed_ms": 20320,
+          "seq": 34,
+          "target": true,
+          "first_verified_lane": 0,
+          "review_ms": 4546,
+          "fixture_end_to_verified_ms": 7752
+        },
+        {
+          "trial": 8,
+          "fixture_kind": "wake",
+          "fed_ms": 22880,
+          "seq": 39,
+          "target": true,
+          "first_verified_lane": 0,
+          "review_ms": 2035,
+          "fixture_end_to_verified_ms": 7229
+        },
+        {
+          "trial": 9,
+          "fixture_kind": "wake",
+          "fed_ms": 26080,
+          "seq": 44,
+          "target": true,
+          "first_verified_lane": 0,
+          "review_ms": 2051,
+          "fixture_end_to_verified_ms": 8143
+        },
+        {
+          "trial": 10,
+          "fixture_kind": "wake",
+          "fed_ms": 28960,
+          "seq": 49,
+          "target": true,
+          "first_verified_lane": 0,
+          "review_ms": 2520,
+          "fixture_end_to_verified_ms": 9858
+        },
+        {
+          "trial": 14,
+          "fixture_kind": "near",
+          "fed_ms": 41120,
+          "seq": 58,
+          "target": false
+        }
+      ],
+      "keyword_sha256": "dbecc3a4b4fe8036065a94d9be8d0b97e5fc312c5398d0647ee0cfe77d47b3ff",
+      "common_trials_median_ms": 6159.5,
+      "common_trials_median_review_ms": 2043.0
+    },
+    "chunk8-last": {
+      "blocks": 525,
+      "paced_input_elapsed_ms": 47506,
+      "max_write_late_ms": 6166,
+      "ready_ms": 37171,
+      "median_fixture_end_to_verified_ms": 5875.5,
+      "max_fixture_end_to_verified_ms": 8766,
+      "review_chunk": 8,
+      "common_target_trials": [
+        1,
+        2,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "extra_or_repeated_core_wakes": 1,
+      "passing_review_results": [
+        {
+          "fed_samples": 33280,
+          "lane": 1,
+          "finish_ms_from_replay_start": 5313,
+          "review_ms": 2827
+        },
+        {
+          "fed_samples": 38400,
+          "lane": 0,
+          "finish_ms_from_replay_start": 6843,
+          "review_ms": 1528
+        },
+        {
+          "fed_samples": 79360,
+          "lane": 0,
+          "finish_ms_from_replay_start": 8726,
+          "review_ms": 1883
+        },
+        {
+          "fed_samples": 227840,
+          "lane": 0,
+          "finish_ms_from_replay_start": 17342,
+          "review_ms": 1930
+        },
+        {
+          "fed_samples": 227840,
+          "lane": 1,
+          "finish_ms_from_replay_start": 19442,
+          "review_ms": 2100
+        },
+        {
+          "fed_samples": 273920,
+          "lane": 0,
+          "finish_ms_from_replay_start": 21687,
+          "review_ms": 2245
+        },
+        {
+          "fed_samples": 325120,
+          "lane": 0,
+          "finish_ms_from_replay_start": 27382,
+          "review_ms": 3957
+        },
+        {
+          "fed_samples": 366080,
+          "lane": 0,
+          "finish_ms_from_replay_start": 29127,
+          "review_ms": 1745
+        },
+        {
+          "fed_samples": 366080,
+          "lane": 1,
+          "finish_ms_from_replay_start": 30910,
+          "review_ms": 1783
+        },
+        {
+          "fed_samples": 417280,
+          "lane": 0,
+          "finish_ms_from_replay_start": 33693,
+          "review_ms": 2424
+        },
+        {
+          "fed_samples": 417280,
+          "lane": 1,
+          "finish_ms_from_replay_start": 35523,
+          "review_ms": 1830
+        },
+        {
+          "fed_samples": 463360,
+          "lane": 0,
+          "finish_ms_from_replay_start": 37363,
+          "review_ms": 1840
+        },
+        {
+          "fed_samples": 657920,
+          "lane": 0,
+          "finish_ms_from_replay_start": 49694,
+          "review_ms": 2197
+        }
+      ],
+      "all_nonzero_review_wall_ms": [
+        2827,
+        1528,
+        1883,
+        1930,
+        2100,
+        2245,
+        3957,
+        1745,
+        1783,
+        2424,
+        1830,
+        1840,
+        2197
+      ],
+      "frequency_khz_samples": {
+        "1500000": 10
+      },
+      "cpu_online": [
+        "0-3"
+      ],
+      "audio_capture_xruns": 0,
+      "vpm_peak_queued_frames": 1280,
+      "drops_while_kws_running": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "core_wakes": [
+        {
+          "trial": 1,
+          "fixture_kind": "wake",
+          "fed_ms": 2080,
+          "seq": 14,
+          "target": true,
+          "first_verified_lane": 1,
+          "review_ms": 2827,
+          "fixture_end_to_verified_ms": 3280
+        },
+        {
+          "trial": 2,
+          "fixture_kind": "wake",
+          "fed_ms": 4960,
+          "seq": 19,
+          "target": true,
+          "first_verified_lane": 0,
+          "review_ms": 1883,
+          "fixture_end_to_verified_ms": 4131
+        },
+        {
+          "trial": 5,
+          "fixture_kind": "wake",
+          "fed_ms": 14240,
+          "seq": 24,
+          "target": true,
+          "first_verified_lane": 0,
+          "review_ms": 1930,
+          "fixture_end_to_verified_ms": 3295
+        },
+        {
+          "trial": 6,
+          "fixture_kind": "wake",
+          "fed_ms": 17120,
+          "seq": 29,
+          "target": true,
+          "first_verified_lane": 0,
+          "review_ms": 2245,
+          "fixture_end_to_verified_ms": 5175
+        },
+        {
+          "trial": 7,
+          "fixture_kind": "wake",
+          "fed_ms": 20320,
+          "seq": 34,
+          "target": true,
+          "first_verified_lane": 0,
+          "review_ms": 3957,
+          "fixture_end_to_verified_ms": 7388
+        },
+        {
+          "trial": 8,
+          "fixture_kind": "wake",
+          "fed_ms": 22880,
+          "seq": 38,
+          "target": true,
+          "first_verified_lane": 0,
+          "review_ms": 1745,
+          "fixture_end_to_verified_ms": 6576
+        },
+        {
+          "trial": 9,
+          "fixture_kind": "wake",
+          "fed_ms": 26080,
+          "seq": 42,
+          "target": true,
+          "first_verified_lane": 0,
+          "review_ms": 2424,
+          "fixture_end_to_verified_ms": 7721
+        },
+        {
+          "trial": 10,
+          "fixture_kind": "wake",
+          "fed_ms": 28960,
+          "seq": 47,
+          "target": true,
+          "first_verified_lane": 0,
+          "review_ms": 1840,
+          "fixture_end_to_verified_ms": 8766
+        },
+        {
+          "trial": 14,
+          "fixture_kind": "near",
+          "fed_ms": 41120,
+          "seq": 56,
+          "target": false
+        }
+      ],
+      "keyword_sha256": "dbecc3a4b4fe8036065a94d9be8d0b97e5fc312c5398d0647ee0cfe77d47b3ff",
+      "common_trials_median_ms": 5875.5,
+      "common_trials_median_review_ms": 2087.5
+    },
+    "base-last": {
+      "blocks": 525,
+      "paced_input_elapsed_ms": 59920,
+      "max_write_late_ms": 18154,
+      "ready_ms": 36350,
+      "median_fixture_end_to_verified_ms": 11500.0,
+      "max_fixture_end_to_verified_ms": 18644,
+      "review_chunk": 16,
+      "common_target_trials": [
+        1,
+        2,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "extra_or_repeated_core_wakes": 0,
+      "passing_review_results": [
+        {
+          "fed_samples": 33280,
+          "lane": 1,
+          "finish_ms_from_replay_start": 4346,
+          "review_ms": 1894
+        },
+        {
+          "fed_samples": 38400,
+          "lane": 0,
+          "finish_ms_from_replay_start": 5801,
+          "review_ms": 1455
+        },
+        {
+          "fed_samples": 79360,
+          "lane": 0,
+          "finish_ms_from_replay_start": 9452,
+          "review_ms": 2452
+        },
+        {
+          "fed_samples": 227840,
+          "lane": 0,
+          "finish_ms_from_replay_start": 21831,
+          "review_ms": 2573
+        },
+        {
+          "fed_samples": 227840,
+          "lane": 1,
+          "finish_ms_from_replay_start": 23912,
+          "review_ms": 2079
+        },
+        {
+          "fed_samples": 273920,
+          "lane": 0,
+          "finish_ms_from_replay_start": 26320,
+          "review_ms": 2033
+        },
+        {
+          "fed_samples": 325120,
+          "lane": 0,
+          "finish_ms_from_replay_start": 33186,
+          "review_ms": 4456
+        },
+        {
+          "fed_samples": 366080,
+          "lane": 0,
+          "finish_ms_from_replay_start": 36730,
+          "review_ms": 2847
+        },
+        {
+          "fed_samples": 366080,
+          "lane": 1,
+          "finish_ms_from_replay_start": 38721,
+          "review_ms": 1991
+        },
+        {
+          "fed_samples": 417280,
+          "lane": 0,
+          "finish_ms_from_replay_start": 42584,
+          "review_ms": 2382
+        },
+        {
+          "fed_samples": 417280,
+          "lane": 1,
+          "finish_ms_from_replay_start": 45518,
+          "review_ms": 2934
+        },
+        {
+          "fed_samples": 463360,
+          "lane": 0,
+          "finish_ms_from_replay_start": 47241,
+          "review_ms": 1606
+        }
+      ],
+      "all_nonzero_review_wall_ms": [
+        1894,
+        1455,
+        2452,
+        2573,
+        2079,
+        2033,
+        4456,
+        2847,
+        1991,
+        2382,
+        2934,
+        1606,
+        3567
+      ],
+      "frequency_khz_samples": {
+        "1300000": 10,
+        "1500000": 1
+      },
+      "cpu_online": [
+        "0-3"
+      ],
+      "audio_capture_xruns": 0,
+      "vpm_peak_queued_frames": 1280,
+      "drops_while_kws_running": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "core_wakes": [
+        {
+          "trial": 1,
+          "fixture_kind": "wake",
+          "fed_ms": 2080,
+          "seq": 14,
+          "target": true,
+          "first_verified_lane": 1,
+          "review_ms": 1894,
+          "fixture_end_to_verified_ms": 2313
+        },
+        {
+          "trial": 2,
+          "fixture_kind": "wake",
+          "fed_ms": 4960,
+          "seq": 19,
+          "target": true,
+          "first_verified_lane": 0,
+          "review_ms": 2452,
+          "fixture_end_to_verified_ms": 4857
+        },
+        {
+          "trial": 5,
+          "fixture_kind": "wake",
+          "fed_ms": 14240,
+          "seq": 26,
+          "target": true,
+          "first_verified_lane": 0,
+          "review_ms": 2573,
+          "fixture_end_to_verified_ms": 7784
+        },
+        {
+          "trial": 6,
+          "fixture_kind": "wake",
+          "fed_ms": 17120,
+          "seq": 31,
+          "target": true,
+          "first_verified_lane": 0,
+          "review_ms": 2033,
+          "fixture_end_to_verified_ms": 9808
+        },
+        {
+          "trial": 7,
+          "fixture_kind": "wake",
+          "fed_ms": 20320,
+          "seq": 36,
+          "target": true,
+          "first_verified_lane": 0,
+          "review_ms": 4456,
+          "fixture_end_to_verified_ms": 13192
+        },
+        {
+          "trial": 8,
+          "fixture_kind": "wake",
+          "fed_ms": 22880,
+          "seq": 41,
+          "target": true,
+          "first_verified_lane": 0,
+          "review_ms": 2847,
+          "fixture_end_to_verified_ms": 14179
+        },
+        {
+          "trial": 9,
+          "fixture_kind": "wake",
+          "fed_ms": 26080,
+          "seq": 46,
+          "target": true,
+          "first_verified_lane": 0,
+          "review_ms": 2382,
+          "fixture_end_to_verified_ms": 16612
+        },
+        {
+          "trial": 10,
+          "fixture_kind": "wake",
+          "fed_ms": 28960,
+          "seq": 51,
+          "target": true,
+          "first_verified_lane": 0,
+          "review_ms": 1606,
+          "fixture_end_to_verified_ms": 18644
+        }
+      ],
+      "keyword_sha256": "dbecc3a4b4fe8036065a94d9be8d0b97e5fc312c5398d0647ee0cfe77d47b3ff",
+      "common_trials_median_ms": 11500.0,
+      "common_trials_median_review_ms": 2417.0
+    }
+  },
+  "installed_state": [
+    "release=field-a",
+    "stopped",
+    "boot=disabled",
+    "408",
+    "453",
+    "- STREAM_MUSIC:",
+    "   Muted: false",
+    "   Min: 1",
+    "   Max: 20",
+    "   Current: 2 (speaker): 2, 4000000 (usb_headset): 2, 40000000 (default): 10",
+    "   Devices: speaker"
+  ]
+}

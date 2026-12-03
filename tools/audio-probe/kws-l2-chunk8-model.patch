@@ -1,0 +1,18 @@
+diff --git a/driver.c b/driver.c
+--- a/driver.c
++++ b/driver.c
+@@ -773,6 +773,14 @@
+     if (paired) fprintf(stderr, "[kws] paired PCM input enabled\n");
+     review.detections = &detections;
+     config.max_active_paths = 4;
++    const char *short_chunk = getenv("LX04_KWS_PROBE_REVIEW_CHUNK8");
++    const int review_chunk8 = short_chunk && strcmp(short_chunk, "1") == 0;
++    if (review_chunk8) {
++      config.model_config.transducer.encoder = "review-model/encoder-epoch-13-avg-2-chunk-8-left-64.int8.onnx";
++      config.model_config.transducer.decoder = "review-model/decoder-epoch-13-avg-2-chunk-8-left-64.onnx";
++      config.model_config.transducer.joiner = "review-model/joiner-epoch-13-avg-2-chunk-8-left-64.int8.onnx";
++    }
++    fprintf(stderr, "[l2-model] chunk=%d\n", review_chunk8 ? 8 : 16);
+     review.spotter = SherpaOnnxCreateKeywordSpotter(&config);
+     if (!review.spotter || pthread_create(&review.thread, NULL, review_candidates, &review) != 0) {
+       if (review.spotter) SherpaOnnxDestroyKeywordSpotter(review.spotter);
