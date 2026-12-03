@@ -1,0 +1,206 @@
+diff --git a/driver.c b/driver.c
+index 0f2a4b5..8698b9e 100644
+--- a/driver.c
++++ b/driver.c
+@@ -420,6 +420,7 @@ struct ReviewJob {
+   uint64_t fed, input_ms;
+   double last_token, duration, max_gap;
+   size_t count;
++  unsigned lane;
+   float audio[RING_SAMPLES];
+   float reference[RING_SAMPLES];
+ };
+@@ -443,7 +444,7 @@ static void verify_and_report(const SherpaOnnxKeywordSpotter *spotter,
+                               const char *keyword, uint64_t fed, uint64_t last_feed_ms,
+                               double last_ts, double wake_dur_ms, double max_gap_ms,
+                               const float *snapshot, const float *reference, size_t snapshot_count,
+-                              const atomic_bool *cancel, uint64_t *detections) {
++                              const atomic_bool *cancel, uint64_t *detections, unsigned lane) {
+   unsigned long long wake_dur_u64 = (unsigned long long)(wake_dur_ms + 0.5);
+   unsigned long long max_gap_u64 = (unsigned long long)(max_gap_ms + 0.5);
+
+@@ -497,7 +498,7 @@ static void verify_and_report(const SherpaOnnxKeywordSpotter *spotter,
+     printf(",\"tier\":\"%s\",\"l2_passed\":%s,\"l2_ms\":%llu",
+            tier, l2_passed ? "true" : "false", (unsigned long long)l2_ms);
+   }
+-  printf(",\"wall_ms\":%llu,\"n\":%llu}\n",
++  printf(",\"lane\":%u,\"wall_ms\":%llu,\"n\":%llu}\n", lane,
+          (unsigned long long)monotonic_ms(), (unsigned long long)*detections);
+   fflush(stdout);
+   funlockfile(stdout);
+@@ -525,8 +526,8 @@ static void *review_candidates(void *opaque) {
+     pthread_mutex_unlock(&queue->lock);
+     verify_and_report(queue->spotter, queue->args, job->keyword, job->keyword->label,
+                       job->fed, job->input_ms, job->last_token, job->duration, job->max_gap,
+-                      job->audio, queue->paired ? job->reference : NULL, job->count,
+-                      &queue->cancel, queue->detections);
++                      job->audio, queue->paired && job->lane == 0 ? job->reference : NULL, job->count,
++                      &queue->cancel, queue->detections, job->lane);
+     pthread_mutex_lock(&queue->lock);
+     queue->head = (queue->head + 1) % REVIEW_CAPACITY;
+     queue->count--;
+@@ -538,7 +539,7 @@ static void *review_candidates(void *opaque) {
+
+ static void submit_review(struct ReviewQueue *queue, const struct KwEntry *keyword,
+                           uint64_t fed, uint64_t input_ms, double last_token,
+-                          double duration, double max_gap) {
++                          double duration, double max_gap, unsigned lane) {
+   pthread_mutex_lock(&queue->lock);
+   if (queue->count == REVIEW_CAPACITY) {
+     queue->dropped++;
+@@ -550,8 +551,9 @@ static void submit_review(struct ReviewQueue *queue, const struct KwEntry *keywo
+     job->last_token = last_token;
+     job->duration = duration;
+     job->max_gap = max_gap;
+-    job->count = ring_copy_tail(g_ring, job->audio, RING_SAMPLES);
+-    if (queue->paired) ring_copy_tail(g_reference_ring, job->reference, job->count);
++    job->lane = lane;
++    job->count = ring_copy_tail(lane == 0 ? g_ring : g_reference_ring, job->audio, RING_SAMPLES);
++    if (queue->paired && lane == 0) ring_copy_tail(g_reference_ring, job->reference, job->count);
+     queue->count++;
+     pthread_cond_signal(&queue->wake);
+   }
+@@ -659,6 +661,19 @@ int main(int argc, char **argv) {
+     SherpaOnnxDestroyKeywordSpotter(spotter);
+     return 2;
+   }
++  const char *test_mode = getenv("LX04_KWS_TEST_TWO_STREAMS");
++  const int two_streams = paired && test_mode &&
++      (strcmp(test_mode, "serial") == 0 || strcmp(test_mode, "batch") == 0);
++  const int batch_decode = two_streams && strcmp(test_mode, "batch") == 0;
++  const SherpaOnnxOnlineStream *peer = two_streams
++      ? SherpaOnnxCreateKeywordStreamWithKeywords(spotter, l1_buf) : NULL;
++  if (two_streams && !peer) {
++    fprintf(stderr, "[kws] peer stream create failed\n");
++    SherpaOnnxDestroyOnlineStream(stream);
++    SherpaOnnxDestroyKeywordSpotter(spotter);
++    return 2;
++  }
++  if (two_streams) fprintf(stderr, "[kws] two streams batch=%d\n", batch_decode);
+   uint64_t detections = 0;
+   static struct ReviewQueue review = {
+     .lock = PTHREAD_MUTEX_INITIALIZER, .wake = PTHREAD_COND_INITIALIZER,
+@@ -671,6 +686,7 @@ int main(int argc, char **argv) {
+     review.spotter = SherpaOnnxCreateKeywordSpotter(&config);
+     if (!review.spotter || pthread_create(&review.thread, NULL, review_candidates, &review) != 0) {
+       if (review.spotter) SherpaOnnxDestroyKeywordSpotter(review.spotter);
++      if (peer) SherpaOnnxDestroyOnlineStream(peer);
+       SherpaOnnxDestroyOnlineStream(stream);
+       SherpaOnnxDestroyKeywordSpotter(spotter);
+       fputs("{\"event\":\"error\",\"stage\":\"review\"}\n", stdout);
+@@ -823,49 +839,73 @@ int main(int argc, char **argv) {
+     uint64_t feature_start = monotonic_ms();
+     SherpaOnnxOnlineStreamAcceptWaveform(stream, SAMPLE_RATE, samples, (int32_t)nsamp);
+     feature_ms += monotonic_ms() - feature_start;
++    if (peer) {
++      for (size_t i = 0; i < nsamp; ++i) samples[i] = (float)block[2 * i + 1] / 32768.0f;
++      SherpaOnnxOnlineStreamAcceptWaveform(peer, SAMPLE_RATE, samples, (int32_t)nsamp);
++    }
+     fed += nsamp;
+     last_feed_ms = monotonic_ms();
+
+-    while (!g_stop && SherpaOnnxIsKeywordStreamReady(spotter, stream)) {
++    while (!g_stop) {
++      const SherpaOnnxOnlineStream *ready_streams[2];
++      unsigned ready_lanes[2];
++      int ready_count = 0;
++      if (SherpaOnnxIsKeywordStreamReady(spotter, stream)) {
++        ready_streams[ready_count] = stream;
++        ready_lanes[ready_count++] = 0;
++      }
++      if (peer && SherpaOnnxIsKeywordStreamReady(spotter, peer)) {
++        ready_streams[ready_count] = peer;
++        ready_lanes[ready_count++] = 1;
++      }
++      if (ready_count == 0) break;
+       uint64_t decode_start = monotonic_ms();
+-      SherpaOnnxDecodeKeywordStream(spotter, stream);
++      if (batch_decode && ready_count > 1) {
++        SherpaOnnxDecodeMultipleKeywordStreams(spotter, ready_streams, ready_count);
++      } else {
++        for (int k = 0; k < ready_count; ++k) {
++          SherpaOnnxDecodeKeywordStream(spotter, ready_streams[k]);
++        }
++      }
+       decode_ms += monotonic_ms() - decode_start;
+-      decode_chunks++;
+-      const SherpaOnnxKeywordResult *r = SherpaOnnxGetKeywordResult(spotter, stream);
+-      if (r && r->keyword && r->keyword[0] != '\0') {
+-        double first_ts = -1.0;
+-        double last_ts = 0.0;   // phrase-relative; kept for telemetry & log
+-        double max_gap_s = 0.0;
+-        double prev_ts = -1.0;
+-        for (int32_t i = 0; i < r->count; i++) {
+-          if (r->timestamps) {
+-            double ts = r->timestamps[i];
+-            if (first_ts < 0.0 || ts < first_ts) first_ts = ts;
+-            if (ts > last_ts) last_ts = ts;
+-            if (prev_ts >= 0.0) {
+-              double gap = ts - prev_ts;
+-              if (gap > max_gap_s) max_gap_s = gap;
++      decode_chunks += (uint64_t)ready_count;
++      for (int k = 0; k < ready_count; ++k) {
++        const SherpaOnnxKeywordResult *r = SherpaOnnxGetKeywordResult(spotter, ready_streams[k]);
++        if (r && r->keyword && r->keyword[0] != '\0') {
++          double first_ts = -1.0;
++          double last_ts = 0.0;   // phrase-relative; kept for telemetry & log
++          double max_gap_s = 0.0;
++          double prev_ts = -1.0;
++          for (int32_t i = 0; i < r->count; i++) {
++            if (r->timestamps) {
++              double ts = r->timestamps[i];
++              if (first_ts < 0.0 || ts < first_ts) first_ts = ts;
++              if (ts > last_ts) last_ts = ts;
++              if (prev_ts >= 0.0) {
++                double gap = ts - prev_ts;
++                if (gap > max_gap_s) max_gap_s = gap;
++              }
++              prev_ts = ts;
+             }
+-            prev_ts = ts;
+           }
++          double wake_dur_ms = (first_ts >= 0.0 && last_ts >= first_ts)
++              ? (last_ts - first_ts) * 1000.0 + 80.0
++              : 0.0;
++          double max_gap_ms = max_gap_s * 1000.0;
++          const struct KwEntry *kw = find_kw(kw_entries, kw_count, r->keyword);
++          if (async && kw && kw->token_count >= args.l2_min_tokens) {
++            submit_review(&review, kw, fed, last_feed_ms, last_ts, wake_dur_ms, max_gap_ms, ready_lanes[k]);
++          } else {
++            verify_and_report(l2_enabled ? spotter : NULL, &args, kw, r->keyword,
++                              fed, last_feed_ms, last_ts, wake_dur_ms, max_gap_ms,
++                              NULL, NULL, 0, NULL, &detections, ready_lanes[k]);
++          }
++          // Reset so the same phrase can trigger again; the stream keeps its
++          // feature pipeline, the decoder state restarts.
++          SherpaOnnxResetKeywordStream(spotter, ready_streams[k]);
+         }
+-        double wake_dur_ms = (first_ts >= 0.0 && last_ts >= first_ts)
+-            ? (last_ts - first_ts) * 1000.0 + 80.0
+-            : 0.0;
+-        double max_gap_ms = max_gap_s * 1000.0;
+-        const struct KwEntry *kw = find_kw(kw_entries, kw_count, r->keyword);
+-        if (async && kw && kw->token_count >= args.l2_min_tokens) {
+-          submit_review(&review, kw, fed, last_feed_ms, last_ts, wake_dur_ms, max_gap_ms);
+-        } else {
+-          verify_and_report(l2_enabled ? spotter : NULL, &args, kw, r->keyword,
+-                            fed, last_feed_ms, last_ts, wake_dur_ms, max_gap_ms,
+-                            NULL, NULL, 0, NULL, &detections);
+-        }
+-        // Reset so the same phrase can trigger again; the stream keeps its
+-        // feature pipeline, the decoder state restarts.
+-        SherpaOnnxResetKeywordStream(spotter, stream);
++        SherpaOnnxDestroyKeywordResult(r);
+       }
+-      SherpaOnnxDestroyKeywordResult(r);
+     }
+     uint64_t profile_now = monotonic_ms();
+     if (profile_now - profile_start >= 10000) {
+@@ -901,6 +941,7 @@ int main(int argc, char **argv) {
+          (unsigned long long)review.dropped, (unsigned long long)input_ms);
+   fflush(stdout);
+   if (vad) SherpaOnnxDestroyVoiceActivityDetector(vad);
++  if (peer) SherpaOnnxDestroyOnlineStream(peer);
+   SherpaOnnxDestroyOnlineStream(stream);
+   SherpaOnnxDestroyKeywordSpotter(spotter);
+   return input_error ? 2 : 0;
