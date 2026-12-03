@@ -70,6 +70,27 @@ try {
         $matches = @($closed | Where-Object { $_.event.seq -lt $transcript.seq -and $_.identity -ceq $key })
         if ($matches.Count -eq 1) { $matches[0].event }
     }
+    # Keep milestones for missed turns without exporting recognition text or audio.
+    $captureKinds = @('mic_speech_started', 'mic_segment_closed', 'kws_bare_wake_confirmed',
+        'mic_asr_skipped', 'mic_transcript_source', 'mic_segment_empty', 'mic_asr_failed',
+        'stale_context_transcript_rejected', 'mic_input_result_rejected', 'mic_ignored_unwoken',
+        'mic_followup_gated_by_media', 'mic_suppressed_self_echo', 'mic_segment_was_own_cue',
+        'barge_in_tail_only_segment_dropped', 'participation_decision')
+    $captureEvents = foreach ($event in $target) {
+        if ($event.kind -notin $captureKinds) { continue }
+        $segment = if ($event.kind -eq 'mic_transcript_source') { Find-ClosedSegment $event }
+        [pscustomobject]@{
+            seq = $event.seq
+            ts_ms = $event.ts_ms
+            kind = $event.kind
+            input_id = $event.input_id
+            close_seq = $segment.seq
+            close_reason = $event.close_reason
+            outcome = $event.outcome
+            decision = $event.decision
+            reason = if ($event.kind -eq 'participation_decision') { $event.reason }
+        }
+    }
     $httpRows = @()
     if ($IncludeAsrHttp) {
         $httpRows = @(Invoke-Device shell 'grep -F "mic_asr{" /data/adb/lx04-mate/core.log || :' | ForEach-Object {
@@ -228,6 +249,7 @@ try {
         event_source = $source
         wake_sequences = @($target | Where-Object kind -eq 'keyword_wake' | ForEach-Object seq)
         wake_events = @($target | Where-Object kind -eq 'keyword_wake' | Select-Object seq, ts_ms)
+        capture_events = @($captureEvents | Where-Object { $null -ne $_ })
         asr_failures = @($failures | Where-Object { $null -ne $_ })
         unwoken_sequences = @($target | Where-Object kind -eq 'mic_ignored_unwoken' | ForEach-Object seq)
         requests = @($turns | Where-Object { $null -ne $_ })

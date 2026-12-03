@@ -51,6 +51,20 @@
       "excludes_turn_before_baseline": true
     }
   },
+  "capture_event_cross_check": {
+    "from": 706,
+    "to": 767,
+    "projected_events": 24,
+    "speech_start_sequences": [706, 748, 752, 756, 760, 764],
+    "close_sequences": [708, 749, 753, 757, 761, 765],
+    "transcript_sequences": [710, 750, 754, 758, 762, 766],
+    "recognition_failure_sequences": [751, 763],
+    "unwoken_sequences": [755, 759, 767],
+    "request_sequences": [714],
+    "all_transcripts_linked_to_their_unique_capture_ticket": true,
+    "only_allowlisted_metadata_exported": true,
+    "empty_recent_window_verified": true
+  },
   "after_prior_observation": {
     "from": 768,
     "to": 3751,
