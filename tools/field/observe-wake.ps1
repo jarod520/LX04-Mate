@@ -23,6 +23,35 @@ function Select-WakeEvents($events, [long]$after) {
         keyword,provenance,fed_ms,lag_ms,kws_tier,wake_dur_ms,max_gap_ms,l2_passed,self_heard,play_id,
         pre_wake_speech_ms,wake_level_delta_db,open_speech_elapsed_ms,phrase,skipped
 }
+function Measure-WakeTrial($events) {
+    $verified = @($events | Where-Object {
+        $_.kind -eq 'keyword_source' -and $_.kws_tier -eq 'real' -and $_.l2_passed -eq $true
+    })
+    $decisions = @($events | Where-Object { $_.kind -in 'keyword_wake','keyword_ignored' })
+    foreach ($candidate in $verified) {
+        $related = @()
+        if ($null -ne $candidate.fed_ms -and $candidate.keyword) {
+            $sameKey = @($verified | Where-Object {
+                $_.keyword -ceq $candidate.keyword -and $_.fed_ms -eq $candidate.fed_ms
+            })
+            if ($sameKey.Count -eq 1) {
+                $related = @($decisions | Where-Object {
+                    $_.seq -gt $candidate.seq -and $_.keyword -ceq $candidate.keyword -and
+                    $_.fed_ms -eq $candidate.fed_ms
+                })
+            }
+        }
+        $decision = if ($related.Count -eq 1) { $related[0] }
+        [pscustomobject]@{
+            candidate_sequence = $candidate.seq
+            fed_ms = $candidate.fed_ms
+            provenance = $candidate.provenance
+            decision_sequence = $decision.seq
+            decision = $decision.kind
+            reason = $decision.reason
+        }
+    }
+}
 function Select-CompletedCue($events, [long]$after) {
     foreach ($completion in ($events | Where-Object {
         $_.seq -gt $after -and $_.kind -eq 'wake_ack_settled' -and $_.outcome -eq 'finished' -and $_.phrase
@@ -94,6 +123,7 @@ try {
                     last_sequence = $latest.seq
                     speech_segments = @($observed | Where-Object kind -eq 'mic_segment_closed').Count
                     local_wakes = $local.Count
+                    kws_verified = @(Measure-WakeTrial $observed.ToArray())
                     asr_wakes = @($observed | Where-Object kind -eq 'asr_wake_admitted').Count
                     cue_completed = $completed.Count
                     cue_timings = $completed
