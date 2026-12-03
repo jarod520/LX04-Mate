@@ -1,0 +1,165 @@
+diff --git a/driver.c b/driver.c
+index 8698b9e..52666b9 100644
+--- a/driver.c
++++ b/driver.c
+@@ -560,6 +560,54 @@ static void submit_review(struct ReviewQueue *queue, const struct KwEntry *keywo
+   pthread_mutex_unlock(&queue->lock);
+ }
+
++struct PeerDecoder {
++  const SherpaOnnxKeywordSpotter *spotter;
++  const SherpaOnnxOnlineStream *stream;
++  pthread_t thread;
++  pthread_mutex_t mutex;
++  pthread_cond_t work;
++  pthread_cond_t done;
++  int pending;
++  int closed;
++};
++
++static void *decode_peer(void *opaque) {
++  struct PeerDecoder *peer = opaque;
++  pthread_mutex_lock(&peer->mutex);
++  while (!peer->closed) {
++    while (!peer->pending && !peer->closed) pthread_cond_wait(&peer->work, &peer->mutex);
++    if (peer->closed) break;
++    pthread_mutex_unlock(&peer->mutex);
++    SherpaOnnxDecodeKeywordStream(peer->spotter, peer->stream);
++    pthread_mutex_lock(&peer->mutex);
++    peer->pending = 0;
++    pthread_cond_signal(&peer->done);
++  }
++  pthread_mutex_unlock(&peer->mutex);
++  return NULL;
++}
++
++static void start_peer_chunk(struct PeerDecoder *peer) {
++  pthread_mutex_lock(&peer->mutex);
++  peer->pending = 1;
++  pthread_cond_signal(&peer->work);
++  pthread_mutex_unlock(&peer->mutex);
++}
++
++static void wait_peer_chunk(struct PeerDecoder *peer) {
++  pthread_mutex_lock(&peer->mutex);
++  while (peer->pending) pthread_cond_wait(&peer->done, &peer->mutex);
++  pthread_mutex_unlock(&peer->mutex);
++}
++
++static void stop_peer(struct PeerDecoder *peer) {
++  pthread_mutex_lock(&peer->mutex);
++  peer->closed = 1;
++  pthread_cond_signal(&peer->work);
++  pthread_mutex_unlock(&peer->mutex);
++  pthread_join(peer->thread, NULL);
++}
++
+ int main(int argc, char **argv) {
+   contrast_label = getenv("LX04_KWS_CONTRAST_LABEL");
+   contrast_tokens = getenv("LX04_KWS_CONTRAST_TOKENS");
+@@ -662,18 +710,28 @@ int main(int argc, char **argv) {
+     return 2;
+   }
+   const char *test_mode = getenv("LX04_KWS_TEST_TWO_STREAMS");
+-  const int two_streams = paired && test_mode &&
+-      (strcmp(test_mode, "serial") == 0 || strcmp(test_mode, "batch") == 0);
++  const int parallel = paired && test_mode && strcmp(test_mode, "parallel") == 0;
++  const int two_streams = parallel || (paired && test_mode &&
++      (strcmp(test_mode, "serial") == 0 || strcmp(test_mode, "batch") == 0));
+   const int batch_decode = two_streams && strcmp(test_mode, "batch") == 0;
+-  const SherpaOnnxOnlineStream *peer = two_streams
+-      ? SherpaOnnxCreateKeywordStreamWithKeywords(spotter, l1_buf) : NULL;
+-  if (two_streams && !peer) {
+-    fprintf(stderr, "[kws] peer stream create failed\n");
++  const SherpaOnnxKeywordSpotter *peer_spotter = parallel
++      ? SherpaOnnxCreateKeywordSpotter(&config) : spotter;
++  const SherpaOnnxOnlineStream *peer = two_streams && peer_spotter
++      ? SherpaOnnxCreateKeywordStreamWithKeywords(peer_spotter, l1_buf) : NULL;
++  struct PeerDecoder peer_decoder = {
++    .spotter = peer_spotter, .stream = peer, .mutex = PTHREAD_MUTEX_INITIALIZER,
++    .work = PTHREAD_COND_INITIALIZER, .done = PTHREAD_COND_INITIALIZER,
++  };
++  if (two_streams && (!peer || (parallel &&
++      pthread_create(&peer_decoder.thread, NULL, decode_peer, &peer_decoder) != 0))) {
++    fprintf(stderr, "[kws] peer decoder initialization failed\n");
++    if (peer) SherpaOnnxDestroyOnlineStream(peer);
++    if (parallel && peer_spotter) SherpaOnnxDestroyKeywordSpotter(peer_spotter);
+     SherpaOnnxDestroyOnlineStream(stream);
+     SherpaOnnxDestroyKeywordSpotter(spotter);
+     return 2;
+   }
+-  if (two_streams) fprintf(stderr, "[kws] two streams batch=%d\n", batch_decode);
++  if (two_streams) fprintf(stderr, "[kws] two streams batch=%d parallel=%d\n", batch_decode, parallel);
+   uint64_t detections = 0;
+   static struct ReviewQueue review = {
+     .lock = PTHREAD_MUTEX_INITIALIZER, .wake = PTHREAD_COND_INITIALIZER,
+@@ -686,7 +744,9 @@ int main(int argc, char **argv) {
+     review.spotter = SherpaOnnxCreateKeywordSpotter(&config);
+     if (!review.spotter || pthread_create(&review.thread, NULL, review_candidates, &review) != 0) {
+       if (review.spotter) SherpaOnnxDestroyKeywordSpotter(review.spotter);
++      if (parallel) stop_peer(&peer_decoder);
+       if (peer) SherpaOnnxDestroyOnlineStream(peer);
++      if (parallel) SherpaOnnxDestroyKeywordSpotter(peer_spotter);
+       SherpaOnnxDestroyOnlineStream(stream);
+       SherpaOnnxDestroyKeywordSpotter(spotter);
+       fputs("{\"event\":\"error\",\"stage\":\"review\"}\n", stdout);
+@@ -854,23 +914,29 @@ int main(int argc, char **argv) {
+         ready_streams[ready_count] = stream;
+         ready_lanes[ready_count++] = 0;
+       }
+-      if (peer && SherpaOnnxIsKeywordStreamReady(spotter, peer)) {
++      if (peer && SherpaOnnxIsKeywordStreamReady(peer_spotter, peer)) {
+         ready_streams[ready_count] = peer;
+         ready_lanes[ready_count++] = 1;
+       }
+       if (ready_count == 0) break;
+       uint64_t decode_start = monotonic_ms();
+-      if (batch_decode && ready_count > 1) {
++      if (parallel && ready_count > 1) {
++        start_peer_chunk(&peer_decoder);
++        SherpaOnnxDecodeKeywordStream(spotter, stream);
++        wait_peer_chunk(&peer_decoder);
++      } else if (batch_decode && ready_count > 1) {
+         SherpaOnnxDecodeMultipleKeywordStreams(spotter, ready_streams, ready_count);
+       } else {
+         for (int k = 0; k < ready_count; ++k) {
+-          SherpaOnnxDecodeKeywordStream(spotter, ready_streams[k]);
++          SherpaOnnxDecodeKeywordStream(ready_lanes[k] == 0 ? spotter : peer_spotter,
++                                       ready_streams[k]);
+         }
+       }
+       decode_ms += monotonic_ms() - decode_start;
+       decode_chunks += (uint64_t)ready_count;
+       for (int k = 0; k < ready_count; ++k) {
+-        const SherpaOnnxKeywordResult *r = SherpaOnnxGetKeywordResult(spotter, ready_streams[k]);
++        const SherpaOnnxKeywordSpotter *lane_spotter = ready_lanes[k] == 0 ? spotter : peer_spotter;
++        const SherpaOnnxKeywordResult *r = SherpaOnnxGetKeywordResult(lane_spotter, ready_streams[k]);
+         if (r && r->keyword && r->keyword[0] != '\0') {
+           double first_ts = -1.0;
+           double last_ts = 0.0;   // phrase-relative; kept for telemetry & log
+@@ -896,13 +962,13 @@ int main(int argc, char **argv) {
+           if (async && kw && kw->token_count >= args.l2_min_tokens) {
+             submit_review(&review, kw, fed, last_feed_ms, last_ts, wake_dur_ms, max_gap_ms, ready_lanes[k]);
+           } else {
+-            verify_and_report(l2_enabled ? spotter : NULL, &args, kw, r->keyword,
++            verify_and_report(l2_enabled ? lane_spotter : NULL, &args, kw, r->keyword,
+                               fed, last_feed_ms, last_ts, wake_dur_ms, max_gap_ms,
+                               NULL, NULL, 0, NULL, &detections, ready_lanes[k]);
+           }
+           // Reset so the same phrase can trigger again; the stream keeps its
+           // feature pipeline, the decoder state restarts.
+-          SherpaOnnxResetKeywordStream(spotter, ready_streams[k]);
++          SherpaOnnxResetKeywordStream(lane_spotter, ready_streams[k]);
+         }
+         SherpaOnnxDestroyKeywordResult(r);
+       }
+@@ -941,7 +1007,9 @@ int main(int argc, char **argv) {
+          (unsigned long long)review.dropped, (unsigned long long)input_ms);
+   fflush(stdout);
+   if (vad) SherpaOnnxDestroyVoiceActivityDetector(vad);
++  if (parallel) stop_peer(&peer_decoder);
+   if (peer) SherpaOnnxDestroyOnlineStream(peer);
++  if (parallel) SherpaOnnxDestroyKeywordSpotter(peer_spotter);
+   SherpaOnnxDestroyOnlineStream(stream);
+   SherpaOnnxDestroyKeywordSpotter(spotter);
+   return input_error ? 2 : 0;
