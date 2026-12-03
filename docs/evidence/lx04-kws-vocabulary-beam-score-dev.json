@@ -1,0 +1,320 @@
+{
+  "dates": [
+    "2026-12-03",
+    "2026-12-04"
+  ],
+  "device": "LX04 development .61",
+  "scope": "Single standalone ARMv7 replay per condition, same full keyword table, PCM, and L2 settings. The 42-second television section is followed by 3 synthesized switch phrases; the fixture tests KWS candidates independently of the gateway mode-switch action.",
+  "fixture_sha256": "3f0cfa4b1119bf3fcf061cea7ec29d9999c954da86f58a25635271be7fc8c6a2",
+  "frames_per_track": 798720,
+  "emitted_on_enhanced_lane": 0,
+  "wake_targets": 10,
+  "non_targets": 4,
+  "appended_switch_targets": 3,
+  "results": {
+    "default": {
+      "switch_l1_score": 4.0,
+      "l1_beam_width": 4,
+      "l2_beam_width": 4,
+      "wake_hits": [
+        1,
+        2,
+        5,
+        6,
+        8,
+        9,
+        10
+      ],
+      "false_wakes": [],
+      "switch_hits": [
+        {
+          "fed_ms": 44640,
+          "keyword": "切换小爱",
+          "lane": 0,
+          "passed": true,
+          "duration_ms": 680,
+          "max_gap_ms": 120,
+          "lag_ms": 994,
+          "l2_ms": 777
+        },
+        {
+          "fed_ms": 46560,
+          "keyword": "切换小爱",
+          "lane": 0,
+          "passed": true,
+          "duration_ms": 760,
+          "max_gap_ms": 160,
+          "lag_ms": 1203,
+          "l2_ms": 1006
+        },
+        {
+          "fed_ms": 48480,
+          "keyword": "切换小爱",
+          "lane": 0,
+          "passed": true,
+          "duration_ms": 720,
+          "max_gap_ms": 160,
+          "lag_ms": 1205,
+          "l2_ms": 1003
+        }
+      ],
+      "trial_7_candidates": [],
+      "ready_ms": 32098,
+      "elapsed_ms": 49840,
+      "pacer_max_late_ms": 4,
+      "keyword_sha256": "dbecc3a4b4fe8036065a94d9be8d0b97e5fc312c5398d0647ee0cfe77d47b3ff"
+    },
+    "reduced": {
+      "switch_l1_score": 2.5,
+      "l1_beam_width": 4,
+      "l2_beam_width": 4,
+      "wake_hits": [
+        1,
+        2,
+        5,
+        6,
+        8,
+        9,
+        10
+      ],
+      "false_wakes": [],
+      "switch_hits": [
+        {
+          "fed_ms": 44640,
+          "keyword": "切换小爱",
+          "lane": 0,
+          "passed": true,
+          "duration_ms": 680,
+          "max_gap_ms": 120,
+          "lag_ms": 1014,
+          "l2_ms": 818
+        },
+        {
+          "fed_ms": 46560,
+          "keyword": "切换小爱",
+          "lane": 0,
+          "passed": true,
+          "duration_ms": 720,
+          "max_gap_ms": 160,
+          "lag_ms": 1175,
+          "l2_ms": 974
+        },
+        {
+          "fed_ms": 48480,
+          "keyword": "切换小爱",
+          "lane": 0,
+          "passed": true,
+          "duration_ms": 720,
+          "max_gap_ms": 160,
+          "lag_ms": 1229,
+          "l2_ms": 1014
+        }
+      ],
+      "trial_7_candidates": [],
+      "ready_ms": 33261,
+      "elapsed_ms": 49840,
+      "pacer_max_late_ms": 4,
+      "keyword_sha256": "dbecc3a4b4fe8036065a94d9be8d0b97e5fc312c5398d0647ee0cfe77d47b3ff"
+    },
+    "soft": {
+      "switch_l1_score": 0.01,
+      "l1_beam_width": 4,
+      "l2_beam_width": 4,
+      "wake_hits": [
+        1,
+        2,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "false_wakes": [],
+      "switch_hits": [],
+      "trial_7_candidates": [
+        {
+          "fed_ms": 20320,
+          "keyword": "你好高达",
+          "lane": 0,
+          "passed": true,
+          "duration_ms": 720,
+          "max_gap_ms": 240,
+          "lag_ms": 1980,
+          "l2_ms": 1773
+        }
+      ],
+      "ready_ms": 32299,
+      "elapsed_ms": 49841,
+      "pacer_max_late_ms": 7,
+      "keyword_sha256": "dbecc3a4b4fe8036065a94d9be8d0b97e5fc312c5398d0647ee0cfe77d47b3ff"
+    },
+    "beam5": {
+      "switch_l1_score": 4.0,
+      "l1_beam_width": 5,
+      "l2_beam_width": 4,
+      "wake_hits": [
+        1,
+        2,
+        5,
+        6,
+        8,
+        9,
+        10
+      ],
+      "false_wakes": [],
+      "switch_hits": [
+        {
+          "fed_ms": 44640,
+          "keyword": "切换小爱",
+          "lane": 0,
+          "passed": true,
+          "duration_ms": 680,
+          "max_gap_ms": 120,
+          "lag_ms": 1007,
+          "l2_ms": 812
+        },
+        {
+          "fed_ms": 46560,
+          "keyword": "切换小爱",
+          "lane": 0,
+          "passed": true,
+          "duration_ms": 680,
+          "max_gap_ms": 120,
+          "lag_ms": 1039,
+          "l2_ms": 841
+        },
+        {
+          "fed_ms": 48480,
+          "keyword": "切换小爱",
+          "lane": 0,
+          "passed": true,
+          "duration_ms": 760,
+          "max_gap_ms": 200,
+          "lag_ms": 1210,
+          "l2_ms": 1013
+        }
+      ],
+      "trial_7_candidates": [
+        {
+          "fed_ms": 20320,
+          "keyword": "你好高达",
+          "lane": 0,
+          "passed": false,
+          "duration_ms": 1040,
+          "max_gap_ms": 280,
+          "lag_ms": 2590,
+          "l2_ms": 2395
+        }
+      ],
+      "ready_ms": 32389,
+      "elapsed_ms": 49840,
+      "pacer_max_late_ms": 4,
+      "keyword_sha256": "dbecc3a4b4fe8036065a94d9be8d0b97e5fc312c5398d0647ee0cfe77d47b3ff"
+    },
+    "one": {
+      "switch_l1_score": 1.0,
+      "l1_beam_width": 4,
+      "l2_beam_width": 4,
+      "wake_hits": [
+        1,
+        2,
+        5,
+        6,
+        8,
+        9,
+        10
+      ],
+      "false_wakes": [],
+      "switch_hits": [
+        {
+          "fed_ms": 44640,
+          "keyword": "切换小爱",
+          "lane": 0,
+          "passed": true,
+          "duration_ms": 680,
+          "max_gap_ms": 120,
+          "lag_ms": 1107,
+          "l2_ms": 909
+        },
+        {
+          "fed_ms": 46560,
+          "keyword": "切换小爱",
+          "lane": 0,
+          "passed": true,
+          "duration_ms": 720,
+          "max_gap_ms": 160,
+          "lag_ms": 1210,
+          "l2_ms": 1016
+        },
+        {
+          "fed_ms": 48480,
+          "keyword": "切换小爱",
+          "lane": 0,
+          "passed": true,
+          "duration_ms": 720,
+          "max_gap_ms": 160,
+          "lag_ms": 1202,
+          "l2_ms": 1003
+        }
+      ],
+      "trial_7_candidates": [],
+      "ready_ms": 32776,
+      "elapsed_ms": 49840,
+      "pacer_max_late_ms": 3,
+      "keyword_sha256": "dbecc3a4b4fe8036065a94d9be8d0b97e5fc312c5398d0647ee0cfe77d47b3ff"
+    },
+    "onefive": {
+      "switch_l1_score": 1.5,
+      "l1_beam_width": 4,
+      "l2_beam_width": 4,
+      "wake_hits": [
+        1,
+        2,
+        5,
+        6,
+        8,
+        9,
+        10
+      ],
+      "false_wakes": [],
+      "switch_hits": [
+        {
+          "fed_ms": 44640,
+          "keyword": "切换小爱",
+          "lane": 0,
+          "passed": true,
+          "duration_ms": 680,
+          "max_gap_ms": 120,
+          "lag_ms": 1012,
+          "l2_ms": 818
+        },
+        {
+          "fed_ms": 46560,
+          "keyword": "切换小爱",
+          "lane": 0,
+          "passed": true,
+          "duration_ms": 720,
+          "max_gap_ms": 160,
+          "lag_ms": 1171,
+          "l2_ms": 973
+        },
+        {
+          "fed_ms": 48480,
+          "keyword": "切换小爱",
+          "lane": 0,
+          "passed": true,
+          "duration_ms": 720,
+          "max_gap_ms": 160,
+          "lag_ms": 1322,
+          "l2_ms": 1128
+        }
+      ],
+      "trial_7_candidates": [],
+      "ready_ms": 32670,
+      "elapsed_ms": 49840,
+      "pacer_max_late_ms": 15,
+      "keyword_sha256": "dbecc3a4b4fe8036065a94d9be8d0b97e5fc312c5398d0647ee0cfe77d47b3ff"
+    }
+  }
+}
