@@ -1,0 +1,29 @@
+diff --git a/driver.c b/driver.c
+index 185b1de..afa1970 100644
+--- a/driver.c
++++ b/driver.c
+@@ -449,6 +449,24 @@ static void verify_and_report(const SherpaOnnxKeywordSpotter *spotter,
+                                       args->l2_threshold, wake_dur_ms,
+                                       snapshot, snapshot_count, cancel);
+       l2_ms = monotonic_ms() - l2_t0;
++      static const float lower_thresholds[] = {0.025f, 0.010f};
++      for (size_t i = 0; i < sizeof(lower_thresholds) / sizeof(*lower_thresholds); i++) {
++        const float lower = lower_thresholds[i];
++        const int target_only = run_l2_slice_verify(spotter, kw, args->l2_score, lower,
++                                                   wake_dur_ms, snapshot, snapshot_count, cancel);
++        fprintf(stderr, "[l2-threshold] end=%llu threshold=%.3f contrast=0 result=%d\n",
++                (unsigned long long)fed, lower, target_only);
++        if (strcmp(kw->label, "你好高达") == 0) {
++          contrast_label = kw->label;
++          contrast_tokens = "n ǐ h ǎo g āo y ǎ";
++          const int competition = run_l2_slice_verify(spotter, kw, args->l2_score, lower,
++                                                        wake_dur_ms, snapshot, snapshot_count, cancel);
++          contrast_label = NULL;
++          contrast_tokens = NULL;
++          fprintf(stderr, "[l2-threshold] end=%llu threshold=%.3f contrast=1 result=%d\n",
++                  (unsigned long long)fed, lower, competition);
++        }
++      }
+       tier = (dur_ok && l2_passed) ? "real" : "suspect";
+     } else {
+       // Frame-duration + token-gap acoustic check without duplicating
