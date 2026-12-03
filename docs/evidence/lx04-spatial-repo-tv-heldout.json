@@ -1,0 +1,263 @@
+{
+  "date": "2026-12-03",
+  "release": "field-spatial-repo",
+  "kws_sha256": "8344e3859cef4c1624ff32902d022f22d8786df97dfb91cd27cb53e4ea1376eb",
+  "sampling": "offline, separate processes",
+  "samples_per_track": 672000,
+  "enhanced_sha256": "856c2434077d1d593077281dc9ac2d29453c2d009f50365580e49560a5ad12b2",
+  "spatial_mics_sha256": "8f46e637bafb290bd176c35d11c568fa174c3dc66bccb9d13a53ef62987f368f",
+  "hits": [
+    1,
+    2,
+    5,
+    6,
+    8,
+    9,
+    10
+  ],
+  "non_target_accepts": 0,
+  "trials": [
+    {
+      "trial": 1,
+      "kind": "wake",
+      "snr_db": 12,
+      "enhanced": [
+        {
+          "at_ms": 2400,
+          "within_target": true,
+          "max_gap_ms": 280,
+          "review_ms": 1079,
+          "passed": true
+        }
+      ],
+      "spatial_mics": [
+        {
+          "at_ms": 2080,
+          "within_target": true,
+          "max_gap_ms": 280,
+          "review_ms": 1140,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "trial": 2,
+      "kind": "wake",
+      "snr_db": 6,
+      "enhanced": [
+        {
+          "at_ms": 4960,
+          "within_target": true,
+          "max_gap_ms": 160,
+          "review_ms": 937,
+          "passed": true
+        }
+      ],
+      "spatial_mics": []
+    },
+    {
+      "trial": 3,
+      "kind": "wake",
+      "snr_db": 0,
+      "enhanced": [],
+      "spatial_mics": [
+        {
+          "at_ms": 8160,
+          "within_target": true,
+          "max_gap_ms": 240,
+          "review_ms": 960,
+          "passed": false
+        }
+      ]
+    },
+    {
+      "trial": 4,
+      "kind": "wake",
+      "snr_db": -6,
+      "enhanced": [
+        {
+          "at_ms": 11040,
+          "within_target": true,
+          "max_gap_ms": 440,
+          "review_ms": 0,
+          "passed": false
+        }
+      ],
+      "spatial_mics": []
+    },
+    {
+      "trial": 5,
+      "kind": "wake",
+      "snr_db": 6,
+      "enhanced": [
+        {
+          "at_ms": 14240,
+          "within_target": true,
+          "max_gap_ms": 240,
+          "review_ms": 1202,
+          "passed": true
+        }
+      ],
+      "spatial_mics": [
+        {
+          "at_ms": 14240,
+          "within_target": true,
+          "max_gap_ms": 200,
+          "review_ms": 958,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "trial": 6,
+      "kind": "wake",
+      "snr_db": 0,
+      "enhanced": [
+        {
+          "at_ms": 17120,
+          "within_target": true,
+          "max_gap_ms": 160,
+          "review_ms": 759,
+          "passed": true
+        }
+      ],
+      "spatial_mics": [
+        {
+          "at_ms": 16800,
+          "within_target": true,
+          "max_gap_ms": 200,
+          "review_ms": 928,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "trial": 7,
+      "kind": "wake",
+      "snr_db": -6,
+      "enhanced": [
+        {
+          "at_ms": 20320,
+          "within_target": true,
+          "max_gap_ms": 240,
+          "review_ms": 1089,
+          "passed": false
+        }
+      ],
+      "spatial_mics": []
+    },
+    {
+      "trial": 8,
+      "kind": "wake",
+      "snr_db": 12,
+      "enhanced": [],
+      "spatial_mics": [
+        {
+          "at_ms": 22880,
+          "within_target": true,
+          "max_gap_ms": 160,
+          "review_ms": 939,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "trial": 9,
+      "kind": "wake",
+      "snr_db": 6,
+      "enhanced": [
+        {
+          "at_ms": 26080,
+          "within_target": true,
+          "max_gap_ms": 240,
+          "review_ms": 1117,
+          "passed": true
+        }
+      ],
+      "spatial_mics": [
+        {
+          "at_ms": 26080,
+          "within_target": true,
+          "max_gap_ms": 200,
+          "review_ms": 1181,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "trial": 10,
+      "kind": "wake",
+      "snr_db": 0,
+      "enhanced": [
+        {
+          "at_ms": 28960,
+          "within_target": true,
+          "max_gap_ms": 120,
+          "review_ms": 1153,
+          "passed": true
+        }
+      ],
+      "spatial_mics": []
+    },
+    {
+      "trial": 11,
+      "kind": "tv",
+      "snr_db": null,
+      "enhanced": [],
+      "spatial_mics": []
+    },
+    {
+      "trial": 12,
+      "kind": "tv",
+      "snr_db": null,
+      "enhanced": [],
+      "spatial_mics": []
+    },
+    {
+      "trial": 13,
+      "kind": "near",
+      "snr_db": 6,
+      "enhanced": [
+        {
+          "at_ms": 38560,
+          "within_target": false,
+          "max_gap_ms": 560,
+          "review_ms": 0,
+          "passed": false
+        }
+      ],
+      "spatial_mics": [
+        {
+          "at_ms": 38560,
+          "within_target": false,
+          "max_gap_ms": 720,
+          "review_ms": 0,
+          "passed": false
+        }
+      ]
+    },
+    {
+      "trial": 14,
+      "kind": "near",
+      "snr_db": 0,
+      "enhanced": [
+        {
+          "at_ms": 41120,
+          "within_target": false,
+          "max_gap_ms": 160,
+          "review_ms": 1234,
+          "passed": false
+        }
+      ],
+      "spatial_mics": [
+        {
+          "at_ms": 41120,
+          "within_target": false,
+          "max_gap_ms": 160,
+          "review_ms": 1138,
+          "passed": false
+        }
+      ]
+    }
+  ]
+}
