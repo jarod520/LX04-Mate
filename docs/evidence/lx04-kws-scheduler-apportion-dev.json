@@ -1,0 +1,1203 @@
+{
+  "date": "2026-12-03",
+  "device": "LX04 development .61",
+  "fixture_sha256": "5c8f307ee99d91c5ae7a845c75dba7803e251e9acd8a6c5c3f53af1d679f7bea",
+  "kws_sha256": "2ec402410c5a1025b9ef07b129f9af1719738e57f70b1f049f76841ab0368625",
+  "targets": 10,
+  "non_targets": 4,
+  "scope": "Same fixture, configured control-vocabulary, KWS and native VPM/gateway/Core processes in all three runs. nice changes were applied through one copied launcher per condition. The fixture replaces live KWS input in the test only. Scheduler samples are deltas of /proc/<pid>/task/<tid>/schedstat and include only threads observed at both boundaries.",
+  "state": [
+    "release=field-a",
+    "stopped",
+    "boot=disabled",
+    "408",
+    "453",
+    "- STREAM_MUSIC:",
+    "   Muted: false",
+    "   Min: 1",
+    "   Max: 20",
+    "   Current: 2 (speaker): 2, 4000000 (usb_headset): 2, 40000000 (default): 10",
+    "   Devices: speaker"
+  ],
+  "runs": {
+    "normal": {
+      "blocks": 525,
+      "elapsed_ms": 46249,
+      "max_write_late_ms": 5307,
+      "seen_frames_per_track": 672000,
+      "ready_ms": 36073,
+      "keyword_sha256": "dbecc3a4b4fe8036065a94d9be8d0b97e5fc312c5398d0647ee0cfe77d47b3ff",
+      "detections": [
+        {
+          "keyword": "你好高达",
+          "fed_ms": 2080,
+          "lag_ms": 2219,
+          "tier": "real",
+          "l2_passed": true,
+          "l2_ms": 1997
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 2400,
+          "lag_ms": 4000,
+          "tier": "real",
+          "l2_passed": true,
+          "l2_ms": 2103
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 4960,
+          "lag_ms": 1974,
+          "tier": "real",
+          "l2_passed": true,
+          "l2_ms": 1637
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 11040,
+          "lag_ms": 247,
+          "tier": "suspect",
+          "l2_passed": false,
+          "l2_ms": 0
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 14240,
+          "lag_ms": 1933,
+          "tier": "real",
+          "l2_passed": true,
+          "l2_ms": 1598
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 14240,
+          "lag_ms": 3706,
+          "tier": "real",
+          "l2_passed": true,
+          "l2_ms": 1773
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 16800,
+          "lag_ms": 2269,
+          "tier": "real",
+          "l2_passed": true,
+          "l2_ms": 1860
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 17120,
+          "lag_ms": 2924,
+          "tier": "real",
+          "l2_passed": true,
+          "l2_ms": 1080
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 22880,
+          "lag_ms": 1716,
+          "tier": "real",
+          "l2_passed": true,
+          "l2_ms": 1482
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 22880,
+          "lag_ms": 3802,
+          "tier": "real",
+          "l2_passed": true,
+          "l2_ms": 2086
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 26080,
+          "lag_ms": 2425,
+          "tier": "real",
+          "l2_passed": true,
+          "l2_ms": 2130
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 26080,
+          "lag_ms": 3889,
+          "tier": "real",
+          "l2_passed": true,
+          "l2_ms": 1464
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 28960,
+          "lag_ms": 2563,
+          "tier": "real",
+          "l2_passed": true,
+          "l2_ms": 2195
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 38560,
+          "lag_ms": 279,
+          "tier": "suspect",
+          "l2_passed": false,
+          "l2_ms": 0
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 38560,
+          "lag_ms": 282,
+          "tier": "suspect",
+          "l2_passed": false,
+          "l2_ms": 0
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 41120,
+          "lag_ms": 2582,
+          "tier": "suspect",
+          "l2_passed": false,
+          "l2_ms": 2353
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 41120,
+          "lag_ms": 3651,
+          "tier": "suspect",
+          "l2_passed": false,
+          "l2_ms": 1069
+        }
+      ],
+      "titles": [
+        1,
+        2,
+        5,
+        6,
+        8,
+        9,
+        10
+      ],
+      "negative_hits": 0,
+      "first_detection_lag_ms": [
+        2219,
+        1974,
+        1933,
+        2269,
+        1716,
+        2425,
+        2563
+      ],
+      "first_detection_review_ms": [
+        1997,
+        1637,
+        1598,
+        1860,
+        1482,
+        2130,
+        2195
+      ],
+      "duplicate_count": 5,
+      "decode_wall_per_track_chunk_ms": 175.3,
+      "profile": [
+        {
+          "window_ms": 10180,
+          "samples": 120320,
+          "read_ms": 1768,
+          "feature_ms": 161,
+          "decode_ms": 8073,
+          "decode_chunks": 46,
+          "input_thread_cpu_ms": 4803
+        },
+        {
+          "window_ms": 10020,
+          "samples": 148480,
+          "read_ms": 13,
+          "feature_ms": 207,
+          "decode_ms": 9609,
+          "decode_chunks": 58,
+          "input_thread_cpu_ms": 6014
+        },
+        {
+          "window_ms": 10187,
+          "samples": 138240,
+          "read_ms": 19,
+          "feature_ms": 203,
+          "decode_ms": 9761,
+          "decode_chunks": 54,
+          "input_thread_cpu_ms": 5643
+        },
+        {
+          "window_ms": 10197,
+          "samples": 138240,
+          "read_ms": 12,
+          "feature_ms": 202,
+          "decode_ms": 9726,
+          "decode_chunks": 54,
+          "input_thread_cpu_ms": 5612
+        }
+      ],
+      "kernel_scheduler": {
+        "samples": 9,
+        "interval_ms": 40650,
+        "online": {
+          "0-3": 9
+        },
+        "policy0_khz": {
+          "1500000": 9
+        },
+        "persistent_threads": {
+          "hm-kws": [
+            {
+              "tid": 26331,
+              "nice": 0,
+              "run_ms": 23316,
+              "runnable_wait_ms": 12657
+            },
+            {
+              "tid": 26725,
+              "nice": 0,
+              "run_ms": 21707,
+              "runnable_wait_ms": 13703
+            },
+            {
+              "tid": 26910,
+              "nice": 0,
+              "run_ms": 10827,
+              "runnable_wait_ms": 7438
+            }
+          ],
+          "lx04-vpm-worker": [
+            {
+              "tid": 26384,
+              "nice": -16,
+              "run_ms": 669,
+              "runnable_wait_ms": 134
+            },
+            {
+              "tid": 26387,
+              "nice": -16,
+              "run_ms": 877,
+              "runnable_wait_ms": 952
+            },
+            {
+              "tid": 26388,
+              "nice": -16,
+              "run_ms": 7719,
+              "runnable_wait_ms": 1595
+            },
+            {
+              "tid": 26389,
+              "nice": -16,
+              "run_ms": 16247,
+              "runnable_wait_ms": 3675
+            }
+          ],
+          "lx04-mate-gatew": [
+            {
+              "tid": 26314,
+              "nice": 0,
+              "run_ms": 250,
+              "runnable_wait_ms": 2019
+            },
+            {
+              "tid": 26326,
+              "nice": 0,
+              "run_ms": 99,
+              "runnable_wait_ms": 2405
+            },
+            {
+              "tid": 26327,
+              "nice": 0,
+              "run_ms": 1,
+              "runnable_wait_ms": 40
+            },
+            {
+              "tid": 26328,
+              "nice": 0,
+              "run_ms": 33,
+              "runnable_wait_ms": 772
+            },
+            {
+              "tid": 26329,
+              "nice": -16,
+              "run_ms": 3831,
+              "runnable_wait_ms": 1298
+            },
+            {
+              "tid": 26330,
+              "nice": 0,
+              "run_ms": 0,
+              "runnable_wait_ms": 0
+            },
+            {
+              "tid": 26333,
+              "nice": 0,
+              "run_ms": 43,
+              "runnable_wait_ms": 626
+            },
+            {
+              "tid": 26334,
+              "nice": 0,
+              "run_ms": 3,
+              "runnable_wait_ms": 19
+            },
+            {
+              "tid": 26385,
+              "nice": -16,
+              "run_ms": 59,
+              "runnable_wait_ms": 24
+            },
+            {
+              "tid": 26386,
+              "nice": -16,
+              "run_ms": 128,
+              "runnable_wait_ms": 272
+            }
+          ],
+          "hm-core.bin": [
+            {
+              "tid": 26313,
+              "nice": 0,
+              "run_ms": 0,
+              "runnable_wait_ms": 0
+            },
+            {
+              "tid": 26318,
+              "nice": 0,
+              "run_ms": 22,
+              "runnable_wait_ms": 80
+            },
+            {
+              "tid": 26319,
+              "nice": 0,
+              "run_ms": 459,
+              "runnable_wait_ms": 1461
+            },
+            {
+              "tid": 26320,
+              "nice": 0,
+              "run_ms": 375,
+              "runnable_wait_ms": 1207
+            },
+            {
+              "tid": 26321,
+              "nice": 0,
+              "run_ms": 324,
+              "runnable_wait_ms": 1090
+            },
+            {
+              "tid": 26368,
+              "nice": 0,
+              "run_ms": 3,
+              "runnable_wait_ms": 23
+            },
+            {
+              "tid": 26369,
+              "nice": 0,
+              "run_ms": 1976,
+              "runnable_wait_ms": 3628
+            },
+            {
+              "tid": 26396,
+              "nice": 0,
+              "run_ms": 2051,
+              "runnable_wait_ms": 3818
+            },
+            {
+              "tid": 26397,
+              "nice": 0,
+              "run_ms": 2053,
+              "runnable_wait_ms": 3853
+            }
+          ]
+        }
+      },
+      "vpm_peak_queued_frames": 1280,
+      "capture_peak_xruns": 0,
+      "gateway_peak_kws_drop_while_ready": 0
+    },
+    "kws-nice": {
+      "blocks": 525,
+      "elapsed_ms": 43766,
+      "max_write_late_ms": 3080,
+      "seen_frames_per_track": 672000,
+      "ready_ms": 35276,
+      "keyword_sha256": "dbecc3a4b4fe8036065a94d9be8d0b97e5fc312c5398d0647ee0cfe77d47b3ff",
+      "detections": [
+        {
+          "keyword": "你好高达",
+          "fed_ms": 2080,
+          "lag_ms": 1982,
+          "tier": "real",
+          "l2_passed": true,
+          "l2_ms": 1684
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 2400,
+          "lag_ms": 3308,
+          "tier": "real",
+          "l2_passed": true,
+          "l2_ms": 1646
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 4960,
+          "lag_ms": 2143,
+          "tier": "real",
+          "l2_passed": true,
+          "l2_ms": 1791
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 11040,
+          "lag_ms": 243,
+          "tier": "suspect",
+          "l2_passed": false,
+          "l2_ms": 0
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 14240,
+          "lag_ms": 1731,
+          "tier": "real",
+          "l2_passed": true,
+          "l2_ms": 1431
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 14240,
+          "lag_ms": 3210,
+          "tier": "real",
+          "l2_passed": true,
+          "l2_ms": 1479
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 16800,
+          "lag_ms": 1634,
+          "tier": "real",
+          "l2_passed": true,
+          "l2_ms": 1335
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 17120,
+          "lag_ms": 2608,
+          "tier": "real",
+          "l2_passed": true,
+          "l2_ms": 1284
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 22880,
+          "lag_ms": 1823,
+          "tier": "real",
+          "l2_passed": true,
+          "l2_ms": 1555
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 22880,
+          "lag_ms": 3413,
+          "tier": "real",
+          "l2_passed": true,
+          "l2_ms": 1562
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 26080,
+          "lag_ms": 2511,
+          "tier": "real",
+          "l2_passed": true,
+          "l2_ms": 2210
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 26080,
+          "lag_ms": 4046,
+          "tier": "real",
+          "l2_passed": true,
+          "l2_ms": 1534
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 28960,
+          "lag_ms": 2717,
+          "tier": "real",
+          "l2_passed": true,
+          "l2_ms": 1885
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 38560,
+          "lag_ms": 234,
+          "tier": "suspect",
+          "l2_passed": false,
+          "l2_ms": 0
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 38560,
+          "lag_ms": 235,
+          "tier": "suspect",
+          "l2_passed": false,
+          "l2_ms": 0
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 41120,
+          "lag_ms": 2557,
+          "tier": "suspect",
+          "l2_passed": false,
+          "l2_ms": 2304
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 41120,
+          "lag_ms": 3519,
+          "tier": "suspect",
+          "l2_passed": false,
+          "l2_ms": 961
+        }
+      ],
+      "titles": [
+        1,
+        2,
+        5,
+        6,
+        8,
+        9,
+        10
+      ],
+      "negative_hits": 0,
+      "first_detection_lag_ms": [
+        1982,
+        2143,
+        1731,
+        1634,
+        1823,
+        2511,
+        2717
+      ],
+      "first_detection_review_ms": [
+        1684,
+        1791,
+        1431,
+        1335,
+        1555,
+        2210,
+        1885
+      ],
+      "duplicate_count": 5,
+      "decode_wall_per_track_chunk_ms": 164.1,
+      "profile": [
+        {
+          "window_ms": 10051,
+          "samples": 125440,
+          "read_ms": 1440,
+          "feature_ms": 182,
+          "decode_ms": 8241,
+          "decode_chunks": 48,
+          "input_thread_cpu_ms": 4987
+        },
+        {
+          "window_ms": 10222,
+          "samples": 158720,
+          "read_ms": 5,
+          "feature_ms": 171,
+          "decode_ms": 9773,
+          "decode_chunks": 62,
+          "input_thread_cpu_ms": 6348
+        },
+        {
+          "window_ms": 10136,
+          "samples": 148480,
+          "read_ms": 11,
+          "feature_ms": 169,
+          "decode_ms": 9710,
+          "decode_chunks": 58,
+          "input_thread_cpu_ms": 5980
+        },
+        {
+          "window_ms": 10103,
+          "samples": 153600,
+          "read_ms": 9,
+          "feature_ms": 185,
+          "decode_ms": 9700,
+          "decode_chunks": 60,
+          "input_thread_cpu_ms": 6167
+        }
+      ],
+      "kernel_scheduler": {
+        "samples": 8,
+        "interval_ms": 41670,
+        "online": {
+          "0-3": 8
+        },
+        "policy0_khz": {
+          "1500000": 8
+        },
+        "persistent_threads": {
+          "hm-kws": [
+            {
+              "tid": 27621,
+              "nice": -4,
+              "run_ms": 24797,
+              "runnable_wait_ms": 12490
+            },
+            {
+              "tid": 27986,
+              "nice": -4,
+              "run_ms": 23072,
+              "runnable_wait_ms": 12977
+            },
+            {
+              "tid": 28157,
+              "nice": -4,
+              "run_ms": 12391,
+              "runnable_wait_ms": 6950
+            }
+          ],
+          "lx04-vpm-worker": [
+            {
+              "tid": 27676,
+              "nice": -16,
+              "run_ms": 686,
+              "runnable_wait_ms": 131
+            },
+            {
+              "tid": 27679,
+              "nice": -16,
+              "run_ms": 1280,
+              "runnable_wait_ms": 1339
+            },
+            {
+              "tid": 27680,
+              "nice": -16,
+              "run_ms": 7904,
+              "runnable_wait_ms": 2098
+            },
+            {
+              "tid": 27681,
+              "nice": -16,
+              "run_ms": 16540,
+              "runnable_wait_ms": 3998
+            }
+          ],
+          "lx04-mate-gatew": [
+            {
+              "tid": 27604,
+              "nice": 0,
+              "run_ms": 266,
+              "runnable_wait_ms": 2266
+            },
+            {
+              "tid": 27616,
+              "nice": 0,
+              "run_ms": 103,
+              "runnable_wait_ms": 2565
+            },
+            {
+              "tid": 27617,
+              "nice": 0,
+              "run_ms": 1,
+              "runnable_wait_ms": 35
+            },
+            {
+              "tid": 27618,
+              "nice": 0,
+              "run_ms": 35,
+              "runnable_wait_ms": 1074
+            },
+            {
+              "tid": 27619,
+              "nice": -16,
+              "run_ms": 4024,
+              "runnable_wait_ms": 1412
+            },
+            {
+              "tid": 27620,
+              "nice": 0,
+              "run_ms": 0,
+              "runnable_wait_ms": 0
+            },
+            {
+              "tid": 27622,
+              "nice": 0,
+              "run_ms": 46,
+              "runnable_wait_ms": 702
+            },
+            {
+              "tid": 27623,
+              "nice": 0,
+              "run_ms": 3,
+              "runnable_wait_ms": 18
+            },
+            {
+              "tid": 27677,
+              "nice": -16,
+              "run_ms": 61,
+              "runnable_wait_ms": 35
+            },
+            {
+              "tid": 27678,
+              "nice": -16,
+              "run_ms": 132,
+              "runnable_wait_ms": 456
+            }
+          ],
+          "hm-core.bin": [
+            {
+              "tid": 27603,
+              "nice": 0,
+              "run_ms": 0,
+              "runnable_wait_ms": 0
+            },
+            {
+              "tid": 27606,
+              "nice": 0,
+              "run_ms": 498,
+              "runnable_wait_ms": 1889
+            },
+            {
+              "tid": 27607,
+              "nice": 0,
+              "run_ms": 207,
+              "runnable_wait_ms": 951
+            },
+            {
+              "tid": 27608,
+              "nice": 0,
+              "run_ms": 243,
+              "runnable_wait_ms": 1024
+            },
+            {
+              "tid": 27609,
+              "nice": 0,
+              "run_ms": 291,
+              "runnable_wait_ms": 1339
+            },
+            {
+              "tid": 27659,
+              "nice": 0,
+              "run_ms": 3,
+              "runnable_wait_ms": 32
+            },
+            {
+              "tid": 27660,
+              "nice": 0,
+              "run_ms": 2133,
+              "runnable_wait_ms": 5977
+            },
+            {
+              "tid": 27661,
+              "nice": 0,
+              "run_ms": 2217,
+              "runnable_wait_ms": 7021
+            },
+            {
+              "tid": 28073,
+              "nice": 0,
+              "run_ms": 2112,
+              "runnable_wait_ms": 5840
+            }
+          ]
+        }
+      },
+      "vpm_peak_queued_frames": 1280,
+      "capture_peak_xruns": 0,
+      "gateway_peak_kws_drop_while_ready": 0
+    },
+    "vpm-nice": {
+      "blocks": 525,
+      "elapsed_ms": 47041,
+      "max_write_late_ms": 6025,
+      "seen_frames_per_track": 672000,
+      "ready_ms": 36900,
+      "keyword_sha256": "dbecc3a4b4fe8036065a94d9be8d0b97e5fc312c5398d0647ee0cfe77d47b3ff",
+      "detections": [
+        {
+          "keyword": "你好高达",
+          "fed_ms": 2080,
+          "lag_ms": 1937,
+          "tier": "real",
+          "l2_passed": true,
+          "l2_ms": 1597
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 2400,
+          "lag_ms": 3330,
+          "tier": "real",
+          "l2_passed": true,
+          "l2_ms": 1762
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 4960,
+          "lag_ms": 2203,
+          "tier": "real",
+          "l2_passed": true,
+          "l2_ms": 1828
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 11040,
+          "lag_ms": 335,
+          "tier": "suspect",
+          "l2_passed": false,
+          "l2_ms": 0
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 14240,
+          "lag_ms": 2559,
+          "tier": "real",
+          "l2_passed": true,
+          "l2_ms": 2285
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 14240,
+          "lag_ms": 4314,
+          "tier": "real",
+          "l2_passed": true,
+          "l2_ms": 1755
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 16800,
+          "lag_ms": 2083,
+          "tier": "real",
+          "l2_passed": true,
+          "l2_ms": 1453
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 17120,
+          "lag_ms": 3698,
+          "tier": "real",
+          "l2_passed": true,
+          "l2_ms": 2024
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 22880,
+          "lag_ms": 2136,
+          "tier": "real",
+          "l2_passed": true,
+          "l2_ms": 1787
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 22880,
+          "lag_ms": 3936,
+          "tier": "real",
+          "l2_passed": true,
+          "l2_ms": 1800
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 26080,
+          "lag_ms": 2243,
+          "tier": "real",
+          "l2_passed": true,
+          "l2_ms": 2033
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 26080,
+          "lag_ms": 3899,
+          "tier": "real",
+          "l2_passed": true,
+          "l2_ms": 1656
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 28960,
+          "lag_ms": 1643,
+          "tier": "real",
+          "l2_passed": true,
+          "l2_ms": 1373
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 38560,
+          "lag_ms": 284,
+          "tier": "suspect",
+          "l2_passed": false,
+          "l2_ms": 0
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 38560,
+          "lag_ms": 286,
+          "tier": "suspect",
+          "l2_passed": false,
+          "l2_ms": 0
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 41120,
+          "lag_ms": 2912,
+          "tier": "suspect",
+          "l2_passed": false,
+          "l2_ms": 2594
+        },
+        {
+          "keyword": "你好高达",
+          "fed_ms": 41120,
+          "lag_ms": 3901,
+          "tier": "suspect",
+          "l2_passed": false,
+          "l2_ms": 989
+        }
+      ],
+      "titles": [
+        1,
+        2,
+        5,
+        6,
+        8,
+        9,
+        10
+      ],
+      "negative_hits": 0,
+      "first_detection_lag_ms": [
+        1937,
+        2203,
+        2559,
+        2083,
+        2136,
+        2243,
+        1643
+      ],
+      "first_detection_review_ms": [
+        1597,
+        1828,
+        2285,
+        1453,
+        1787,
+        2033,
+        1373
+      ],
+      "duplicate_count": 5,
+      "decode_wall_per_track_chunk_ms": 182.2,
+      "profile": [
+        {
+          "window_ms": 10236,
+          "samples": 130560,
+          "read_ms": 718,
+          "feature_ms": 162,
+          "decode_ms": 9147,
+          "decode_chunks": 50,
+          "input_thread_cpu_ms": 5209
+        },
+        {
+          "window_ms": 10072,
+          "samples": 143360,
+          "read_ms": 9,
+          "feature_ms": 191,
+          "decode_ms": 9661,
+          "decode_chunks": 56,
+          "input_thread_cpu_ms": 5772
+        },
+        {
+          "window_ms": 10220,
+          "samples": 133120,
+          "read_ms": 8,
+          "feature_ms": 205,
+          "decode_ms": 9837,
+          "decode_chunks": 52,
+          "input_thread_cpu_ms": 5389
+        },
+        {
+          "window_ms": 10072,
+          "samples": 133120,
+          "read_ms": 6,
+          "feature_ms": 159,
+          "decode_ms": 9613,
+          "decode_chunks": 52,
+          "input_thread_cpu_ms": 5430
+        }
+      ],
+      "kernel_scheduler": {
+        "samples": 10,
+        "interval_ms": 46080,
+        "online": {
+          "0-3": 10
+        },
+        "policy0_khz": {
+          "1500000": 10
+        },
+        "persistent_threads": {
+          "hm-kws": [
+            {
+              "tid": 28742,
+              "nice": 0,
+              "run_ms": 25901,
+              "runnable_wait_ms": 15031
+            },
+            {
+              "tid": 29152,
+              "nice": 0,
+              "run_ms": 24250,
+              "runnable_wait_ms": 16163
+            },
+            {
+              "tid": 29332,
+              "nice": 0,
+              "run_ms": 13102,
+              "runnable_wait_ms": 9615
+            }
+          ],
+          "lx04-vpm-worker": [
+            {
+              "tid": 28800,
+              "nice": -8,
+              "run_ms": 780,
+              "runnable_wait_ms": 418
+            },
+            {
+              "tid": 28805,
+              "nice": -8,
+              "run_ms": 1300,
+              "runnable_wait_ms": 1990
+            },
+            {
+              "tid": 28806,
+              "nice": -8,
+              "run_ms": 8849,
+              "runnable_wait_ms": 3089
+            },
+            {
+              "tid": 28807,
+              "nice": -8,
+              "run_ms": 19035,
+              "runnable_wait_ms": 6569
+            }
+          ],
+          "lx04-mate-gatew": [
+            {
+              "tid": 28725,
+              "nice": 0,
+              "run_ms": 298,
+              "runnable_wait_ms": 1634
+            },
+            {
+              "tid": 28737,
+              "nice": 0,
+              "run_ms": 120,
+              "runnable_wait_ms": 1324
+            },
+            {
+              "tid": 28738,
+              "nice": 0,
+              "run_ms": 1,
+              "runnable_wait_ms": 33
+            },
+            {
+              "tid": 28739,
+              "nice": 0,
+              "run_ms": 40,
+              "runnable_wait_ms": 510
+            },
+            {
+              "tid": 28740,
+              "nice": -16,
+              "run_ms": 4427,
+              "runnable_wait_ms": 1155
+            },
+            {
+              "tid": 28741,
+              "nice": 0,
+              "run_ms": 0,
+              "runnable_wait_ms": 0
+            },
+            {
+              "tid": 28743,
+              "nice": 0,
+              "run_ms": 50,
+              "runnable_wait_ms": 721
+            },
+            {
+              "tid": 28744,
+              "nice": 0,
+              "run_ms": 3,
+              "runnable_wait_ms": 4
+            },
+            {
+              "tid": 28801,
+              "nice": -16,
+              "run_ms": 69,
+              "runnable_wait_ms": 40
+            },
+            {
+              "tid": 28802,
+              "nice": -16,
+              "run_ms": 137,
+              "runnable_wait_ms": 130
+            }
+          ],
+          "hm-core.bin": [
+            {
+              "tid": 28724,
+              "nice": 0,
+              "run_ms": 0,
+              "runnable_wait_ms": 0
+            },
+            {
+              "tid": 28727,
+              "nice": 0,
+              "run_ms": 525,
+              "runnable_wait_ms": 1209
+            },
+            {
+              "tid": 28728,
+              "nice": 0,
+              "run_ms": 413,
+              "runnable_wait_ms": 957
+            },
+            {
+              "tid": 28729,
+              "nice": 0,
+              "run_ms": 86,
+              "runnable_wait_ms": 172
+            },
+            {
+              "tid": 28730,
+              "nice": 0,
+              "run_ms": 295,
+              "runnable_wait_ms": 721
+            },
+            {
+              "tid": 28785,
+              "nice": 0,
+              "run_ms": 3,
+              "runnable_wait_ms": 15
+            },
+            {
+              "tid": 28786,
+              "nice": 0,
+              "run_ms": 2361,
+              "runnable_wait_ms": 4870
+            },
+            {
+              "tid": 28803,
+              "nice": 0,
+              "run_ms": 2307,
+              "runnable_wait_ms": 5184
+            },
+            {
+              "tid": 28804,
+              "nice": 0,
+              "run_ms": 2323,
+              "runnable_wait_ms": 5277
+            }
+          ]
+        }
+      },
+      "vpm_peak_queued_frames": 1280,
+      "capture_peak_xruns": 0,
+      "gateway_peak_kws_drop_while_ready": 3
+    }
+  }
+}
