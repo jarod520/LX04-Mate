@@ -1,0 +1,454 @@
+{
+  "date": "2026-12-04",
+  "device": "LX04 development .61",
+  "replay_order": [
+    "baseline",
+    "prototype",
+    "baseline_repeat"
+  ],
+  "test_scope": "The annotated television mix was paced into the sidecar. Native gateway, VPM, Core and quiet physical microphone capture ran concurrently. The first baseline is the immediately preceding experiment with the same compact review candidate. Matching lane data was inferred from the log order and the exact peer skip records. This test did not play sound or establish behavior during the live self-heard detection window.",
+  "pcm_sha256": "5c8f307ee99d91c5ae7a845c75dba7803e251e9acd8a6c5c3f53af1d679f7bea",
+  "keyword_list_sha256": "dbecc3a4b4fe8036065a94d9be8d0b97e5fc312c5398d0647ee0cfe77d47b3ff",
+  "baseline_binary_sha256": "86bccbd1f74bad01dffdd06920a35139c08ab4f56a0ea1b460944bcd09ab953d",
+  "prototype_binary_sha256": "7d95db2c9e2578066232599d1aebd7af098c547e13ddcd4913833f1f66d364b4",
+  "positive_trials": 10,
+  "negative_trials": 4,
+  "runs": {
+    "baseline": {
+      "elapsed_ms": 48434,
+      "max_write_late_ms": 7386,
+      "blocks": 525,
+      "ready_ms": 36422,
+      "max_xruns": 0,
+      "vpm_peak_queued_frames": 1280,
+      "drops_while_running": [
+        2,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "core_wakes": [
+        {
+          "fed_ms": 2080,
+          "trial": 1,
+          "seq": 14
+        },
+        {
+          "fed_ms": 4960,
+          "trial": 2,
+          "seq": 19
+        },
+        {
+          "fed_ms": 14240,
+          "trial": 5,
+          "seq": 24
+        },
+        {
+          "fed_ms": 16800,
+          "trial": 6,
+          "seq": 29
+        },
+        {
+          "fed_ms": 20320,
+          "trial": 7,
+          "seq": 34
+        },
+        {
+          "fed_ms": 22880,
+          "trial": 8,
+          "seq": 38
+        },
+        {
+          "fed_ms": 26080,
+          "trial": 9,
+          "seq": 42
+        },
+        {
+          "fed_ms": 28960,
+          "trial": 10,
+          "seq": 47
+        }
+      ],
+      "review_at_comparison_samples_ms": {
+        "14240": [
+          {
+            "pass_l2": true,
+            "review_ms": 1335
+          },
+          {
+            "pass_l2": true,
+            "review_ms": 1558
+          }
+        ],
+        "22880": [
+          {
+            "pass_l2": true,
+            "review_ms": 1886
+          },
+          {
+            "pass_l2": true,
+            "review_ms": 1733
+          }
+        ],
+        "26080": [
+          {
+            "pass_l2": true,
+            "review_ms": 1802
+          },
+          {
+            "pass_l2": true,
+            "review_ms": 1905
+          }
+        ],
+        "28960": [
+          {
+            "pass_l2": true,
+            "review_ms": 1840
+          },
+          {
+            "pass_l2": false,
+            "review_ms": 1469
+          }
+        ]
+      },
+      "skipped_l2_positions_ms": [],
+      "gateway_duplicate_count": 5,
+      "first_accepted_kws_lag_ms": {
+        "1": 2070,
+        "2": 1707,
+        "5": 1588,
+        "6": 2522,
+        "7": 3746,
+        "8": 2202,
+        "9": 2179,
+        "10": 2242
+      },
+      "median_first_accepted_kws_lag_ms": 2190.5,
+      "l1_decode_wall_per_track_chunk_ms": 188.8,
+      "first_four_profile_windows": [
+        {
+          "window_ms": 10175,
+          "samples": 125440,
+          "read_ms": 1684,
+          "decode_ms": 8176,
+          "decode_chunks": 48
+        },
+        {
+          "window_ms": 10298,
+          "samples": 148480,
+          "read_ms": 7,
+          "decode_ms": 9894,
+          "decode_chunks": 58
+        },
+        {
+          "window_ms": 10379,
+          "samples": 117760,
+          "read_ms": 4,
+          "decode_ms": 9942,
+          "decode_chunks": 46
+        },
+        {
+          "window_ms": 10149,
+          "samples": 122880,
+          "read_ms": 4,
+          "decode_ms": 9743,
+          "decode_chunks": 48
+        }
+      ]
+    },
+    "prototype": {
+      "elapsed_ms": 46670,
+      "max_write_late_ms": 6033,
+      "blocks": 525,
+      "ready_ms": 36663,
+      "max_xruns": 0,
+      "vpm_peak_queued_frames": 1280,
+      "drops_while_running": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "core_wakes": [
+        {
+          "fed_ms": 2080,
+          "trial": 1,
+          "seq": 14
+        },
+        {
+          "fed_ms": 4960,
+          "trial": 2,
+          "seq": 19
+        },
+        {
+          "fed_ms": 14240,
+          "trial": 5,
+          "seq": 26
+        },
+        {
+          "fed_ms": 16800,
+          "trial": 6,
+          "seq": 31
+        },
+        {
+          "fed_ms": 20320,
+          "trial": 7,
+          "seq": 36
+        },
+        {
+          "fed_ms": 22880,
+          "trial": 8,
+          "seq": 41
+        },
+        {
+          "fed_ms": 26080,
+          "trial": 9,
+          "seq": 46
+        },
+        {
+          "fed_ms": 28960,
+          "trial": 10,
+          "seq": 51
+        }
+      ],
+      "review_at_comparison_samples_ms": {
+        "14240": [
+          {
+            "pass_l2": true,
+            "review_ms": 2425
+          }
+        ],
+        "22880": [
+          {
+            "pass_l2": true,
+            "review_ms": 1663
+          }
+        ],
+        "26080": [
+          {
+            "pass_l2": true,
+            "review_ms": 1674
+          }
+        ],
+        "28960": [
+          {
+            "pass_l2": true,
+            "review_ms": 1541
+          }
+        ]
+      },
+      "skipped_l2_positions_ms": [
+        14240,
+        22880,
+        26080,
+        28960
+      ],
+      "gateway_duplicate_count": 2,
+      "first_accepted_kws_lag_ms": {
+        "1": 2564,
+        "2": 1982,
+        "5": 2719,
+        "6": 2290,
+        "7": 3307,
+        "8": 2008,
+        "9": 1952,
+        "10": 1807
+      },
+      "median_first_accepted_kws_lag_ms": 2149.0,
+      "l1_decode_wall_per_track_chunk_ms": 180.8,
+      "first_four_profile_windows": [
+        {
+          "window_ms": 10187,
+          "samples": 120320,
+          "read_ms": 1266,
+          "decode_ms": 8514,
+          "decode_chunks": 46
+        },
+        {
+          "window_ms": 10026,
+          "samples": 138240,
+          "read_ms": 6,
+          "decode_ms": 9619,
+          "decode_chunks": 54
+        },
+        {
+          "window_ms": 10002,
+          "samples": 121600,
+          "read_ms": 6,
+          "decode_ms": 9528,
+          "decode_chunks": 46
+        },
+        {
+          "window_ms": 10016,
+          "samples": 149760,
+          "read_ms": 7,
+          "decode_ms": 9574,
+          "decode_chunks": 60
+        }
+      ]
+    },
+    "baseline_repeat": {
+      "elapsed_ms": 48536,
+      "max_write_late_ms": 7075,
+      "blocks": 525,
+      "ready_ms": 36859,
+      "max_xruns": 0,
+      "vpm_peak_queued_frames": 1280,
+      "drops_while_running": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "core_wakes": [
+        {
+          "fed_ms": 2080,
+          "trial": 1,
+          "seq": 14
+        },
+        {
+          "fed_ms": 4960,
+          "trial": 2,
+          "seq": 19
+        },
+        {
+          "fed_ms": 14240,
+          "trial": 5,
+          "seq": 24
+        },
+        {
+          "fed_ms": 16800,
+          "trial": 6,
+          "seq": 29
+        },
+        {
+          "fed_ms": 20320,
+          "trial": 7,
+          "seq": 34
+        },
+        {
+          "fed_ms": 22880,
+          "trial": 8,
+          "seq": 39
+        },
+        {
+          "fed_ms": 26080,
+          "trial": 9,
+          "seq": 44
+        },
+        {
+          "fed_ms": 28960,
+          "trial": 10,
+          "seq": 49
+        }
+      ],
+      "review_at_comparison_samples_ms": {
+        "14240": [
+          {
+            "pass_l2": true,
+            "review_ms": 1903
+          },
+          {
+            "pass_l2": true,
+            "review_ms": 1267
+          }
+        ],
+        "22880": [
+          {
+            "pass_l2": true,
+            "review_ms": 2004
+          },
+          {
+            "pass_l2": true,
+            "review_ms": 1450
+          }
+        ],
+        "26080": [
+          {
+            "pass_l2": true,
+            "review_ms": 1759
+          },
+          {
+            "pass_l2": true,
+            "review_ms": 1532
+          }
+        ],
+        "28960": [
+          {
+            "pass_l2": true,
+            "review_ms": 1614
+          },
+          {
+            "pass_l2": false,
+            "review_ms": 1785
+          }
+        ]
+      },
+      "skipped_l2_positions_ms": [],
+      "gateway_duplicate_count": 5,
+      "first_accepted_kws_lag_ms": {
+        "1": 1775,
+        "2": 2226,
+        "5": 2150,
+        "6": 2322,
+        "7": 3622,
+        "8": 2410,
+        "9": 2177,
+        "10": 1850
+      },
+      "median_first_accepted_kws_lag_ms": 2201.5,
+      "l1_decode_wall_per_track_chunk_ms": 188.0,
+      "first_four_profile_windows": [
+        {
+          "window_ms": 10089,
+          "samples": 135680,
+          "read_ms": 659,
+          "decode_ms": 9020,
+          "decode_chunks": 52
+        },
+        {
+          "window_ms": 10122,
+          "samples": 143360,
+          "read_ms": 11,
+          "decode_ms": 9676,
+          "decode_chunks": 56
+        },
+        {
+          "window_ms": 10013,
+          "samples": 122880,
+          "read_ms": 15,
+          "decode_ms": 9574,
+          "decode_chunks": 48
+        },
+        {
+          "window_ms": 10144,
+          "samples": 117760,
+          "read_ms": 5,
+          "decode_ms": 9696,
+          "decode_chunks": 46
+        }
+      ]
+    }
+  },
+  "installed_state": [
+    "release=field-a",
+    "stopped",
+    "boot=disabled",
+    "408",
+    "453",
+    "- STREAM_MUSIC:",
+    "   Muted: false",
+    "   Min: 1",
+    "   Max: 20",
+    "   Current: 2 (speaker): 2, 4000000 (usb_headset): 2, 40000000 (default): 10",
+    "   Devices: speaker"
+  ]
+}
