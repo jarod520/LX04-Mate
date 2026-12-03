@@ -1,0 +1,49 @@
+{
+  "device": "development LX04",
+  "sample_rate_hz": 16000,
+  "uplink_frame_ms": 80,
+  "end_marker_rms_dbfs": -45,
+  "site": "isolated Core with simulated ASR, LLM and gateway",
+  "replays": [
+    {
+      "endpoint": "silero",
+      "endpoint_frames": 347,
+      "clock_uncertainty_ms": 43.5,
+      "question_clip_indices": [
+        11,
+        12,
+        13
+      ],
+      "speech_end_to_close_ms": [
+        700,
+        811,
+        779
+      ],
+      "close_reasons": [
+        "quiet",
+        "quiet",
+        "quiet"
+      ]
+    },
+    {
+      "endpoint": "silero",
+      "endpoint_frames": 347,
+      "clock_uncertainty_ms": 68,
+      "question_clip_indices": [
+        11,
+        12,
+        13
+      ],
+      "speech_end_to_close_ms": [
+        724,
+        813,
+        728
+      ],
+      "close_reasons": [
+        "quiet",
+        "quiet",
+        "quiet"
+      ]
+    }
+  ]
+}
