@@ -5,7 +5,9 @@ param(
     [ValidateRange(10, 300)][int]$Seconds = 90,
     [switch]$Preflight, [switch]$StopAfterAnswer, [switch]$WakeOnly, [switch]$RequireWeb, [switch]$RequireFollowUp, [switch]$PrepareWakeAck, [switch]$RequireOneShot,
     [switch]$PauseInstalledMate, [switch]$RequireVpm,
-    [string]$DialogReport
+    [string]$DialogReport,
+    [ValidateRange(1,20)][int]$WakeTrials,
+    [string]$WakeReport
 )
 $ErrorActionPreference = 'Stop'
 if (($WakeOnly -and ($StopAfterAnswer -or $RequireFollowUp)) -or ($StopAfterAnswer -and $RequireFollowUp)) {
@@ -17,11 +19,24 @@ if ($RequireOneShot -and ($Preflight -or $WakeOnly -or $StopAfterAnswer -or $Req
 if ($Preflight -and ($WakeOnly -or $StopAfterAnswer -or $RequireFollowUp -or $DialogReport)) {
     throw 'Preflight cannot be combined with a timed field test'
 }
+if ([bool]$WakeTrials -ne [bool]$WakeReport) { throw 'Pass both WakeTrials and WakeReport' }
+if ($WakeTrials -and ($Preflight -or $StopAfterAnswer -or $RequireFollowUp -or $RequireOneShot -or $DialogReport)) {
+    throw 'WakeTrials must run in its own field window'
+}
 if ($DialogReport -and (Test-Path -LiteralPath $DialogReport)) { throw 'Dialog report path already exists' }
+if ($WakeReport -and (Test-Path -LiteralPath $WakeReport)) { throw 'Wake report path already exists' }
 $ctl = '/data/adb/lx04-mate/matectl'
 function Invoke-Lx04Adb {
     & $AdbPath -s $Device @args
     if ($LASTEXITCODE -ne 0) { throw 'LX04 ADB command failed' }
+}
+function Save-FieldReport([string]$path, [string]$report) {
+    $fullPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($path)
+    $file = [IO.File]::Open($fullPath, [IO.FileMode]::CreateNew)
+    try {
+        $bytes = [Text.Encoding]::UTF8.GetBytes($report + [Environment]::NewLine)
+        $file.Write($bytes, 0, $bytes.Length)
+    } finally { $file.Dispose() }
 }
 function Get-MediaVolumeSnapshot {
     $rows = @(Invoke-Lx04Adb shell dumpsys audio)
@@ -169,6 +184,13 @@ try {
         missing_cloud_configuration = $missing
     } | ConvertTo-Json -Compress
     if ($Preflight) { return }
+    if ($WakeTrials) {
+        $report = & "$PSScriptRoot/observe-wake.ps1" -AdbPath $AdbPath -Device $Device -Trials $WakeTrials -ManualTrials
+        $wakeResult = $report | ConvertFrom-Json
+        $gatewayVolumeCommands = $wakeResult.gateway_volume_commands
+        Save-FieldReport $WakeReport $report
+        return
+    }
     if (!$WakeOnly -and $missing.Count) { throw "Missing cloud configuration: $($missing -join ', ')" }
     if ($RequireFollowUp -and ($speaker.follow_window_enabled -ne $true -or
         ($null -ne $speaker.followup_credits -and $speaker.followup_credits -le 0))) {
@@ -359,12 +381,7 @@ try {
             try {
                 $report = & "$PSScriptRoot/observe-dialog.ps1" -AdbPath $AdbPath -Device $Device `
                     -Baseline $dialogBaseline.FullName -IncludeAsrHttp
-                $reportPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($DialogReport)
-                $reportFile = [IO.File]::Open($reportPath, [IO.FileMode]::CreateNew)
-                try {
-                    $bytes = [Text.Encoding]::UTF8.GetBytes($report + [Environment]::NewLine)
-                    $reportFile.Write($bytes, 0, $bytes.Length)
-                } finally { $reportFile.Dispose() }
+                Save-FieldReport $DialogReport $report
             } catch {
                 $dialogReportError = $_
                 Write-Warning "Could not save dialog report. $($_.Exception.Message)"

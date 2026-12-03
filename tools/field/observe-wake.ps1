@@ -17,7 +17,7 @@ if ($Trials -and $PSBoundParameters.ContainsKey('AfterSequence')) {
 if ($ManualTrials -and !$Trials) { throw 'ManualTrials requires Trials' }
 $kinds = 'mic_speech_started','mic_segment_closed','mic_transcript_source','mic_ignored_unwoken','keyword_source',
     'keyword_wake','keyword_ignored','asr_wake_admitted','kws_bare_wake_confirmed',
-    'kws_suspect_wake_dropped','wake_ack','wake_ack_settled','wake_ack_after_keyword_window','play_finished'
+    'kws_suspect_wake_dropped','wake_ack','wake_ack_settled','wake_ack_after_keyword_window','play_finished','volume_set'
 function Select-WakeEvents($events, [long]$after) {
     $events | Where-Object {
         $_.seq -gt $after -and $_.device -eq 'lx04-mate' -and $_.kind -in $kinds
@@ -109,6 +109,7 @@ try {
         if ($speaker.follow_window_enabled -and ($speaker.follow_window_ms + 4000) -gt ($WindowSeconds * 1000)) {
             throw 'Increase WindowSeconds to cover the configured follow-up window and cue'
         }
+        $volumeCommands = 0
         $result.trials = @(
             for ($trial = 1; $trial -le $Trials; $trial++) {
                 if ($ManualTrials) {
@@ -120,9 +121,9 @@ try {
                     }
                     if ($previous.seq -notin $events.seq) { throw "Voice log lost events before trial $trial" }
                     $latest = $events[-1]
-                    $betweenTrial = @(Select-WakeEvents $events $previous.seq | Where-Object {
-                        $_.kind -in 'keyword_wake','asr_wake_admitted'
-                    })
+                    $betweenTrialEvents = @(Select-WakeEvents $events $previous.seq)
+                    $betweenTrial = @($betweenTrialEvents | Where-Object kind -in 'keyword_wake','asr_wake_admitted')
+                    $volumeCommands += @($betweenTrialEvents | Where-Object kind -eq 'volume_set').Count
                 }
                 $baseline = $latest
                 $beforeTrial = @(Select-WakeEvents $events 0)
@@ -138,6 +139,7 @@ try {
                     foreach ($event in (Select-WakeEvents $events $latest.seq)) { $observed.Add($event) }
                     $latest = $events[-1]
                 } while ($timer.Elapsed.TotalSeconds -lt $WindowSeconds)
+                $volumeCommands += @($observed | Where-Object kind -eq 'volume_set').Count
                 $local = @($observed | Where-Object kind -eq 'keyword_wake')
                 $completed = @(Select-CompletedCue ($beforeTrial + $observed.ToArray()) $baseline.seq)
                 $trialReport = [ordered]@{
@@ -165,6 +167,7 @@ try {
             }
         )
         $result.current_sequence = $latest.seq
+        $result.gateway_volume_commands = $volumeCommands
     } elseif ($PSBoundParameters.ContainsKey('AfterSequence')) {
         if ($latest.core_epoch -ne $CoreEpoch -or $latest.seq -lt $AfterSequence) { throw 'Core restarted after the baseline' }
         if ($AfterSequence -notin $events.seq) { throw 'The baseline is no longer in the voice log' }

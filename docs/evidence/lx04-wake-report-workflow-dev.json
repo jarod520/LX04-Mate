@@ -1,0 +1,76 @@
+{
+  "date": "2026-12-04",
+  "device": "192.168.0.61:5555",
+  "release": "field-spatial-repo",
+  "scope": "Native candidate workflow with one silent 15-second manual wake window and simulated operator input. The real device was started and restored. Acoustic wake acceptance remains a separate living-room test.",
+  "ready": {
+    "release": "field-spatial-repo",
+    "kws": "running",
+    "endpoint": "silero",
+    "frames": 407,
+    "speaker_volume": 2,
+    "gateway_volume": null,
+    "gateway_muted": null,
+    "wake_ack_enabled": true,
+    "wake_ack_phrase_count": 5,
+    "wake_ack_ready_count": 5,
+    "follow_window_enabled": true,
+    "follow_window_ms": 9000,
+    "followup_credits": null,
+    "missing_cloud_configuration": []
+  },
+  "vpm": {
+    "vpm_ready": true,
+    "vpm_fallback": false,
+    "vpm_checkpoints": [
+      "[vpm] submitted=160000 received=158720 queued_frames=1280",
+      "[vpm] submitted=320000 received=318720 queued_frames=1280"
+    ]
+  },
+  "wake_report": {
+    "device": "192.168.0.61:5555",
+    "current_sequence": 12,
+    "core_epoch": 1796331323226,
+    "threshold": 0.07,
+    "score": 4.0,
+    "trials": [
+      {
+        "trial": 1,
+        "prompt_utc": "2026-12-04T04:55:38.3488691+08:00",
+        "window_ms": 15038,
+        "after_sequence": 12,
+        "last_sequence": 12,
+        "speech_segments": 0,
+        "local_wakes": 0,
+        "kws_verified": [],
+        "asr_wakes": 0,
+        "cue_completed": 0,
+        "cue_timings": [],
+        "events": [],
+        "heard": null,
+        "between_trial_wakes": []
+      }
+    ],
+    "gateway_volume_commands": 0
+  },
+  "restored": {
+    "mate_status_match": true,
+    "speaker_volume_before": 2,
+    "speaker_volume_after": 2,
+    "media_volume_log_available": true,
+    "gateway_volume_before": null,
+    "gateway_volume_after": null,
+    "gateway_muted_before": null,
+    "gateway_muted_after": null,
+    "gateway_audio_state_available": false,
+    "gateway_audio_state_match": null,
+    "gateway_volume_commands": 0,
+    "media_volume_commands": 0,
+    "default_stream_volume_adjustments": 0,
+    "xiaonexus_pid_match": true,
+    "stock_voice_pid_match": true
+  },
+  "report_overwrite_rejected": true,
+  "mock_gateway_volume_commands_during_and_between_trials": 2,
+  "quiet_dialog_timeout_still_saved_report": true
+}
