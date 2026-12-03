@@ -1,0 +1,23 @@
+{
+  "kind": "First",
+  "clip": "synthetic-arithmetic-question",
+  "media_volume": 3,
+  "media_volume_max": 20,
+  "asr_headers_ms": 7273,
+  "close_to_asr_ms": 7281,
+  "asr_to_request_ms": 21,
+  "llm_first_byte_ms": 853,
+  "turn_to_first_audio_ms": 1417,
+  "close_to_gateway_accepted_ms": 8962,
+  "accepted_to_acoustic_block_read_ms": 387,
+  "close_to_acoustic_block_read_ms": 9349,
+  "accepted_to_play_finished_ms": 737,
+  "detected_mic0_mic1_ref_rms": [
+    39.98,
+    42.09,
+    86.86
+  ],
+  "detection_threshold_rms": 20,
+  "gateway": "LX04 AAudio shared with playback gain",
+  "playback_data": "unaltered streamed cloud PCM"
+}
