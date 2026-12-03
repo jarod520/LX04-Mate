@@ -1,0 +1,134 @@
+{
+  "date": "2026-12-03",
+  "device": "LX04 development .61",
+  "scenario": "quiet live AAudio capture and isolated local Core",
+  "same_gateway_binary_for_20ms_runs": "9011715c09ca70975223c1268b8743ce00fb5b3552a785b9c428032654b501da",
+  "experimental_80ms_gateway_sha256": "41ae34dfe03691a0fbb10977bdb621d520766c17daee56885511ca922482a233",
+  "kws_sha256": "58e013d87cfd3ee9297d36fcdaa8b07cc402130a81a1980cb6aac02e22c468b0",
+  "steady_checkpoint_interval_ms": 10000,
+  "one_decoder_20ms": {
+    "peer_decoder": false,
+    "max_frames_per_queue_block": 320,
+    "queue_slots_per_lane": 8,
+    "both_ready_ms": 26545,
+    "capture_frames": 800000,
+    "capture_xruns": 0,
+    "keyword_candidates_logged": 0,
+    "running_queue_checkpoints": [
+      {
+        "primary_dropped_blocks": 1024,
+        "peer_dropped_blocks": 1
+      },
+      {
+        "primary_dropped_blocks": 1216,
+        "peer_dropped_blocks": 1
+      },
+      {
+        "primary_dropped_blocks": 1330,
+        "peer_dropped_blocks": 1
+      }
+    ],
+    "drops_per_running_10s_interval": [
+      {
+        "primary": 192,
+        "peer": 0
+      },
+      {
+        "primary": 114,
+        "peer": 0
+      }
+    ]
+  },
+  "two_decoders_20ms": {
+    "peer_decoder": true,
+    "max_frames_per_queue_block": 320,
+    "queue_slots_per_lane": 8,
+    "both_ready_ms": 55146,
+    "capture_frames": 1280000,
+    "capture_xruns": 0,
+    "keyword_candidates_logged": 0,
+    "running_queue_checkpoints": [
+      {
+        "primary_dropped_blocks": 2518,
+        "peer_dropped_blocks": 1439
+      },
+      {
+        "primary_dropped_blocks": 2846,
+        "peer_dropped_blocks": 1736
+      },
+      {
+        "primary_dropped_blocks": 3038,
+        "peer_dropped_blocks": 1883
+      }
+    ],
+    "drops_per_running_10s_interval": [
+      {
+        "primary": 328,
+        "peer": 297
+      },
+      {
+        "primary": 192,
+        "peer": 147
+      }
+    ]
+  },
+  "two_decoders_80ms": {
+    "peer_decoder": true,
+    "max_frames_per_queue_block": 1280,
+    "queue_slots_per_lane": 8,
+    "both_ready_ms": 68569,
+    "capture_frames": 1440000,
+    "capture_xruns": 0,
+    "keyword_candidates_logged": 0,
+    "running_queue_checkpoints": [
+      {
+        "primary_dropped_blocks": 864,
+        "peer_dropped_blocks": 530
+      },
+      {
+        "primary_dropped_blocks": 913,
+        "peer_dropped_blocks": 581
+      }
+    ],
+    "drops_per_running_10s_interval": [
+      {
+        "primary": 49,
+        "peer": 51
+      }
+    ]
+  },
+  "held_out_replay": {
+    "primary_only_source": "lx04-kws-driver-paired-dev.json",
+    "both_decoders_source": "lx04-concurrent-wake-dev.json",
+    "primary_only_hits": [
+      1,
+      2,
+      5,
+      6,
+      7,
+      9,
+      10
+    ],
+    "both_decoders_hits": [
+      1,
+      2,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "trials_missed_without_peer": [
+      8
+    ]
+  },
+  "before_and_after": {
+    "installed_release": "field-a",
+    "mate_running": false,
+    "boot_enabled": false,
+    "speaker_media_volume": 3,
+    "voice_pid": 408,
+    "xiaonexus_pid": 453
+  }
+}

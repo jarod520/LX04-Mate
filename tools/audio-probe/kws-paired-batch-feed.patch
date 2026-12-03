@@ -1,0 +1,37 @@
+diff --git a/crates/gateway/src/firmware/capture.rs b/crates/gateway/src/firmware/capture.rs
+index fb0d3b4..dc0bc46 100644
+--- a/crates/gateway/src/firmware/capture.rs
++++ b/crates/gateway/src/firmware/capture.rs
+@@ -226,7 +226,7 @@ pub(super) fn capture_thread(
+     let mut kws_reference = Vec::new();
+     let spatial_kws = hw.spatial_kws();
+     let paired_kws = hw.paired_kws();
+-    let mut paired_block = [0i16; KWS_SLICE * 2];
++    let mut paired_block = [0i16; UPLINK_FRAMES as usize * 2];
+     let mut paired_status_at_ms = kws::mono_ms();
+     let mut xrun_backoff = XrunBackoff::default();
+     loop {
+@@ -675,11 +675,11 @@ pub(super) fn capture_thread(
+                         // A single queue entry keeps both tracks aligned through drops.
+                         // During VPM recovery the capture fallback has no reference.
+                         let reference = if enhanced { kws_reference.as_slice() } else { &[] };
+-                        for (index, slice) in audio.chunks(KWS_SLICE).enumerate() {
++                        for (index, slice) in audio.chunks(UPLINK_FRAMES as usize).enumerate() {
+                             for (frame, &primary) in slice.iter().enumerate() {
+                                 paired_block[2 * frame] = primary;
+                                 paired_block[2 * frame + 1] =
+-                                    reference.get(index * KWS_SLICE + frame).copied().unwrap_or(0);
++                                    reference.get(index * UPLINK_FRAMES as usize + frame).copied().unwrap_or(0);
+                             }
+                             feed.feed(&paired_block[..slice.len() * 2]);
+                         }
+@@ -690,7 +690,8 @@ pub(super) fn capture_thread(
+                     }
+                     if let Some(peer) = kws_peer.as_ref().filter(|_| enhanced) {
+                         let peer_audio = if spatial_kws { &kws_reference } else { &kws_enhanced };
+-                        for slice in peer_audio.chunks(KWS_SLICE) {
++                        let peer_slice = if paired_kws { UPLINK_FRAMES as usize } else { KWS_SLICE };
++                        for slice in peer_audio.chunks(peer_slice) {
+                             peer.feed(slice);
+                         }
+                     }
