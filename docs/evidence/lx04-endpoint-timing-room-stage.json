@@ -1,0 +1,22 @@
+{
+  "date": "2026-12-04",
+  "device": "192.168.0.192:5555",
+  "candidate": "field-endpoint-timing-7365814",
+  "core_sha256": "86ec7fdef610c24998621d966c96ed84525270299de1eb83b8037e8f62177bcd",
+  "core_version_output": "hm-core 0.3.5 7c26a5f41477-lx04-ed31629006b30e60 (vad silero)",
+  "basis_release": "field-asr-timing-f6b7d58",
+  "matching_non_core_files": 77,
+  "active_release": "field-wake-latency",
+  "rollback_target": "field-wake-latency",
+  "active_service_and_volume_verified": true,
+  "boot": "disabled",
+  "speaker_media_volume": 5,
+  "ordinary_available_before_bytes": 11481088,
+  "ordinary_available_after_bytes": 41443328,
+  "archive": {
+    "retired_release": "field-wake-diagnostics",
+    "sha256": "b49f0d8222857c4d4454544b091c8064dbc984c7f7e29e805a8fb32ffd1fd1f0",
+    "matched_files": 74
+  },
+  "candidate_voice_acceptance": "pending"
+}
