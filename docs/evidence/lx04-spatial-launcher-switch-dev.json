@@ -1,0 +1,488 @@
+{
+  "date": "2026-12-04",
+  "device": "LX04 development .61",
+  "release": "field-spatial-repo",
+  "scope": "Offline comparison on the development LX04, reusing the staged ARMv7 sidecars, model and four pairs of PCM inputs with the current repository launcher. The launcher adds the switch keyword to the primary lane, leaving the peer vocabulary unchanged. The three switch controls follow the 42-second wake fixture. Each lane consumed its full input; no live gateway, microphone, speaker or device-mode transition was exercised.",
+  "kws_sha256": "8344e3859cef4c1624ff32902d022f22d8786df97dfb91cd27cb53e4ea1376eb",
+  "release_launcher_sha256": "6db155b13cdf86a4409618eee744bfdfb43f116575be4ff70be08d59c5b6f9b1",
+  "current_launcher_sha256": "c0c37ceca6ba32410c925fe28840cd4ddb1a8984c1ccb54906422db3eefb3617",
+  "primary_keywords_sha256": "dbecc3a4b4fe8036065a94d9be8d0b97e5fc312c5398d0647ee0cfe77d47b3ff",
+  "peer_keywords_sha256": "cc3d7f1e5ad622fe3f52112b94acf8eb6bccd409052ba0f6e12059d18815f45e",
+  "positive_windows": 10,
+  "negative_windows": 4,
+  "appended_switch_clips": 3,
+  "installed_mate_oem_voice_xiaonexus_and_media_state_matched_before_after": true,
+  "cases": [
+    {
+      "phase_ms": 0,
+      "silence_prefix_ms": 1920,
+      "accepted_trials": [
+        1,
+        2,
+        5,
+        6,
+        8,
+        9,
+        10
+      ],
+      "off_target_trials": [],
+      "off_target_accepts": [],
+      "switch_accepts": [
+        {
+          "relative_ms": 44640,
+          "lane": 0
+        },
+        {
+          "relative_ms": 46560,
+          "lane": 0
+        },
+        {
+          "relative_ms": 48480,
+          "lane": 0
+        }
+      ],
+      "lanes": [
+        {
+          "lane": 0,
+          "samples": 829440,
+          "input_sha256": "8278291f8520c5478ac452ae72c6374917b05059ae2f416f7e08fcc79d2f76ed",
+          "target_trials": [
+            1,
+            2,
+            5,
+            6,
+            8,
+            9,
+            10
+          ],
+          "off_target": [],
+          "diagnostic": [
+            {
+              "trial": 4,
+              "relative_ms": 11040,
+              "passed": false,
+              "wake_dur_ms": 1040,
+              "max_gap_ms": 440,
+              "l2_ms": 0
+            },
+            {
+              "trial": 10,
+              "relative_ms": 28960,
+              "passed": true,
+              "wake_dur_ms": 560,
+              "max_gap_ms": 120,
+              "l2_ms": 1003
+            },
+            {
+              "trial": 13,
+              "relative_ms": 38560,
+              "passed": false,
+              "wake_dur_ms": 1120,
+              "max_gap_ms": 560,
+              "l2_ms": 0
+            },
+            {
+              "trial": 14,
+              "relative_ms": 41120,
+              "passed": false,
+              "wake_dur_ms": 720,
+              "max_gap_ms": 160,
+              "l2_ms": 987
+            }
+          ]
+        },
+        {
+          "lane": 1,
+          "samples": 829440,
+          "input_sha256": "4147b1d1534e99b8ee7c35628b4e8b5ccc84fac82ee8f0d019db9df7aa9432cf",
+          "target_trials": [
+            1,
+            5,
+            6,
+            8,
+            9
+          ],
+          "off_target": [],
+          "diagnostic": [
+            {
+              "trial": 3,
+              "relative_ms": 8160,
+              "passed": false,
+              "wake_dur_ms": 800,
+              "max_gap_ms": 240,
+              "l2_ms": 943
+            },
+            {
+              "trial": 13,
+              "relative_ms": 38560,
+              "passed": false,
+              "wake_dur_ms": 1680,
+              "max_gap_ms": 720,
+              "l2_ms": 0
+            },
+            {
+              "trial": 14,
+              "relative_ms": 41120,
+              "passed": false,
+              "wake_dur_ms": 640,
+              "max_gap_ms": 160,
+              "l2_ms": 926
+            }
+          ]
+        }
+      ],
+      "staged_launcher_reference": {
+        "accepted_trials": [
+          1,
+          2,
+          5,
+          6,
+          8,
+          9,
+          10
+        ],
+        "off_target_accepts": [],
+        "switches": 0
+      }
+    },
+    {
+      "phase_ms": 80,
+      "silence_prefix_ms": 2000,
+      "accepted_trials": [
+        1,
+        2,
+        5,
+        6,
+        8,
+        9
+      ],
+      "off_target_trials": [],
+      "off_target_accepts": [],
+      "switch_accepts": [
+        {
+          "relative_ms": 44560,
+          "lane": 0
+        },
+        {
+          "relative_ms": 46480,
+          "lane": 0
+        },
+        {
+          "relative_ms": 48400,
+          "lane": 0
+        }
+      ],
+      "lanes": [
+        {
+          "lane": 0,
+          "samples": 830720,
+          "input_sha256": "67b0876035d2c98ac68b4f595bce3c2e87c88e3997360eb084be456ac92a9b51",
+          "target_trials": [
+            1,
+            2,
+            5,
+            6,
+            8,
+            9
+          ],
+          "off_target": [],
+          "diagnostic": [
+            {
+              "trial": 4,
+              "relative_ms": 10960,
+              "passed": false,
+              "wake_dur_ms": 960,
+              "max_gap_ms": 520,
+              "l2_ms": 0
+            },
+            {
+              "trial": 13,
+              "relative_ms": 38480,
+              "passed": false,
+              "wake_dur_ms": 1200,
+              "max_gap_ms": 560,
+              "l2_ms": 0
+            }
+          ]
+        },
+        {
+          "lane": 1,
+          "samples": 830720,
+          "input_sha256": "521463f25b76f58ccb4f35796723ed2241ee770b202a518b3e08b1805261c2a7",
+          "target_trials": [
+            1,
+            5,
+            8,
+            9
+          ],
+          "off_target": [],
+          "diagnostic": [
+            {
+              "trial": 3,
+              "relative_ms": 8080,
+              "passed": false,
+              "wake_dur_ms": 880,
+              "max_gap_ms": 160,
+              "l2_ms": 1160
+            },
+            {
+              "trial": 13,
+              "relative_ms": 38480,
+              "passed": false,
+              "wake_dur_ms": 1640,
+              "max_gap_ms": 720,
+              "l2_ms": 0
+            },
+            {
+              "trial": 14,
+              "relative_ms": 41040,
+              "passed": false,
+              "wake_dur_ms": 600,
+              "max_gap_ms": 160,
+              "l2_ms": 967
+            }
+          ]
+        }
+      ],
+      "staged_launcher_reference": {
+        "accepted_trials": [
+          1,
+          2,
+          5,
+          6,
+          8,
+          9
+        ],
+        "off_target_accepts": [],
+        "switches": 0
+      }
+    },
+    {
+      "phase_ms": 160,
+      "silence_prefix_ms": 2080,
+      "accepted_trials": [
+        1,
+        2,
+        5,
+        6,
+        8,
+        9
+      ],
+      "off_target_trials": [],
+      "off_target_accepts": [],
+      "switch_accepts": [
+        {
+          "relative_ms": 44480,
+          "lane": 0
+        },
+        {
+          "relative_ms": 46400,
+          "lane": 0
+        },
+        {
+          "relative_ms": 48640,
+          "lane": 0
+        }
+      ],
+      "lanes": [
+        {
+          "lane": 0,
+          "samples": 832000,
+          "input_sha256": "d07885defd2a267552fe3267827364638630216d7e1861ae5005d4736c1b68c2",
+          "target_trials": [
+            1,
+            2,
+            5,
+            6,
+            8,
+            9
+          ],
+          "off_target": [],
+          "diagnostic": [
+            {
+              "trial": 4,
+              "relative_ms": 10880,
+              "passed": false,
+              "wake_dur_ms": 2040,
+              "max_gap_ms": 1280,
+              "l2_ms": 0
+            },
+            {
+              "trial": 13,
+              "relative_ms": 38720,
+              "passed": false,
+              "wake_dur_ms": 1240,
+              "max_gap_ms": 520,
+              "l2_ms": 0
+            }
+          ]
+        },
+        {
+          "lane": 1,
+          "samples": 832000,
+          "input_sha256": "727a5d69579b5ea6f9ed4c6c25891b0ef92543214b34e736e4bbda6922498d11",
+          "target_trials": [
+            1,
+            5,
+            8,
+            9
+          ],
+          "off_target": [],
+          "diagnostic": [
+            {
+              "trial": 3,
+              "relative_ms": 8000,
+              "passed": false,
+              "wake_dur_ms": 880,
+              "max_gap_ms": 240,
+              "l2_ms": 1147
+            },
+            {
+              "trial": 13,
+              "relative_ms": 38720,
+              "passed": false,
+              "wake_dur_ms": 1640,
+              "max_gap_ms": 720,
+              "l2_ms": 0
+            },
+            {
+              "trial": 14,
+              "relative_ms": 40960,
+              "passed": false,
+              "wake_dur_ms": 600,
+              "max_gap_ms": 160,
+              "l2_ms": 1008
+            }
+          ]
+        }
+      ],
+      "staged_launcher_reference": {
+        "accepted_trials": [
+          1,
+          2,
+          5,
+          6,
+          8,
+          9
+        ],
+        "off_target_accepts": [],
+        "switches": 0
+      }
+    },
+    {
+      "phase_ms": 240,
+      "silence_prefix_ms": 2160,
+      "accepted_trials": [
+        1,
+        2,
+        5,
+        8,
+        9,
+        10
+      ],
+      "off_target_trials": [],
+      "off_target_accepts": [],
+      "switch_accepts": [
+        {
+          "relative_ms": 46640,
+          "lane": 0
+        },
+        {
+          "relative_ms": 48560,
+          "lane": 0
+        }
+      ],
+      "lanes": [
+        {
+          "lane": 0,
+          "samples": 833280,
+          "input_sha256": "7e02ee85d44e145090df665441d21c764ed17b0bc9fc6f8c85a31abcb0dfa4f0",
+          "target_trials": [
+            2,
+            5,
+            8,
+            9,
+            10
+          ],
+          "off_target": [],
+          "diagnostic": [
+            {
+              "trial": 7,
+              "relative_ms": 20080,
+              "passed": false,
+              "wake_dur_ms": 2880,
+              "max_gap_ms": 2200,
+              "l2_ms": 0
+            },
+            {
+              "trial": 10,
+              "relative_ms": 29040,
+              "passed": true,
+              "wake_dur_ms": 800,
+              "max_gap_ms": 200,
+              "l2_ms": 967
+            },
+            {
+              "trial": 13,
+              "relative_ms": 38640,
+              "passed": false,
+              "wake_dur_ms": 1240,
+              "max_gap_ms": 560,
+              "l2_ms": 0
+            }
+          ]
+        },
+        {
+          "lane": 1,
+          "samples": 833280,
+          "input_sha256": "4f466a5069cd1f8f5edb6427a569f7a8b869146525167086676059bfe4459c76",
+          "target_trials": [
+            1,
+            5,
+            8,
+            9
+          ],
+          "off_target": [],
+          "diagnostic": [
+            {
+              "trial": 3,
+              "relative_ms": 8240,
+              "passed": false,
+              "wake_dur_ms": 840,
+              "max_gap_ms": 240,
+              "l2_ms": 1156
+            },
+            {
+              "trial": 13,
+              "relative_ms": 38640,
+              "passed": false,
+              "wake_dur_ms": 1360,
+              "max_gap_ms": 680,
+              "l2_ms": 0
+            },
+            {
+              "trial": 14,
+              "relative_ms": 40880,
+              "passed": false,
+              "wake_dur_ms": 600,
+              "max_gap_ms": 120,
+              "l2_ms": 947
+            }
+          ]
+        }
+      ],
+      "staged_launcher_reference": {
+        "accepted_trials": [
+          1,
+          2,
+          5,
+          8,
+          9,
+          10
+        ],
+        "off_target_accepts": [],
+        "switches": 0
+      }
+    }
+  ]
+}
