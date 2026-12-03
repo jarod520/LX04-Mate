@@ -1,0 +1,85 @@
+diff --git a/driver.c b/driver.c
+--- a/driver.c
++++ b/driver.c
+@@ -429,7 +429,8 @@
+   pthread_mutex_t lock;
+   pthread_cond_t wake;
+   pthread_t thread;
+-  unsigned head, count;
++  unsigned count;
++  unsigned order[REVIEW_CAPACITY];
+   int closed, paired;
+   atomic_bool cancel;
+   uint64_t dropped;
+@@ -520,9 +521,9 @@
+
+ static void *review_candidates(void *opaque) {
+   struct ReviewQueue *queue = opaque;
+-  const char *skip_flag = getenv("LX04_KWS_PROBE_SKIP_EXACT_REVIEW");
+-  const int skip_exact = skip_flag && strcmp(skip_flag, "1") == 0;
+-  fprintf(stderr, "[l2-duplicate] enabled=%d\n", skip_exact);
++  const char *flag = getenv("LX04_KWS_PROBE_REORDER_EXACT_REVIEW");
++  const int reorder = flag && strcmp(flag, "1") == 0;
++  fprintf(stderr, "[l2-order] enabled=%d\n", reorder);
+   const struct KwEntry *primary_pass = NULL;
+   uint64_t primary_fed = 0;
+   pthread_mutex_lock(&queue->lock);
+@@ -532,24 +533,33 @@
+       pthread_cond_wait(&queue->wake, &queue->lock);
+       continue;
+     }
+-    const struct ReviewJob *job = &queue->jobs[queue->head];
++    unsigned slot = 0;
++    const struct ReviewJob *head = &queue->jobs[queue->order[0]];
++    if (reorder && queue->count > 1 && head->lane == 1 &&
++        head->keyword == primary_pass && head->fed == primary_fed) {
++      const struct ReviewJob *next = &queue->jobs[queue->order[1]];
++      if (next->fed > head->fed) {
++        slot = 1;
++        fprintf(stderr, "[l2-order] deferred_samples=%llu next_samples=%llu\n",
++                (unsigned long long)head->fed, (unsigned long long)next->fed);
++      }
++    }
++    const unsigned id = queue->order[slot];
++    const struct ReviewJob *job = &queue->jobs[id];
+     pthread_mutex_unlock(&queue->lock);
+-    int passed = 0;
+-    if (skip_exact && job->lane == 1 && job->keyword == primary_pass && job->fed == primary_fed) {
+-      fprintf(stderr, "[l2-duplicate] fed_samples=%llu lane=1\n", (unsigned long long)job->fed);
+-    } else {
+-      passed = verify_and_report(queue->spotter, queue->args, job->keyword, job->keyword->label,
++    const int passed = verify_and_report(queue->spotter, queue->args, job->keyword, job->keyword->label,
+                       job->fed, job->input_ms, job->last_token, job->duration, job->max_gap,
+                       job->audio, queue->paired && job->lane == 0 ? job->reference : NULL, job->count,
+                       &queue->cancel, queue->detections, job->lane);
+-    }
+     if (job->lane == 0 && passed) {
+       primary_pass = job->keyword;
+       primary_fed = job->fed;
+     }
+     pthread_mutex_lock(&queue->lock);
+-    queue->head = (queue->head + 1) % REVIEW_CAPACITY;
++    // The slot stays reserved until inference returns. Append it to the free slots.
+     queue->count--;
++    for (unsigned i = slot; i < queue->count; ++i) queue->order[i] = queue->order[i + 1];
++    queue->order[queue->count] = id;
+   }
+   queue->dropped += queue->count;
+   pthread_mutex_unlock(&queue->lock);
+@@ -563,7 +573,7 @@
+   if (queue->count == REVIEW_CAPACITY) {
+     queue->dropped++;
+   } else {
+-    struct ReviewJob *job = &queue->jobs[(queue->head + queue->count) % REVIEW_CAPACITY];
++    struct ReviewJob *job = &queue->jobs[queue->order[queue->count]];
+     job->keyword = keyword;
+     job->fed = fed;
+     job->input_ms = input_ms;
+@@ -768,6 +778,7 @@
+     .lock = PTHREAD_MUTEX_INITIALIZER, .wake = PTHREAD_COND_INITIALIZER,
+   };
+   if (async) {
++    for (unsigned i = 0; i < REVIEW_CAPACITY; ++i) review.order[i] = i;
+     review.args = &args;
+     review.paired = paired;
+     if (paired) fprintf(stderr, "[kws] paired PCM input enabled\n");

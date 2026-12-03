@@ -1,0 +1,651 @@
+{
+  "date": "2026-12-04",
+  "device": "LX04 development .61",
+  "scope": "Paired TV mix directly feeds KWS at 80 ms cadence alongside physical capture, native VPM, gateway, and isolated Core. Complete vocabulary. Same ARMv7 binary throughout. Narrow spatial L1 and early dispatch of the enhanced candidate are on in all four runs. The middle two runs allow a strictly later queued candidate to overtake a same-word, same-position spatial candidate whose enhanced counterpart already passed. Every review still runs.",
+  "timing_basis": "Clock monotonic at verified sidecar output minus the fixture start clock and the labelled end of speech. This includes pacing and input backlog, unlike the sidecar lag measured after feed. Match each Core wake to the first verified sidecar output with the same fed sample. No cloud conversation or speaker cue in this test.",
+  "pcm_sha256": "5c8f307ee99d91c5ae7a845c75dba7803e251e9acd8a6c5c3f53af1d679f7bea",
+  "labels_sha256": "3a719af1d8c14d76f5bae3ce7a781e15d4d2f4c2e338f23ff15f1db5eb8f3978",
+  "binary_sha256": "c3093597987ead164e730ad678b55b1f41b37a248418506af92b9fec5af71d6d",
+  "targets": 10,
+  "non_targets": 4,
+  "runs": {
+    "base-first": {
+      "blocks": 525,
+      "paced_input_elapsed_ms": 46615,
+      "max_write_late_ms": 5683,
+      "ready_ms": 36103,
+      "median_fixture_end_to_verified_ms": 4732.0,
+      "max_fixture_end_to_verified_ms": 8157,
+      "deferred_spatial_reviews": [],
+      "passing_review_results": [
+        {
+          "fed_samples": 33280,
+          "lane": 1,
+          "finish_ms_from_replay_start": 3978
+        },
+        {
+          "fed_samples": 38400,
+          "lane": 0,
+          "finish_ms_from_replay_start": 5656
+        },
+        {
+          "fed_samples": 79360,
+          "lane": 0,
+          "finish_ms_from_replay_start": 8457
+        },
+        {
+          "fed_samples": 227840,
+          "lane": 0,
+          "finish_ms_from_replay_start": 17663
+        },
+        {
+          "fed_samples": 227840,
+          "lane": 1,
+          "finish_ms_from_replay_start": 18732
+        },
+        {
+          "fed_samples": 273920,
+          "lane": 0,
+          "finish_ms_from_replay_start": 20703
+        },
+        {
+          "fed_samples": 325120,
+          "lane": 0,
+          "finish_ms_from_replay_start": 26032
+        },
+        {
+          "fed_samples": 366080,
+          "lane": 0,
+          "finish_ms_from_replay_start": 27824
+        },
+        {
+          "fed_samples": 366080,
+          "lane": 1,
+          "finish_ms_from_replay_start": 29246
+        },
+        {
+          "fed_samples": 417280,
+          "lane": 0,
+          "finish_ms_from_replay_start": 32551
+        },
+        {
+          "fed_samples": 417280,
+          "lane": 1,
+          "finish_ms_from_replay_start": 34180
+        },
+        {
+          "fed_samples": 463360,
+          "lane": 0,
+          "finish_ms_from_replay_start": 36754
+        }
+      ],
+      "extra_core_wake_count": 0,
+      "gateway_duplicate_reports": 4,
+      "frequency_khz_samples": {
+        "1500000": 9
+      },
+      "cpu_online": [
+        "0-3"
+      ],
+      "audio_capture_xruns": 0,
+      "vpm_peak_queued_frames": 1280,
+      "drops_while_kws_running": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "core_wakes": [
+        {
+          "trial": 1,
+          "fed_ms": 2080,
+          "seq": 14,
+          "target": true,
+          "first_verified_lane": 1,
+          "fixture_end_to_verified_ms": 1945
+        },
+        {
+          "trial": 2,
+          "fed_ms": 4960,
+          "seq": 19,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 3862
+        },
+        {
+          "trial": 5,
+          "fed_ms": 14240,
+          "seq": 24,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 3616
+        },
+        {
+          "trial": 6,
+          "fed_ms": 17120,
+          "seq": 29,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 4191
+        },
+        {
+          "trial": 7,
+          "fed_ms": 20320,
+          "seq": 34,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 6038
+        },
+        {
+          "trial": 8,
+          "fed_ms": 22880,
+          "seq": 38,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 5273
+        },
+        {
+          "trial": 9,
+          "fed_ms": 26080,
+          "seq": 42,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 6579
+        },
+        {
+          "trial": 10,
+          "fed_ms": 28960,
+          "seq": 47,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 8157
+        }
+      ],
+      "keyword_sha256": "dbecc3a4b4fe8036065a94d9be8d0b97e5fc312c5398d0647ee0cfe77d47b3ff"
+    },
+    "order-first": {
+      "blocks": 525,
+      "paced_input_elapsed_ms": 46199,
+      "max_write_late_ms": 5210,
+      "ready_ms": 36463,
+      "median_fixture_end_to_verified_ms": 4899.5,
+      "max_fixture_end_to_verified_ms": 7214,
+      "deferred_spatial_reviews": [],
+      "passing_review_results": [
+        {
+          "fed_samples": 33280,
+          "lane": 1,
+          "finish_ms_from_replay_start": 4136
+        },
+        {
+          "fed_samples": 38400,
+          "lane": 0,
+          "finish_ms_from_replay_start": 5472
+        },
+        {
+          "fed_samples": 79360,
+          "lane": 0,
+          "finish_ms_from_replay_start": 8017
+        },
+        {
+          "fed_samples": 227840,
+          "lane": 0,
+          "finish_ms_from_replay_start": 17405
+        },
+        {
+          "fed_samples": 227840,
+          "lane": 1,
+          "finish_ms_from_replay_start": 18522
+        },
+        {
+          "fed_samples": 273920,
+          "lane": 0,
+          "finish_ms_from_replay_start": 20763
+        },
+        {
+          "fed_samples": 325120,
+          "lane": 0,
+          "finish_ms_from_replay_start": 26017
+        },
+        {
+          "fed_samples": 366080,
+          "lane": 0,
+          "finish_ms_from_replay_start": 28099
+        },
+        {
+          "fed_samples": 366080,
+          "lane": 1,
+          "finish_ms_from_replay_start": 29420
+        },
+        {
+          "fed_samples": 417280,
+          "lane": 0,
+          "finish_ms_from_replay_start": 31850
+        },
+        {
+          "fed_samples": 417280,
+          "lane": 1,
+          "finish_ms_from_replay_start": 33644
+        },
+        {
+          "fed_samples": 463360,
+          "lane": 0,
+          "finish_ms_from_replay_start": 35811
+        }
+      ],
+      "extra_core_wake_count": 0,
+      "gateway_duplicate_reports": 4,
+      "frequency_khz_samples": {
+        "1500000": 10
+      },
+      "cpu_online": [
+        "0-3"
+      ],
+      "audio_capture_xruns": 0,
+      "vpm_peak_queued_frames": 1280,
+      "drops_while_kws_running": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "core_wakes": [
+        {
+          "trial": 1,
+          "fed_ms": 2080,
+          "seq": 14,
+          "target": true,
+          "first_verified_lane": 1,
+          "fixture_end_to_verified_ms": 2103
+        },
+        {
+          "trial": 2,
+          "fed_ms": 4960,
+          "seq": 19,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 3422
+        },
+        {
+          "trial": 5,
+          "fed_ms": 14240,
+          "seq": 24,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 3358
+        },
+        {
+          "trial": 6,
+          "fed_ms": 17120,
+          "seq": 29,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 4251
+        },
+        {
+          "trial": 7,
+          "fed_ms": 20320,
+          "seq": 34,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 6024
+        },
+        {
+          "trial": 8,
+          "fed_ms": 22880,
+          "seq": 39,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 5548
+        },
+        {
+          "trial": 9,
+          "fed_ms": 26080,
+          "seq": 44,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 5878
+        },
+        {
+          "trial": 10,
+          "fed_ms": 28960,
+          "seq": 49,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 7214
+        }
+      ],
+      "keyword_sha256": "dbecc3a4b4fe8036065a94d9be8d0b97e5fc312c5398d0647ee0cfe77d47b3ff"
+    },
+    "order-last": {
+      "blocks": 525,
+      "paced_input_elapsed_ms": 46540,
+      "max_write_late_ms": 5850,
+      "ready_ms": 36388,
+      "median_fixture_end_to_verified_ms": 4918.5,
+      "max_fixture_end_to_verified_ms": 7891,
+      "deferred_spatial_reviews": [],
+      "passing_review_results": [
+        {
+          "fed_samples": 33280,
+          "lane": 1,
+          "finish_ms_from_replay_start": 3630
+        },
+        {
+          "fed_samples": 38400,
+          "lane": 0,
+          "finish_ms_from_replay_start": 5135
+        },
+        {
+          "fed_samples": 79360,
+          "lane": 0,
+          "finish_ms_from_replay_start": 7783
+        },
+        {
+          "fed_samples": 227840,
+          "lane": 0,
+          "finish_ms_from_replay_start": 17160
+        },
+        {
+          "fed_samples": 227840,
+          "lane": 1,
+          "finish_ms_from_replay_start": 18664
+        },
+        {
+          "fed_samples": 273920,
+          "lane": 0,
+          "finish_ms_from_replay_start": 20784
+        },
+        {
+          "fed_samples": 325120,
+          "lane": 0,
+          "finish_ms_from_replay_start": 25875
+        },
+        {
+          "fed_samples": 366080,
+          "lane": 0,
+          "finish_ms_from_replay_start": 28116
+        },
+        {
+          "fed_samples": 366080,
+          "lane": 1,
+          "finish_ms_from_replay_start": 30026
+        },
+        {
+          "fed_samples": 417280,
+          "lane": 0,
+          "finish_ms_from_replay_start": 32654
+        },
+        {
+          "fed_samples": 417280,
+          "lane": 1,
+          "finish_ms_from_replay_start": 34525
+        },
+        {
+          "fed_samples": 463360,
+          "lane": 0,
+          "finish_ms_from_replay_start": 36488
+        }
+      ],
+      "extra_core_wake_count": 0,
+      "gateway_duplicate_reports": 4,
+      "frequency_khz_samples": {
+        "1499998": 1,
+        "1500000": 8
+      },
+      "cpu_online": [
+        "0-3"
+      ],
+      "audio_capture_xruns": 0,
+      "vpm_peak_queued_frames": 1280,
+      "drops_while_kws_running": [
+        4,
+        4,
+        4,
+        4,
+        4,
+        4
+      ],
+      "core_wakes": [
+        {
+          "trial": 1,
+          "fed_ms": 2080,
+          "seq": 14,
+          "target": true,
+          "first_verified_lane": 1,
+          "fixture_end_to_verified_ms": 1597
+        },
+        {
+          "trial": 2,
+          "fed_ms": 4960,
+          "seq": 19,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 3188
+        },
+        {
+          "trial": 5,
+          "fed_ms": 14240,
+          "seq": 26,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 3113
+        },
+        {
+          "trial": 6,
+          "fed_ms": 17120,
+          "seq": 31,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 4272
+        },
+        {
+          "trial": 7,
+          "fed_ms": 20320,
+          "seq": 36,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 5882
+        },
+        {
+          "trial": 8,
+          "fed_ms": 22880,
+          "seq": 40,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 5565
+        },
+        {
+          "trial": 9,
+          "fed_ms": 26080,
+          "seq": 44,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 6682
+        },
+        {
+          "trial": 10,
+          "fed_ms": 28960,
+          "seq": 49,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 7891
+        }
+      ],
+      "keyword_sha256": "dbecc3a4b4fe8036065a94d9be8d0b97e5fc312c5398d0647ee0cfe77d47b3ff"
+    },
+    "base-last": {
+      "blocks": 525,
+      "paced_input_elapsed_ms": 45576,
+      "max_write_late_ms": 4803,
+      "ready_ms": 36306,
+      "median_fixture_end_to_verified_ms": 4577.5,
+      "max_fixture_end_to_verified_ms": 6671,
+      "deferred_spatial_reviews": [],
+      "passing_review_results": [
+        {
+          "fed_samples": 33280,
+          "lane": 1,
+          "finish_ms_from_replay_start": 3715
+        },
+        {
+          "fed_samples": 38400,
+          "lane": 0,
+          "finish_ms_from_replay_start": 5075
+        },
+        {
+          "fed_samples": 79360,
+          "lane": 0,
+          "finish_ms_from_replay_start": 7984
+        },
+        {
+          "fed_samples": 227840,
+          "lane": 0,
+          "finish_ms_from_replay_start": 16878
+        },
+        {
+          "fed_samples": 227840,
+          "lane": 1,
+          "finish_ms_from_replay_start": 18124
+        },
+        {
+          "fed_samples": 273920,
+          "lane": 0,
+          "finish_ms_from_replay_start": 20679
+        },
+        {
+          "fed_samples": 325120,
+          "lane": 0,
+          "finish_ms_from_replay_start": 25274
+        },
+        {
+          "fed_samples": 366080,
+          "lane": 0,
+          "finish_ms_from_replay_start": 27539
+        },
+        {
+          "fed_samples": 366080,
+          "lane": 1,
+          "finish_ms_from_replay_start": 29032
+        },
+        {
+          "fed_samples": 417280,
+          "lane": 0,
+          "finish_ms_from_replay_start": 32157
+        },
+        {
+          "fed_samples": 417280,
+          "lane": 1,
+          "finish_ms_from_replay_start": 33686
+        },
+        {
+          "fed_samples": 463360,
+          "lane": 0,
+          "finish_ms_from_replay_start": 35268
+        }
+      ],
+      "extra_core_wake_count": 0,
+      "gateway_duplicate_reports": 4,
+      "frequency_khz_samples": {
+        "1500000": 9
+      },
+      "cpu_online": [
+        "0-3"
+      ],
+      "audio_capture_xruns": 0,
+      "vpm_peak_queued_frames": 1280,
+      "drops_while_kws_running": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "core_wakes": [
+        {
+          "trial": 1,
+          "fed_ms": 2080,
+          "seq": 14,
+          "target": true,
+          "first_verified_lane": 1,
+          "fixture_end_to_verified_ms": 1682
+        },
+        {
+          "trial": 2,
+          "fed_ms": 4960,
+          "seq": 19,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 3389
+        },
+        {
+          "trial": 5,
+          "fed_ms": 14240,
+          "seq": 24,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 2831
+        },
+        {
+          "trial": 6,
+          "fed_ms": 17120,
+          "seq": 29,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 4167
+        },
+        {
+          "trial": 7,
+          "fed_ms": 20320,
+          "seq": 34,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 5280
+        },
+        {
+          "trial": 8,
+          "fed_ms": 22880,
+          "seq": 39,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 4988
+        },
+        {
+          "trial": 9,
+          "fed_ms": 26080,
+          "seq": 44,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 6185
+        },
+        {
+          "trial": 10,
+          "fed_ms": 28960,
+          "seq": 49,
+          "target": true,
+          "first_verified_lane": 0,
+          "fixture_end_to_verified_ms": 6671
+        }
+      ],
+      "keyword_sha256": "dbecc3a4b4fe8036065a94d9be8d0b97e5fc312c5398d0647ee0cfe77d47b3ff"
+    }
+  },
+  "installed_state": [
+    "release=field-a",
+    "stopped",
+    "boot=disabled",
+    "408",
+    "453",
+    "- STREAM_MUSIC:",
+    "   Muted: false",
+    "   Min: 1",
+    "   Max: 20",
+    "   Current: 2 (speaker): 2, 4000000 (usb_headset): 2, 40000000 (default): 10",
+    "   Devices: speaker"
+  ]
+}
