@@ -112,6 +112,7 @@ try {
                      else { 'other' }
         }
     }
+    $previousTurn = $null
     $turns = foreach ($request in $requests) {
         $previous = ($requests | Where-Object seq -lt $request.seq | Select-Object -Last 1).seq
         $next = ($requests | Where-Object seq -gt $request.seq | Select-Object -First 1).seq
@@ -123,16 +124,37 @@ try {
             $_.timeline -and [math]::Abs($_.ts_ms - $_.timeline.turn_ms - $request.ts_ms) -le 250
         })
         $task = if ($turnEnd.Count -eq 1) { $turnEnd[0].task }
-        $firstPlay = if ($task) {
-            $firstAnswer = $target | Where-Object {
+        $playIds = @(if ($task) {
+            $target | Where-Object {
                 $_.task -eq $task -and (($_.kind -eq 'tts_streamed' -and $_.play) -or
                     ($_.kind -eq 'tts_played' -and $_.delivery_kind -eq 'answer' -and $_.play_id))
-            } | Select-Object -First 1
-            if ($firstAnswer.kind -eq 'tts_streamed') { $firstAnswer.play } else { $firstAnswer.play_id }
-        }
+            } | ForEach-Object {
+                if ($_.kind -eq 'tts_streamed') { $_.play } else { $_.play_id }
+            } | Select-Object -Unique
+        })
+        $firstPlay = $playIds[0]
         $accepted = if ($firstPlay) {
             $rows | Where-Object { $_.kind -eq 'play_stage' -and $_.stage -eq 'accepted' -and $_.play_id -eq $firstPlay } |
                 Select-Object -First 1
+        }
+        $finishTimes = @(foreach ($playId in $playIds) {
+            $finish = $target | Where-Object {
+                $_.kind -eq 'play_finished' -and $_.seq -gt $request.seq -and $_.play_id -ceq $playId
+            } | Select-Object -First 1
+            if ($finish) { $finish.ts_ms }
+        })
+        $finishedMs = if ($playIds.Count -gt 0 -and $finishTimes.Count -eq $playIds.Count) {
+            [long]($finishTimes | Measure-Object -Maximum).Maximum
+        }
+        $gapMs = if ($segment -and $previousTurn.finished_ms -and $request.request.kind -eq 'Followup' -and
+            $request.request.generation -eq $previousTurn.generation -and
+            $request.request.request_id -eq ($previousTurn.request_id + 1)) {
+            $segment.ts_ms - $previousTurn.finished_ms
+        }
+        $previousTurn = @{
+            generation = $request.request.generation
+            request_id = $request.request.request_id
+            finished_ms = $finishedMs
         }
         [pscustomobject]@{
             kind = $request.request.kind
@@ -148,6 +170,8 @@ try {
             turn_to_answer_submitted_ms = if ($task) { $turnEnd[0].timeline.first_audio_ms }
             request_to_answer_accepted_ms = if ($accepted) { $accepted.ts_ms - $request.ts_ms }
             close_to_answer_accepted_ms = if ($segment -and $accepted) { $accepted.ts_ms - $segment.ts_ms }
+            answer_finished_ms = $finishedMs
+            previous_answer_finished_to_close_ms = $gapMs
         }
     }
     [pscustomobject]@{
