@@ -1,0 +1,854 @@
+{
+  "date": "2026-12-04",
+  "device": "LX04 development .61",
+  "scope": "Isolated ARMv7 second-pass comparison at identical thresholds and search configuration. Current model verified against all original second-pass outcomes. Separate synthesized voice controls have annotated windows and one mono TV recording. The probe bypasses first-pass candidate generation, microphones, VPM, gateway and Core.",
+  "probe_sha256": "c836585a9771d8fc63e7a45ee1d8f22bbd6c86fcceea56d3ad350b1f234d9587",
+  "settings": {
+    "l2_threshold": 0.045,
+    "l2_score": 2.2,
+    "paths": 4,
+    "tail_zero_ms": 320
+  },
+  "models": {
+    "current": [
+      {
+        "name": "encoder-epoch-13-avg-2-chunk-16-left-64.int8.onnx",
+        "sha256": "408bbd740838c42d5bf6d1c5b80b3c88b616c7860b92d980328b5b068c76ae48"
+      },
+      {
+        "name": "decoder-epoch-13-avg-2-chunk-16-left-64.onnx",
+        "sha256": "63a22dd60f40fff082ac3e09afa507f6787da36df76ded2fbe145fa233e22c21"
+      },
+      {
+        "name": "joiner-epoch-13-avg-2-chunk-16-left-64.int8.onnx",
+        "sha256": "190d4067b4cc20b72a42a1916e69d92052000fb7051a427ebb1bc72a69207dc1"
+      },
+      {
+        "name": "tokens.txt",
+        "sha256": "2d3f32311f9b692b964da3c90e830258d3e78e013cb0c992dbfb15cd5a1a71b0"
+      }
+    ],
+    "wenet": [
+      {
+        "name": "encoder-epoch-99-avg-1-chunk-16-left-64.int8.onnx",
+        "sha256": "dd784973fc9d2fabb3b800d6dcd20fc3b0ca84f8e2415afe54b032878e447f4d"
+      },
+      {
+        "name": "decoder-epoch-99-avg-1-chunk-16-left-64.onnx",
+        "sha256": "fb581d6734511676e246e0dff2fea01b31b0913176cb3ca64576dbab0a177774"
+      },
+      {
+        "name": "joiner-epoch-99-avg-1-chunk-16-left-64.int8.onnx",
+        "sha256": "f79760052b87239e325f0567c752ad3130b30d92effb847d4307743c20c59a24"
+      },
+      {
+        "name": "tokens.txt",
+        "sha256": "72316508d9119696145abc6f1f8cdc46287535c34e5ce7e595f845cb1499cf2e"
+      }
+    ]
+  },
+  "tv_source_sha256": "d68d9dc4306eab36d1b720b02edc27153846c4330e2c83e77016eb93f142c125",
+  "results": {
+    "previous_review_wake": {
+      "total": 21,
+      "current": 18,
+      "wenet": 19,
+      "switched": [
+        "clips/staged-160-1-128000.pcm"
+      ]
+    },
+    "previous_review_near": {
+      "total": 3,
+      "current": 0,
+      "wenet": 0,
+      "switched": []
+    },
+    "previous_review_switch": {
+      "total": 5,
+      "current": 5,
+      "wenet": 5,
+      "switched": []
+    },
+    "clean_wake": {
+      "total": 4,
+      "current": 3,
+      "wenet": 3,
+      "switched": []
+    },
+    "mixed_wake": {
+      "total": 4,
+      "current": 1,
+      "wenet": 1,
+      "switched": []
+    },
+    "clean_near": {
+      "total": 4,
+      "current": 0,
+      "wenet": 0,
+      "switched": []
+    },
+    "mixed_near": {
+      "total": 4,
+      "current": 0,
+      "wenet": 0,
+      "switched": []
+    },
+    "tv_only": {
+      "total": 2,
+      "current": 0,
+      "wenet": 0,
+      "switched": []
+    }
+  },
+  "clips": [
+    {
+      "path": "clips/staged-160-0-35840.pcm",
+      "word": 0,
+      "samples": 27839,
+      "sha256": "96ed3a4edf60e14618e36e8f65b536ef9bc797a764eb2f0a5d4ad3c43b34c67b",
+      "suite": "previous_review",
+      "phase_ms": 160,
+      "lane": 0,
+      "trial": 1,
+      "kind": "wake",
+      "previous_standard_pass": true,
+      "current_pass": true,
+      "wenet_pass": true
+    },
+    {
+      "path": "clips/staged-160-0-81920.pcm",
+      "word": 0,
+      "samples": 25280,
+      "sha256": "45f08f34cfce3b9bb49d91dc1ed6f0378b7c894d102bbf7dae410aada9f821fb",
+      "suite": "previous_review",
+      "phase_ms": 160,
+      "lane": 0,
+      "trial": 2,
+      "kind": "wake",
+      "previous_standard_pass": true,
+      "current_pass": true,
+      "wenet_pass": true
+    },
+    {
+      "path": "clips/staged-160-0-230400.pcm",
+      "word": 0,
+      "samples": 29119,
+      "sha256": "68dbf76f7c471ef60c9ab8bdd310f75b7632b054667c82daabd89619f6565a7c",
+      "suite": "previous_review",
+      "phase_ms": 160,
+      "lane": 0,
+      "trial": 5,
+      "kind": "wake",
+      "previous_standard_pass": true,
+      "current_pass": true,
+      "wenet_pass": true
+    },
+    {
+      "path": "clips/staged-160-0-271360.pcm",
+      "word": 0,
+      "samples": 24639,
+      "sha256": "168a91c8a85971b40b24bdf15508db3ee355810b1b9476e0b73021d92a857177",
+      "suite": "previous_review",
+      "phase_ms": 160,
+      "lane": 0,
+      "trial": 6,
+      "kind": "wake",
+      "previous_standard_pass": true,
+      "current_pass": true,
+      "wenet_pass": true
+    },
+    {
+      "path": "clips/staged-160-0-368640.pcm",
+      "word": 0,
+      "samples": 24639,
+      "sha256": "a2ad4150492fa8feba136e7af68bb034d5dbe2874969cb086537c6808ac807b5",
+      "suite": "previous_review",
+      "phase_ms": 160,
+      "lane": 0,
+      "trial": 8,
+      "kind": "wake",
+      "previous_standard_pass": true,
+      "current_pass": true,
+      "wenet_pass": true
+    },
+    {
+      "path": "clips/staged-160-0-419840.pcm",
+      "word": 0,
+      "samples": 31679,
+      "sha256": "ea5649bd0abb9270e18e62abc516233f0fe90e840684bee04e36c6f6f8f6416a",
+      "suite": "previous_review",
+      "phase_ms": 160,
+      "lane": 0,
+      "trial": 9,
+      "kind": "wake",
+      "previous_standard_pass": true,
+      "current_pass": true,
+      "wenet_pass": true
+    },
+    {
+      "path": "clips/staged-160-0-711680.pcm",
+      "word": 2,
+      "samples": 27199,
+      "sha256": "560ea6b409aaddf3f2cd20eed487b0b7ccef604d6502389a8ccc9cde48571e29",
+      "suite": "previous_review",
+      "phase_ms": 160,
+      "lane": 0,
+      "trial": 15,
+      "kind": "outside",
+      "previous_standard_pass": true,
+      "current_pass": true,
+      "wenet_pass": true
+    },
+    {
+      "path": "clips/staged-160-0-778240.pcm",
+      "word": 2,
+      "samples": 25280,
+      "sha256": "dd184bb83e1f6a7ab1df34aeaf271a089920325826f7d97a99137affaf86a245",
+      "suite": "previous_review",
+      "phase_ms": 160,
+      "lane": 0,
+      "trial": 17,
+      "kind": "outside",
+      "previous_standard_pass": true,
+      "current_pass": true,
+      "wenet_pass": true
+    },
+    {
+      "path": "clips/staged-160-1-128000.pcm",
+      "word": 0,
+      "samples": 28479,
+      "sha256": "745c1a18ae2d08ddd45917dbd23ae891064afbc3dcf9e3e4317715757be438c6",
+      "suite": "previous_review",
+      "phase_ms": 160,
+      "lane": 1,
+      "trial": 3,
+      "kind": "wake",
+      "previous_standard_pass": false,
+      "current_pass": false,
+      "wenet_pass": true
+    },
+    {
+      "path": "clips/staged-160-1-225280.pcm",
+      "word": 0,
+      "samples": 28480,
+      "sha256": "192a009d0fb4c99fb950a8e6548f388a1b9bb8403cb7aefee9b3d39ddb27caeb",
+      "suite": "previous_review",
+      "phase_ms": 160,
+      "lane": 1,
+      "trial": 5,
+      "kind": "wake",
+      "previous_standard_pass": true,
+      "current_pass": true,
+      "wenet_pass": true
+    },
+    {
+      "path": "clips/staged-160-1-368640.pcm",
+      "word": 0,
+      "samples": 25919,
+      "sha256": "973049d53e26e52f63f9674a4690d7a3fb81ca81dd3eb91f0f03464345a3feff",
+      "suite": "previous_review",
+      "phase_ms": 160,
+      "lane": 1,
+      "trial": 8,
+      "kind": "wake",
+      "previous_standard_pass": true,
+      "current_pass": true,
+      "wenet_pass": true
+    },
+    {
+      "path": "clips/staged-160-1-419840.pcm",
+      "word": 0,
+      "samples": 29119,
+      "sha256": "108551a60847e941f20d68e5e054546b3a2821e0ae33a7eb6af9a0d328dcb974",
+      "suite": "previous_review",
+      "phase_ms": 160,
+      "lane": 1,
+      "trial": 9,
+      "kind": "wake",
+      "previous_standard_pass": true,
+      "current_pass": true,
+      "wenet_pass": true
+    },
+    {
+      "path": "clips/staged-160-1-655360.pcm",
+      "word": 0,
+      "samples": 24000,
+      "sha256": "0a5164baee67be648ca2b1b8ade14bdf66f79f04994384795c6cc0e576b4f5f3",
+      "suite": "previous_review",
+      "phase_ms": 160,
+      "lane": 1,
+      "trial": 14,
+      "kind": "near",
+      "previous_standard_pass": false,
+      "current_pass": false,
+      "wenet_pass": false
+    },
+    {
+      "path": "clips/staged-240-0-80640.pcm",
+      "word": 0,
+      "samples": 24639,
+      "sha256": "160dcfc5d1ed8b856787f22f33cb2504695a3436443dfdf9024312c0eb835d8c",
+      "suite": "previous_review",
+      "phase_ms": 240,
+      "lane": 0,
+      "trial": 2,
+      "kind": "wake",
+      "previous_standard_pass": true,
+      "current_pass": true,
+      "wenet_pass": true
+    },
+    {
+      "path": "clips/staged-240-0-229120.pcm",
+      "word": 0,
+      "samples": 29760,
+      "sha256": "2186392562457243a399fe25ddab37180ea2c14db8638ae459943218fea26d54",
+      "suite": "previous_review",
+      "phase_ms": 240,
+      "lane": 0,
+      "trial": 5,
+      "kind": "wake",
+      "previous_standard_pass": true,
+      "current_pass": true,
+      "wenet_pass": true
+    },
+    {
+      "path": "clips/staged-240-0-326400.pcm",
+      "word": 0,
+      "samples": 29759,
+      "sha256": "7d343570687c0fcf36099022e3a5ffc071313a888ceee8f0cbbb8971bab76f86",
+      "suite": "previous_review",
+      "phase_ms": 240,
+      "lane": 0,
+      "trial": 7,
+      "kind": "wake",
+      "previous_standard_pass": false,
+      "current_pass": false,
+      "wenet_pass": false
+    },
+    {
+      "path": "clips/staged-240-0-367360.pcm",
+      "word": 0,
+      "samples": 24000,
+      "sha256": "3276a494d90993ccd333e45076a1a2bb688c53b2a9cc2ac954e7c8f316406e19",
+      "suite": "previous_review",
+      "phase_ms": 240,
+      "lane": 0,
+      "trial": 8,
+      "kind": "wake",
+      "previous_standard_pass": true,
+      "current_pass": true,
+      "wenet_pass": true
+    },
+    {
+      "path": "clips/staged-240-0-418560.pcm",
+      "word": 0,
+      "samples": 27200,
+      "sha256": "92bb13be62182e0ec262be9fdab2c57b27b09630b2bea89298f2e7c681812c6b",
+      "suite": "previous_review",
+      "phase_ms": 240,
+      "lane": 0,
+      "trial": 9,
+      "kind": "wake",
+      "previous_standard_pass": true,
+      "current_pass": true,
+      "wenet_pass": true
+    },
+    {
+      "path": "clips/staged-240-0-464640.pcm",
+      "word": 0,
+      "samples": 27839,
+      "sha256": "225c6d8e809513f2817dc424f79ba2e5cb6feaeab7b2e81a51824ff0f718eff6",
+      "suite": "previous_review",
+      "phase_ms": 240,
+      "lane": 0,
+      "trial": 10,
+      "kind": "wake",
+      "previous_standard_pass": true,
+      "current_pass": true,
+      "wenet_pass": true
+    },
+    {
+      "path": "clips/staged-240-0-659200.pcm",
+      "word": 0,
+      "samples": 24640,
+      "sha256": "cf4cd5301cd0ba21f899f9c11b4aee3af764568ec351c50781182e5e08870562",
+      "suite": "previous_review",
+      "phase_ms": 240,
+      "lane": 0,
+      "trial": 14,
+      "kind": "near",
+      "previous_standard_pass": false,
+      "current_pass": false,
+      "wenet_pass": false
+    },
+    {
+      "path": "clips/staged-240-0-710400.pcm",
+      "word": 2,
+      "samples": 24000,
+      "sha256": "3d176a2370bc400284c473e8235eb6119a10c5fd3cd8b48b9f54b438e128eb99",
+      "suite": "previous_review",
+      "phase_ms": 240,
+      "lane": 0,
+      "trial": 15,
+      "kind": "outside",
+      "previous_standard_pass": true,
+      "current_pass": true,
+      "wenet_pass": true
+    },
+    {
+      "path": "clips/staged-240-0-746240.pcm",
+      "word": 2,
+      "samples": 25280,
+      "sha256": "b3126855589e5cb3a479f748ac567b7b10eecff62c30339c64cfeff366c1acd4",
+      "suite": "previous_review",
+      "phase_ms": 240,
+      "lane": 0,
+      "trial": 16,
+      "kind": "outside",
+      "previous_standard_pass": true,
+      "current_pass": true,
+      "wenet_pass": true
+    },
+    {
+      "path": "clips/staged-240-0-776960.pcm",
+      "word": 2,
+      "samples": 26559,
+      "sha256": "6f2a66e1cb9dceaf1877e87750618ce16e257d06ef981b822688abaaa9333fa8",
+      "suite": "previous_review",
+      "phase_ms": 240,
+      "lane": 0,
+      "trial": 17,
+      "kind": "outside",
+      "previous_standard_pass": true,
+      "current_pass": true,
+      "wenet_pass": true
+    },
+    {
+      "path": "clips/staged-240-1-34560.pcm",
+      "word": 0,
+      "samples": 31040,
+      "sha256": "d36f3ce62c9743b2d7c5ec5759370244090d4e9ff7cab5e4629f27baa0fcd60e",
+      "suite": "previous_review",
+      "phase_ms": 240,
+      "lane": 1,
+      "trial": 1,
+      "kind": "wake",
+      "previous_standard_pass": true,
+      "current_pass": true,
+      "wenet_pass": true
+    },
+    {
+      "path": "clips/staged-240-1-131840.pcm",
+      "word": 0,
+      "samples": 27839,
+      "sha256": "c7edc498ed4a2c841507f61473bec026a40b0a11d41c79eb1866bbad1ac7c87d",
+      "suite": "previous_review",
+      "phase_ms": 240,
+      "lane": 1,
+      "trial": 3,
+      "kind": "wake",
+      "previous_standard_pass": false,
+      "current_pass": false,
+      "wenet_pass": false
+    },
+    {
+      "path": "clips/staged-240-1-229120.pcm",
+      "word": 0,
+      "samples": 28479,
+      "sha256": "401c2f6d214bf86f146de78c2ba28bba5fbb22b0634f7494b35e93f0c509c32a",
+      "suite": "previous_review",
+      "phase_ms": 240,
+      "lane": 1,
+      "trial": 5,
+      "kind": "wake",
+      "previous_standard_pass": true,
+      "current_pass": true,
+      "wenet_pass": true
+    },
+    {
+      "path": "clips/staged-240-1-367360.pcm",
+      "word": 0,
+      "samples": 25919,
+      "sha256": "75aac9ddcd5afd82817073d312d51f6c6b1788e9497f4c3d614fe5464a94559a",
+      "suite": "previous_review",
+      "phase_ms": 240,
+      "lane": 1,
+      "trial": 8,
+      "kind": "wake",
+      "previous_standard_pass": true,
+      "current_pass": true,
+      "wenet_pass": true
+    },
+    {
+      "path": "clips/staged-240-1-418560.pcm",
+      "word": 0,
+      "samples": 27839,
+      "sha256": "911f73589ef10888dddf298a1a8f9c8f724829cdbb05c3b08fb2a20912e7cfb5",
+      "suite": "previous_review",
+      "phase_ms": 240,
+      "lane": 1,
+      "trial": 9,
+      "kind": "wake",
+      "previous_standard_pass": true,
+      "current_pass": true,
+      "wenet_pass": true
+    },
+    {
+      "path": "clips/staged-240-1-654080.pcm",
+      "word": 0,
+      "samples": 24000,
+      "sha256": "1330be588f74e44ba9c4463e369e91e310e103bd769d318a4d3d060c1f4bf798",
+      "suite": "previous_review",
+      "phase_ms": 240,
+      "lane": 1,
+      "trial": 14,
+      "kind": "near",
+      "previous_standard_pass": false,
+      "current_pass": false,
+      "wenet_pass": false
+    },
+    {
+      "path": "clips/gaoda-holdout-xiaohe-wake-clean.pcm",
+      "word": 0,
+      "samples": 35200,
+      "sha256": "e900c48e264cc1ba4528a79392fd2c424680905a0ff7ada3abe09600494e28d9",
+      "suite": "voice_control",
+      "voice": "holdout-xiaohe",
+      "kind": "wake",
+      "snr": "clean",
+      "source": "gaoda-holdout-xiaohe.pcm",
+      "source_sha256": "dbf05e815ac854def64fa129883b5d8370504e5c6df60dcc12aeb7e4fcc1999c",
+      "source_trim_samples": [
+        640,
+        18240
+      ],
+      "tv_start_sample": null,
+      "peak_scale": 1,
+      "current_pass": true,
+      "wenet_pass": true
+    },
+    {
+      "path": "clips/gaoda-holdout-xiaohe-wake-0dB.pcm",
+      "word": 0,
+      "samples": 35200,
+      "sha256": "0c7514d7dd6a0f7c934de08f2ea317d14b656b3604236c52cb0d30d23aa8419d",
+      "suite": "voice_control",
+      "voice": "holdout-xiaohe",
+      "kind": "wake",
+      "snr": "0dB",
+      "source": "gaoda-holdout-xiaohe.pcm",
+      "source_sha256": "dbf05e815ac854def64fa129883b5d8370504e5c6df60dcc12aeb7e4fcc1999c",
+      "source_trim_samples": [
+        640,
+        18240
+      ],
+      "tv_start_sample": 16000,
+      "peak_scale": 0.9001615740856236,
+      "current_pass": true,
+      "wenet_pass": true
+    },
+    {
+      "path": "clips/gaoda-holdout-xiaohe-near-clean.pcm",
+      "word": 0,
+      "samples": 35200,
+      "sha256": "fc5f8894b4d33d5fd53b74633946c3ca6c5e7f7b0f452719baf037727f2a8cf8",
+      "suite": "voice_control",
+      "voice": "holdout-xiaohe",
+      "kind": "near",
+      "snr": "clean",
+      "source": "neargaoda-holdout-xiaohe.pcm",
+      "source_sha256": "06322d189dea9aee840ad903f02b11252fe89f3519f556140e47f84f347c185b",
+      "source_trim_samples": [
+        0,
+        14880
+      ],
+      "tv_start_sample": null,
+      "peak_scale": 1,
+      "current_pass": false,
+      "wenet_pass": false
+    },
+    {
+      "path": "clips/gaoda-holdout-xiaohe-near-0dB.pcm",
+      "word": 0,
+      "samples": 35200,
+      "sha256": "4f6a1ee86251fd606e81e6c0bee3a424bcf78a58e2ac75eef397f435d2b6c566",
+      "suite": "voice_control",
+      "voice": "holdout-xiaohe",
+      "kind": "near",
+      "snr": "0dB",
+      "source": "neargaoda-holdout-xiaohe.pcm",
+      "source_sha256": "06322d189dea9aee840ad903f02b11252fe89f3519f556140e47f84f347c185b",
+      "source_trim_samples": [
+        0,
+        14880
+      ],
+      "tv_start_sample": 52000,
+      "peak_scale": 1,
+      "current_pass": false,
+      "wenet_pass": false
+    },
+    {
+      "path": "clips/gaoda-zh_male_dayi_saturn_bigtts-wake-clean.pcm",
+      "word": 0,
+      "samples": 35200,
+      "sha256": "dbcf316f0a0f7f6ee2add3323e021777039432179deb8148e19f50c3108c1cb0",
+      "suite": "voice_control",
+      "voice": "zh_male_dayi_saturn_bigtts",
+      "kind": "wake",
+      "snr": "clean",
+      "source": "gaoda-zh_male_dayi_saturn_bigtts.pcm",
+      "source_sha256": "85e253afa62232b29d3324fc989eedf52c4249d934eaefceb5d3c54d5fc6ce37",
+      "source_trim_samples": [
+        640,
+        12320
+      ],
+      "tv_start_sample": null,
+      "peak_scale": 1,
+      "current_pass": true,
+      "wenet_pass": true
+    },
+    {
+      "path": "clips/gaoda-zh_male_dayi_saturn_bigtts-wake-0dB.pcm",
+      "word": 0,
+      "samples": 35200,
+      "sha256": "a7eb1d3b8ad82c1375a2e199ebcd89bced7f961ea2bedc3c829f057665f0bf62",
+      "suite": "voice_control",
+      "voice": "zh_male_dayi_saturn_bigtts",
+      "kind": "wake",
+      "snr": "0dB",
+      "source": "gaoda-zh_male_dayi_saturn_bigtts.pcm",
+      "source_sha256": "85e253afa62232b29d3324fc989eedf52c4249d934eaefceb5d3c54d5fc6ce37",
+      "source_trim_samples": [
+        640,
+        12320
+      ],
+      "tv_start_sample": 88000,
+      "peak_scale": 1,
+      "current_pass": false,
+      "wenet_pass": false
+    },
+    {
+      "path": "clips/gaoda-zh_male_dayi_saturn_bigtts-near-clean.pcm",
+      "word": 0,
+      "samples": 35200,
+      "sha256": "7d3eab6440e07ac785d3d98c70f9cf28f3c6ab573f3070fb3677c3a300dcea6d",
+      "suite": "voice_control",
+      "voice": "zh_male_dayi_saturn_bigtts",
+      "kind": "near",
+      "snr": "clean",
+      "source": "neargaoda-zh_male_dayi_saturn_bigtts.pcm",
+      "source_sha256": "9b0688992c0dcec975e8843390de4b762fda6f15c208217ac3dc0eea6d24eb13",
+      "source_trim_samples": [
+        0,
+        11200
+      ],
+      "tv_start_sample": null,
+      "peak_scale": 1,
+      "current_pass": false,
+      "wenet_pass": false
+    },
+    {
+      "path": "clips/gaoda-zh_male_dayi_saturn_bigtts-near-0dB.pcm",
+      "word": 0,
+      "samples": 35200,
+      "sha256": "df86ab9ec39e1192c08281650b13ae26c54f5b62fad5a7da602b9ebe24f66a8e",
+      "suite": "voice_control",
+      "voice": "zh_male_dayi_saturn_bigtts",
+      "kind": "near",
+      "snr": "0dB",
+      "source": "neargaoda-zh_male_dayi_saturn_bigtts.pcm",
+      "source_sha256": "9b0688992c0dcec975e8843390de4b762fda6f15c208217ac3dc0eea6d24eb13",
+      "source_trim_samples": [
+        0,
+        11200
+      ],
+      "tv_start_sample": 124000,
+      "peak_scale": 1,
+      "current_pass": false,
+      "wenet_pass": false
+    },
+    {
+      "path": "clips/gaoda-tv-only.pcm",
+      "word": 0,
+      "samples": 35200,
+      "sha256": "14e0654fad2dc217467e54f61a2f6a81de0ff01258d6b7046c5f5baacee7e0b6",
+      "suite": "voice_control",
+      "kind": "tv",
+      "tv_start_sample": 160000,
+      "current_pass": false,
+      "wenet_pass": false
+    },
+    {
+      "path": "clips/xiaozhi-holdout-xiaohe-wake-clean.pcm",
+      "word": 1,
+      "samples": 35200,
+      "sha256": "75214e9c179f97a2db6ad903b872b1f028f6c37057b676f29958c44eb521344a",
+      "suite": "voice_control",
+      "voice": "holdout-xiaohe",
+      "kind": "wake",
+      "snr": "clean",
+      "source": "xiaozhi-holdout-xiaohe.pcm",
+      "source_sha256": "0bf1a17104d964d961422f73bef279a4e47bce6b27be28b46257b1d20c8de705",
+      "source_trim_samples": [
+        1440,
+        16000
+      ],
+      "tv_start_sample": null,
+      "peak_scale": 1,
+      "current_pass": false,
+      "wenet_pass": false
+    },
+    {
+      "path": "clips/xiaozhi-holdout-xiaohe-wake-0dB.pcm",
+      "word": 1,
+      "samples": 35200,
+      "sha256": "13fb88df7099631ae27b1034094a1b8f0560c9e5e21aa78da7af5955506ce2f6",
+      "suite": "voice_control",
+      "voice": "holdout-xiaohe",
+      "kind": "wake",
+      "snr": "0dB",
+      "source": "xiaozhi-holdout-xiaohe.pcm",
+      "source_sha256": "0bf1a17104d964d961422f73bef279a4e47bce6b27be28b46257b1d20c8de705",
+      "source_trim_samples": [
+        1440,
+        16000
+      ],
+      "tv_start_sample": 196000,
+      "peak_scale": 1,
+      "current_pass": false,
+      "wenet_pass": false
+    },
+    {
+      "path": "clips/xiaozhi-holdout-xiaohe-near-clean.pcm",
+      "word": 1,
+      "samples": 35200,
+      "sha256": "363881c5add127e045b3a20ac4f50701b9eb5ec3aeb50dced9e21ba9c54ab4bc",
+      "suite": "voice_control",
+      "voice": "holdout-xiaohe",
+      "kind": "near",
+      "snr": "clean",
+      "source": "nearxiaozhi-holdout-xiaohe.pcm",
+      "source_sha256": "cf04ddf244a36fa91fa3886faf1c3f18565562a38696e117268e8c5e696c88d5",
+      "source_trim_samples": [
+        1440,
+        14560
+      ],
+      "tv_start_sample": null,
+      "peak_scale": 1,
+      "current_pass": false,
+      "wenet_pass": false
+    },
+    {
+      "path": "clips/xiaozhi-holdout-xiaohe-near-0dB.pcm",
+      "word": 1,
+      "samples": 35200,
+      "sha256": "69f8caa3aa4494761962529e33ee1a911925631cd3d9a1d8c7d425471ab49b3b",
+      "suite": "voice_control",
+      "voice": "holdout-xiaohe",
+      "kind": "near",
+      "snr": "0dB",
+      "source": "nearxiaozhi-holdout-xiaohe.pcm",
+      "source_sha256": "cf04ddf244a36fa91fa3886faf1c3f18565562a38696e117268e8c5e696c88d5",
+      "source_trim_samples": [
+        1440,
+        14560
+      ],
+      "tv_start_sample": 232000,
+      "peak_scale": 0.884031133022674,
+      "current_pass": false,
+      "wenet_pass": false
+    },
+    {
+      "path": "clips/xiaozhi-zh_male_dayi_saturn_bigtts-wake-clean.pcm",
+      "word": 1,
+      "samples": 35200,
+      "sha256": "12a36ee87ac6f31fede31097fbb1ef91a3456d7336f15862e0a66228e220d37a",
+      "suite": "voice_control",
+      "voice": "zh_male_dayi_saturn_bigtts",
+      "kind": "wake",
+      "snr": "clean",
+      "source": "xiaozhi-zh_male_dayi_saturn_bigtts.pcm",
+      "source_sha256": "31e2a19e41807fdb35d5dcc0d0e7347c59a8c04e8978b43c20eb7858617094e6",
+      "source_trim_samples": [
+        640,
+        10880
+      ],
+      "tv_start_sample": null,
+      "peak_scale": 1,
+      "current_pass": true,
+      "wenet_pass": true
+    },
+    {
+      "path": "clips/xiaozhi-zh_male_dayi_saturn_bigtts-wake-0dB.pcm",
+      "word": 1,
+      "samples": 35200,
+      "sha256": "037f63a23c046b4f71e744a809b8a23789b1187ffc790f586a15287ba63dcf7c",
+      "suite": "voice_control",
+      "voice": "zh_male_dayi_saturn_bigtts",
+      "kind": "wake",
+      "snr": "0dB",
+      "source": "xiaozhi-zh_male_dayi_saturn_bigtts.pcm",
+      "source_sha256": "31e2a19e41807fdb35d5dcc0d0e7347c59a8c04e8978b43c20eb7858617094e6",
+      "source_trim_samples": [
+        640,
+        10880
+      ],
+      "tv_start_sample": 268000,
+      "peak_scale": 1,
+      "current_pass": false,
+      "wenet_pass": false
+    },
+    {
+      "path": "clips/xiaozhi-zh_male_dayi_saturn_bigtts-near-clean.pcm",
+      "word": 1,
+      "samples": 35200,
+      "sha256": "a9657109b86d9931e3d66cc51517b1ac842d9644daedae17225971242fa5d5ae",
+      "suite": "voice_control",
+      "voice": "zh_male_dayi_saturn_bigtts",
+      "kind": "near",
+      "snr": "clean",
+      "source": "nearxiaozhi-zh_male_dayi_saturn_bigtts.pcm",
+      "source_sha256": "5ebb63422fb4a2643ed5779c045fdb237b372a1c683963157cfc73773b95930c",
+      "source_trim_samples": [
+        1120,
+        15360
+      ],
+      "tv_start_sample": null,
+      "peak_scale": 1,
+      "current_pass": false,
+      "wenet_pass": false
+    },
+    {
+      "path": "clips/xiaozhi-zh_male_dayi_saturn_bigtts-near-0dB.pcm",
+      "word": 1,
+      "samples": 35200,
+      "sha256": "e80b3adee562f59a2a09df46a1ea5b99783d67cf2b5d56822758730500777c1a",
+      "suite": "voice_control",
+      "voice": "zh_male_dayi_saturn_bigtts",
+      "kind": "near",
+      "snr": "0dB",
+      "source": "nearxiaozhi-zh_male_dayi_saturn_bigtts.pcm",
+      "source_sha256": "5ebb63422fb4a2643ed5779c045fdb237b372a1c683963157cfc73773b95930c",
+      "source_trim_samples": [
+        1120,
+        15360
+      ],
+      "tv_start_sample": 304000,
+      "peak_scale": 1,
+      "current_pass": false,
+      "wenet_pass": false
+    },
+    {
+      "path": "clips/xiaozhi-tv-only.pcm",
+      "word": 1,
+      "samples": 35200,
+      "sha256": "f42194de4ca785c95a32f6c4c75ab0ba329df712247030a300a498372e2df1f6",
+      "suite": "voice_control",
+      "kind": "tv",
+      "tv_start_sample": 340000,
+      "current_pass": false,
+      "wenet_pass": false
+    }
+  ],
+  "installed_mate_oem_voice_xiaonexus_and_media_state_matched_before_after": true
+}
