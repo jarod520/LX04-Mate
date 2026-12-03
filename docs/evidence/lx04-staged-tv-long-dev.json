@@ -1,0 +1,138 @@
+{
+  "date": "2026-12-04",
+  "device": "LX04 development .61",
+  "release": "field-spatial-repo",
+  "scope": "Offline two independent ARMv7 sidecars. Both receive the same historical 120-second pure-TV AEC uplink, two seconds of zero PCM, then their own lane of the previously scored 42-second mix and switch-control tail. This tests the two launcher vocabularies and continuous KWS history, not physical capture, the VPM or spatial front end, gateway or Core.",
+  "pure_tv": {
+    "samples": 1920000,
+    "capture": "2026-12-01 18:22 Asia/Shanghai living-room LX04, post-AEC uplink, no test speech",
+    "sha256": "33b11a5a8bfd1d6107b2a4a66755b7d67ccd1c5a26bb63f2b541a1c304ad9ce5"
+  },
+  "separator_samples": 32000,
+  "installed_mate_oem_voice_xiaonexus_and_media_state_matched_before_after": true,
+  "cases": [
+    {
+      "launcher": "installed",
+      "launcher_sha256": "6db155b13cdf86a4409618eee744bfdfb43f116575be4ff70be08d59c5b6f9b1",
+      "kws_sha256": "8344e3859cef4c1624ff32902d022f22d8786df97dfb91cd27cb53e4ea1376eb",
+      "shared_vocabulary_sha256": "cc3d7f1e5ad622fe3f52112b94acf8eb6bccd409052ba0f6e12059d18815f45e",
+      "prefix_passes": [],
+      "wake_trials": [
+        1,
+        2,
+        5,
+        6,
+        8,
+        9
+      ],
+      "switch_fixture_samples": [],
+      "post_prefix_off_target": [],
+      "no_tv_reference": {
+        "wake_trials": [
+          1,
+          2,
+          5,
+          6,
+          8,
+          9
+        ],
+        "switch_hits": 0,
+        "off_target": 0
+      },
+      "lanes": [
+        {
+          "lane": 0,
+          "input_sha256": "e50ab0c538934e638c2aebe89d4945d048b8b2b706bf16198dd44f3f2ab53611",
+          "input_samples": 2750720,
+          "prefix_candidates": [],
+          "fixture_passed": [
+            1,
+            2,
+            5,
+            6,
+            8,
+            9
+          ],
+          "fixture_off_target": []
+        },
+        {
+          "lane": 1,
+          "input_sha256": "9599c527c5676f7e655788814bec14c741a18075636b6b71b193cfacbb3dd339",
+          "input_samples": 2750720,
+          "prefix_candidates": [],
+          "fixture_passed": [
+            1,
+            5,
+            8,
+            9
+          ],
+          "fixture_off_target": []
+        }
+      ]
+    },
+    {
+      "launcher": "current",
+      "launcher_sha256": "c0c37ceca6ba32410c925fe28840cd4ddb1a8984c1ccb54906422db3eefb3617",
+      "kws_sha256": "8344e3859cef4c1624ff32902d022f22d8786df97dfb91cd27cb53e4ea1376eb",
+      "shared_vocabulary_sha256": "cc3d7f1e5ad622fe3f52112b94acf8eb6bccd409052ba0f6e12059d18815f45e",
+      "main_vocabulary_with_switch_sha256": "dbecc3a4b4fe8036065a94d9be8d0b97e5fc312c5398d0647ee0cfe77d47b3ff",
+      "prefix_passes": [],
+      "wake_trials": [
+        1,
+        2,
+        5,
+        6,
+        8,
+        9
+      ],
+      "switch_fixture_samples": [
+        712960,
+        743680,
+        774400
+      ],
+      "post_prefix_off_target": [],
+      "no_tv_reference": {
+        "wake_trials": [
+          1,
+          2,
+          5,
+          6,
+          8,
+          9
+        ],
+        "switch_hits": 3,
+        "off_target": 0
+      },
+      "lanes": [
+        {
+          "lane": 0,
+          "input_sha256": "e50ab0c538934e638c2aebe89d4945d048b8b2b706bf16198dd44f3f2ab53611",
+          "input_samples": 2750720,
+          "prefix_candidates": [],
+          "fixture_passed": [
+            1,
+            2,
+            5,
+            6,
+            8,
+            9
+          ],
+          "fixture_off_target": []
+        },
+        {
+          "lane": 1,
+          "input_sha256": "9599c527c5676f7e655788814bec14c741a18075636b6b71b193cfacbb3dd339",
+          "input_samples": 2750720,
+          "prefix_candidates": [],
+          "fixture_passed": [
+            1,
+            5,
+            8,
+            9
+          ],
+          "fixture_off_target": []
+        }
+      ]
+    }
+  ]
+}
