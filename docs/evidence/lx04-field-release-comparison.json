@@ -1,0 +1,67 @@
+{
+  "date": "2026-12-03",
+  "installed_releases": [
+    {
+      "device_suffix": ".61",
+      "release": "field-core-72bc832",
+      "sha256": {
+        "hm-core.bin": "0bea3afeeea05ca2b115c4f4b4b900f81dc401f2a6f2581bf98eaaaef0ec8df9",
+        "lx04-mate-gateway.bin": "bf93dc2c27c5a1bca3497701030ac10e65a756518f24d4c6e520b5d6dd0f7d6d",
+        "kws/hm-kws": "3e9a960090039f90523046acbf7f234b79b5a8a33a237610538614eeab92576b",
+        "kws/run.sh": "6db155b13cdf86a4409618eee744bfdfb43f116575be4ff70be08d59c5b6f9b1"
+      }
+    },
+    {
+      "device_suffix": ".61",
+      "release": "field-vpm-gateway",
+      "sha256": {
+        "hm-core.bin": "e80076315e090af25aa9f42f77f4785a66b2431b91c4f31b230715c9acc105b7",
+        "lx04-mate-gateway.bin": "c2ef4470cbff9322deb1b10bfc78109bcd379f7fba2333e6a3b1ac78b5648946",
+        "kws/hm-kws": "3e9a960090039f90523046acbf7f234b79b5a8a33a237610538614eeab92576b",
+        "kws/run.sh": "6db155b13cdf86a4409618eee744bfdfb43f116575be4ff70be08d59c5b6f9b1",
+        "lx04-vpm-worker": "243244361d50fc199a9dbc0edacf1a9ea285826660e8a7c7df783ca2c92672c1"
+      }
+    },
+    {
+      "device_suffix": ".192",
+      "release": "field-wake-latency",
+      "sha256": {
+        "hm-core.bin": "e4791212dca29f6309d99f25f7ab3f02ac4048efe213bd155c561ad31b88ffa8",
+        "lx04-mate-gateway.bin": "bf93dc2c27c5a1bca3497701030ac10e65a756518f24d4c6e520b5d6dd0f7d6d",
+        "kws/hm-kws": "3e9a960090039f90523046acbf7f234b79b5a8a33a237610538614eeab92576b",
+        "kws/run.sh": "6db155b13cdf86a4409618eee744bfdfb43f116575be4ff70be08d59c5b6f9b1"
+      }
+    },
+    {
+      "device_suffix": ".192",
+      "release": "field-vpm-gateway",
+      "sha256": {
+        "hm-core.bin": "e4791212dca29f6309d99f25f7ab3f02ac4048efe213bd155c561ad31b88ffa8",
+        "lx04-mate-gateway.bin": "c2ef4470cbff9322deb1b10bfc78109bcd379f7fba2333e6a3b1ac78b5648946",
+        "kws/hm-kws": "3e9a960090039f90523046acbf7f234b79b5a8a33a237610538614eeab92576b",
+        "kws/run.sh": "6db155b13cdf86a4409618eee744bfdfb43f116575be4ff70be08d59c5b6f9b1",
+        "lx04-vpm-worker": "243244361d50fc199a9dbc0edacf1a9ea285826660e8a7c7df783ca2c92672c1"
+      }
+    }
+  ],
+  "dev_vpm_preflight": {
+    "kws": "running",
+    "silero_frames": 370,
+    "vpm_frames_submitted": 160000,
+    "vpm_frames_received": 158720,
+    "vpm_queued_frames": 1280,
+    "vpm_fallback": false,
+    "web_status": [
+      200,
+      200,
+      200
+    ],
+    "cached_cues_ready": 5,
+    "followup_ms": 9000,
+    "speaker_media_volume_before": 3,
+    "speaker_media_volume_after": 3,
+    "stock_voice_pid_match": true,
+    "xiaonexus_pid_match": true,
+    "mate_status_match": true
+  }
+}
