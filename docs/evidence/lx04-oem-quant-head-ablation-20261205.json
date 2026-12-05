@@ -1,0 +1,65 @@
+{
+  "date": "2026-12-05",
+  "device": "development LX04, isolated native VPM, shared microphone unopened",
+  "scope": "Single 11.2-second known-clean three-channel stock-keyword fixture with three utterances. This is an ablation of the original model head, not a field recall measurement.",
+  "fixture_sha256": "07932c618a0a04d1c500c597e2c45afe48dc001de8f2cd78a1189e5db155254b",
+  "graph_sha256": "3235882114d1828ed8bea142ecff7a42f11b6dc80f1517983006a69cd5934860",
+  "original_parameters_sha256": "d41be02378de2dca9f8de7161f1224503a6993356ccf1718055df20890b60535",
+  "ablated_parameters_sha256": "0afb98df15b3deca3ab6ef982e3c53ebbb4e193cdb965900c78e8cc2f86d5c06",
+  "parameter_count": 51,
+  "penultimate_int8_weight_shape": [
+    256,
+    256
+  ],
+  "classifier_int8_weight_shape": [
+    8,
+    256
+  ],
+  "weight_column_audit": {
+    "nonzero_columns_0_63": 64,
+    "nonzero_columns_64_255": 192,
+    "nonzero_weights_64_255": 1514,
+    "l1_weight_mass_fraction_columns_64_255": 0.7304321014843853
+  },
+  "runs": {
+    "original": {
+      "wakeup_callbacks": 3,
+      "standard": 3,
+      "suspect": 0,
+      "input_blocks": 560,
+      "output_pcm_bytes": 358400,
+      "score_rows": 866
+    },
+    "late_192_columns_zeroed": {
+      "wakeup_callbacks": 0,
+      "standard": 0,
+      "suspect": 0,
+      "input_blocks": 560,
+      "output_pcm_bytes": 358400,
+      "score_rows": 1040
+    },
+    "restored_original": {
+      "wakeup_callbacks": 3,
+      "standard": 3,
+      "suspect": 0,
+      "input_blocks": 560,
+      "output_pcm_bytes": 358400,
+      "score_rows": 872
+    },
+    "original_repeat_check": {
+      "matching_session_names": 10,
+      "rows_with_matching_session_and_index": 618,
+      "changed_score_rows_at_matching_indices": 222,
+      "first_shared_session_rows": 144,
+      "first_shared_session_changed": 40
+    },
+    "ablation_check": {
+      "matching_session_names": 8,
+      "rows_with_matching_session_and_index": 702,
+      "changed_score_rows_at_matching_indices": 702,
+      "first_shared_session_rows": 144,
+      "first_shared_session_changed": 144
+    },
+    "unaligned_score_limit": "Session splits may diverge after the first differing recognition. Only identical relative positions in the first shared session preceding different decisions estimate same-window change."
+  }
+}
