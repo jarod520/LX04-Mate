@@ -1,0 +1,887 @@
+{
+  "device": "LX04 ARMv7 development unit, isolated sidecar",
+  "kws_sha256": "3e9a960090039f90523046acbf7f234b79b5a8a33a237610538614eeab92576b",
+  "lexicon": [
+    "n ǐ h ǎo g āo d á @你好高达",
+    "x iǎo zh ì x iǎo zh ì @小智小智",
+    "x īng h é z ài m a @星河在吗"
+  ],
+  "settings": {
+    "rate_hz": 16000,
+    "threshold": 0.07,
+    "keyword_score": 4,
+    "l2_threshold_default": 0,
+    "l2_threshold_review": 0.045
+  },
+  "background_gate": {
+    "previous_delay_gate_enabled": [
+      0,
+      20
+    ],
+    "fit_ms": 840,
+    "holdout_check_ms": 480,
+    "independent_after_check": {
+      "marked_tv": [
+        {
+          "start_ms": 2000,
+          "direction": null,
+          "armed": true,
+          "validation_db": [
+            4.838155761540877,
+            6.1093190850939845,
+            4.723200569244003,
+            4.154147551737839
+          ],
+          "future_attenuation_db": 4.49
+        },
+        {
+          "start_ms": 3800,
+          "direction": null,
+          "armed": true,
+          "validation_db": [
+            4.084584231827465,
+            4.851976802286565,
+            4.111281789166163,
+            4.960909601549966
+          ],
+          "future_attenuation_db": 4.71
+        },
+        {
+          "start_ms": 5600,
+          "direction": null,
+          "armed": true,
+          "validation_db": [
+            2.7129172274409963,
+            0.5759038083394992,
+            1.5114117926590185,
+            5.0389345738476345
+          ],
+          "future_attenuation_db": 4.97
+        },
+        {
+          "start_ms": 7400,
+          "direction": null,
+          "armed": true,
+          "validation_db": [
+            4.880173109972218,
+            4.605258108464504,
+            2.4300168211990285,
+            3.9605996477302945
+          ],
+          "future_attenuation_db": 3.97
+        },
+        {
+          "start_ms": 9200,
+          "direction": null,
+          "armed": true,
+          "validation_db": [
+            5.236682727944163,
+            4.58422911450379,
+            4.484922457736021,
+            0.21646772590409635
+          ],
+          "future_attenuation_db": 4.09
+        },
+        {
+          "start_ms": 11000,
+          "direction": null,
+          "armed": true,
+          "validation_db": [
+            4.33933898470689,
+            5.956356624298344,
+            4.504966535789358,
+            4.394626345138464
+          ],
+          "future_attenuation_db": 4.16
+        },
+        {
+          "start_ms": 12800,
+          "direction": null,
+          "armed": true,
+          "validation_db": [
+            1.4180174436095896,
+            1.658138037550815,
+            2.658227104539602,
+            4.207729655335185
+          ],
+          "future_attenuation_db": 4.19
+        },
+        {
+          "start_ms": 14600,
+          "direction": null,
+          "armed": true,
+          "validation_db": [
+            2.773343612503567,
+            3.790198841112264,
+            1.3214679601111479,
+            0.962835795484603
+          ],
+          "future_attenuation_db": 5.41
+        },
+        {
+          "start_ms": 16400,
+          "direction": null,
+          "armed": true,
+          "validation_db": [
+            4.196093711678801,
+            3.3590873942504498,
+            4.641209317060693,
+            6.610600368890617
+          ],
+          "future_attenuation_db": 0.67
+        },
+        {
+          "start_ms": 18200,
+          "direction": null,
+          "armed": true,
+          "validation_db": [
+            2.727435642218003,
+            4.207872072611613,
+            4.793781595244432,
+            4.220055840042452
+          ],
+          "future_attenuation_db": 5.3
+        }
+      ],
+      "tv_control": [
+        {
+          "start_ms": 0,
+          "direction": null,
+          "armed": true,
+          "validation_db": [
+            4.4700742675233505,
+            4.264287255386728,
+            3.1855834376674075,
+            2.1075799288339843
+          ],
+          "future_attenuation_db": 4.03
+        },
+        {
+          "start_ms": 1800,
+          "direction": null,
+          "armed": true,
+          "validation_db": [
+            4.031722167565174,
+            5.450329220379322,
+            5.24826264766385,
+            4.198308626626146
+          ],
+          "future_attenuation_db": 3.57
+        }
+      ],
+      "negative_controls": {
+        "silence": false,
+        "common_mode": false
+      },
+      "changed_background_control": {
+        "states": [
+          true,
+          false
+        ],
+        "disable_after_ms": 240
+      }
+    }
+  },
+  "synthetic_two_microphone_geometry": {
+    "mean": {
+      "groups": {
+        "moved": {
+          "correct": 0,
+          "false": 0,
+          "n": 6
+        },
+        "near": {
+          "correct": 0,
+          "false": 1,
+          "n": 6
+        },
+        "quiet": {
+          "correct": 6,
+          "false": 0,
+          "n": 6
+        },
+        "stable": {
+          "correct": 0,
+          "false": 0,
+          "n": 6
+        }
+      },
+      "outside_windows": 0,
+      "correct": [
+        {
+          "word": "你好高达",
+          "voice": 0,
+          "category": "quiet",
+          "events": [
+            {
+              "keyword": "你好高达",
+              "position_ms": 2080
+            }
+          ]
+        },
+        {
+          "word": "你好高达",
+          "voice": 1,
+          "category": "quiet",
+          "events": [
+            {
+              "keyword": "你好高达",
+              "position_ms": 16160
+            }
+          ]
+        },
+        {
+          "word": "小智小智",
+          "voice": 0,
+          "category": "quiet",
+          "events": [
+            {
+              "keyword": "小智小智",
+              "position_ms": 28960
+            }
+          ]
+        },
+        {
+          "word": "小智小智",
+          "voice": 1,
+          "category": "quiet",
+          "events": [
+            {
+              "keyword": "小智小智",
+              "position_ms": 43040
+            }
+          ]
+        },
+        {
+          "word": "星河在吗",
+          "voice": 0,
+          "category": "quiet",
+          "events": [
+            {
+              "keyword": "星河在吗",
+              "position_ms": 56160
+            }
+          ]
+        },
+        {
+          "word": "星河在吗",
+          "voice": 1,
+          "category": "quiet",
+          "events": [
+            {
+              "keyword": "星河在吗",
+              "position_ms": 67360
+            }
+          ]
+        }
+      ],
+      "false": [
+        {
+          "word": "星河在吗",
+          "voice": 0,
+          "category": "near",
+          "events": [
+            {
+              "keyword": "星河在吗",
+              "position_ms": 64480
+            }
+          ]
+        }
+      ]
+    },
+    "fixed": {
+      "groups": {
+        "moved": {
+          "correct": 0,
+          "false": 0,
+          "n": 6
+        },
+        "near": {
+          "correct": 0,
+          "false": 1,
+          "n": 6
+        },
+        "quiet": {
+          "correct": 6,
+          "false": 0,
+          "n": 6
+        },
+        "stable": {
+          "correct": 2,
+          "false": 0,
+          "n": 6
+        }
+      },
+      "outside_windows": 0,
+      "correct": [
+        {
+          "word": "你好高达",
+          "voice": 0,
+          "category": "quiet",
+          "events": [
+            {
+              "keyword": "你好高达",
+              "position_ms": 2080
+            }
+          ]
+        },
+        {
+          "word": "你好高达",
+          "voice": 1,
+          "category": "quiet",
+          "events": [
+            {
+              "keyword": "你好高达",
+              "position_ms": 16160
+            }
+          ]
+        },
+        {
+          "word": "小智小智",
+          "voice": 0,
+          "category": "quiet",
+          "events": [
+            {
+              "keyword": "小智小智",
+              "position_ms": 28960
+            }
+          ]
+        },
+        {
+          "word": "小智小智",
+          "voice": 0,
+          "category": "stable",
+          "events": [
+            {
+              "keyword": "小智小智",
+              "position_ms": 32480
+            }
+          ]
+        },
+        {
+          "word": "小智小智",
+          "voice": 1,
+          "category": "quiet",
+          "events": [
+            {
+              "keyword": "小智小智",
+              "position_ms": 43040
+            }
+          ]
+        },
+        {
+          "word": "星河在吗",
+          "voice": 0,
+          "category": "quiet",
+          "events": [
+            {
+              "keyword": "星河在吗",
+              "position_ms": 56160
+            }
+          ]
+        },
+        {
+          "word": "星河在吗",
+          "voice": 0,
+          "category": "stable",
+          "events": [
+            {
+              "keyword": "星河在吗",
+              "position_ms": 59040
+            }
+          ]
+        },
+        {
+          "word": "星河在吗",
+          "voice": 1,
+          "category": "quiet",
+          "events": [
+            {
+              "keyword": "星河在吗",
+              "position_ms": 67360
+            }
+          ]
+        }
+      ],
+      "false": [
+        {
+          "word": "你好高达",
+          "voice": 0,
+          "category": "near",
+          "events": [
+            {
+              "keyword": "你好高达",
+              "position_ms": 12960
+            }
+          ]
+        }
+      ]
+    },
+    "adaptive": {
+      "groups": {
+        "moved": {
+          "correct": 0,
+          "false": 0,
+          "n": 6
+        },
+        "near": {
+          "correct": 0,
+          "false": 2,
+          "n": 6
+        },
+        "quiet": {
+          "correct": 6,
+          "false": 0,
+          "n": 6
+        },
+        "stable": {
+          "correct": 2,
+          "false": 0,
+          "n": 6
+        }
+      },
+      "outside_windows": 0,
+      "correct": [
+        {
+          "word": "你好高达",
+          "voice": 0,
+          "category": "quiet",
+          "events": [
+            {
+              "keyword": "你好高达",
+              "position_ms": 2080
+            }
+          ]
+        },
+        {
+          "word": "你好高达",
+          "voice": 1,
+          "category": "quiet",
+          "events": [
+            {
+              "keyword": "你好高达",
+              "position_ms": 16160
+            }
+          ]
+        },
+        {
+          "word": "小智小智",
+          "voice": 0,
+          "category": "quiet",
+          "events": [
+            {
+              "keyword": "小智小智",
+              "position_ms": 28960
+            }
+          ]
+        },
+        {
+          "word": "小智小智",
+          "voice": 0,
+          "category": "stable",
+          "events": [
+            {
+              "keyword": "小智小智",
+              "position_ms": 32480
+            }
+          ]
+        },
+        {
+          "word": "小智小智",
+          "voice": 1,
+          "category": "quiet",
+          "events": [
+            {
+              "keyword": "小智小智",
+              "position_ms": 43040
+            }
+          ]
+        },
+        {
+          "word": "星河在吗",
+          "voice": 0,
+          "category": "quiet",
+          "events": [
+            {
+              "keyword": "星河在吗",
+              "position_ms": 56160
+            }
+          ]
+        },
+        {
+          "word": "星河在吗",
+          "voice": 0,
+          "category": "stable",
+          "events": [
+            {
+              "keyword": "星河在吗",
+              "position_ms": 59040
+            }
+          ]
+        },
+        {
+          "word": "星河在吗",
+          "voice": 1,
+          "category": "quiet",
+          "events": [
+            {
+              "keyword": "星河在吗",
+              "position_ms": 67360
+            }
+          ]
+        }
+      ],
+      "false": [
+        {
+          "word": "你好高达",
+          "voice": 0,
+          "category": "near",
+          "events": [
+            {
+              "keyword": "你好高达",
+              "position_ms": 12960
+            }
+          ]
+        },
+        {
+          "word": "你好高达",
+          "voice": 1,
+          "category": "near",
+          "events": [
+            {
+              "keyword": "你好高达",
+              "position_ms": 25120
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "recorded_tv_with_synthetic_target": {
+    "-5_db": {
+      "mean": {
+        "groups": {
+          "tv_near": {
+            "correct": 0,
+            "false": 0,
+            "n": 6
+          },
+          "tv_wake": {
+            "correct": 0,
+            "false": 0,
+            "n": 6
+          }
+        },
+        "outside_windows": 0,
+        "correct": [],
+        "false": []
+      },
+      "backup": {
+        "groups": {
+          "tv_near": {
+            "correct": 0,
+            "false": 0,
+            "n": 6
+          },
+          "tv_wake": {
+            "correct": 0,
+            "false": 0,
+            "n": 6
+          }
+        },
+        "outside_windows": 0,
+        "correct": [],
+        "false": []
+      },
+      "review": {
+        "groups": {
+          "tv_near": {
+            "correct": 0,
+            "false": 0,
+            "n": 6
+          },
+          "tv_wake": {
+            "correct": 0,
+            "false": 0,
+            "n": 6
+          }
+        },
+        "outside_windows": 0,
+        "correct": [],
+        "false": []
+      }
+    },
+    "0_db": {
+      "mean": {
+        "groups": {
+          "tv_near": {
+            "correct": 0,
+            "false": 0,
+            "n": 6
+          },
+          "tv_wake": {
+            "correct": 0,
+            "false": 0,
+            "n": 6
+          }
+        },
+        "outside_windows": 0,
+        "correct": [],
+        "false": []
+      },
+      "backup": {
+        "groups": {
+          "tv_near": {
+            "correct": 0,
+            "false": 0,
+            "n": 6
+          },
+          "tv_wake": {
+            "correct": 1,
+            "false": 0,
+            "n": 6
+          }
+        },
+        "outside_windows": 0,
+        "correct": [
+          {
+            "word": "小智小智",
+            "voice": 1,
+            "category": "tv_wake",
+            "events": [
+              {
+                "keyword": "小智小智",
+                "position_ms": 27680
+              }
+            ]
+          }
+        ],
+        "false": []
+      }
+    },
+    "simulated_target_delay_sweep": [
+      {
+        "word": "你好高达",
+        "voice": 0,
+        "tv_attenuation_db": 4.53,
+        "target_attenuation_db": {
+          "0": 0,
+          "1": 0.39,
+          "2": 0.56,
+          "3": 0.43,
+          "-3": -2.38,
+          "-2": -1.37,
+          "-1": -0.58
+        }
+      },
+      {
+        "word": "你好高达",
+        "voice": 1,
+        "tv_attenuation_db": 5.13,
+        "target_attenuation_db": {
+          "0": 0,
+          "1": 0.63,
+          "2": 1.15,
+          "3": 1.44,
+          "-3": -2.4,
+          "-2": -1.55,
+          "-1": -0.73
+        }
+      },
+      {
+        "word": "小智小智",
+        "voice": 0,
+        "tv_attenuation_db": 4.55,
+        "target_attenuation_db": {
+          "0": 0,
+          "1": 0.6,
+          "2": 1,
+          "3": 1.14,
+          "-3": -2.81,
+          "-2": -1.8,
+          "-1": -0.89
+        }
+      },
+      {
+        "word": "小智小智",
+        "voice": 1,
+        "tv_attenuation_db": 4.45,
+        "target_attenuation_db": {
+          "0": 0,
+          "1": 0.18,
+          "2": 0.44,
+          "3": 0.8,
+          "-3": -1.27,
+          "-2": -0.85,
+          "-1": -0.38
+        }
+      },
+      {
+        "word": "星河在吗",
+        "voice": 0,
+        "tv_attenuation_db": 5.16,
+        "target_attenuation_db": {
+          "0": 0,
+          "1": 0.57,
+          "2": 1.07,
+          "3": 1.45,
+          "-3": -2.05,
+          "-2": -1.33,
+          "-1": -0.64
+        }
+      },
+      {
+        "word": "星河在吗",
+        "voice": 1,
+        "tv_attenuation_db": 4.56,
+        "target_attenuation_db": {
+          "0": 0,
+          "1": 0.63,
+          "2": 1.17,
+          "3": 1.56,
+          "-3": -2.38,
+          "-2": -1.52,
+          "-1": -0.72
+        }
+      }
+    ]
+  },
+  "limitations": [
+    "TV captures are background-only; the target and near phrases were synthesized.",
+    "All noise mixes used a common-mode target. The delay sweep was DSP-only.",
+    "The startup policy ran on the test host; the recorded PCM was decoded on LX04.",
+    "The room release was not changed."
+  ],
+  "input_hashes": {
+    "adaptive.pcm": "9231b7c2ff0db79bc63ce433deae439a1724ef4a9300a71849f5b606f648a05c",
+    "fixed.pcm": "f4b7c7e0b4912fe1637c3a8dd8f2e51322a26101b75c8d1badeabce3dc0340d8",
+    "mean.pcm": "00f7ab400a21a09adbcdc0a1a051ef44afa69c51388e49c12f2b2fccd5066a40",
+    "real-mix/backup.pcm": "53c82171d0feed33afe4cf53f40deda6c37bd375dcd9b257fead7a0feae7eda0",
+    "real-mix/mean.pcm": "ed6b5754e4c6a022ef027e571e9f13b5503f1914f423657a8b2c2ef7fa3e1c6d",
+    "real-mix/review.pcm": "53c82171d0feed33afe4cf53f40deda6c37bd375dcd9b257fead7a0feae7eda0",
+    "real-mix-equal/backup.pcm": "e745046ed2e1a01bdd21a9f15db4e61ee34411051d1c3bd4865c7a87fea484e5",
+    "real-mix-equal/mean.pcm": "f2155b1e1151bc3bb3f5c1edae87ca97a69b833dd9869576a73a6f3c5c822ee4"
+  },
+  "wenetspeech_epoch_99": {
+    "model_sha256": {
+      "encoder-epoch-99-avg-1-chunk-16-left-64.int8.onnx": "dd784973fc9d2fabb3b800d6dcd20fc3b0ca84f8e2415afe54b032878e447f4d",
+      "decoder-epoch-99-avg-1-chunk-16-left-64.onnx": "fb581d6734511676e246e0dff2fea01b31b0913176cb3ca64576dbab0a177774",
+      "joiner-epoch-99-avg-1-chunk-16-left-64.int8.onnx": "f79760052b87239e325f0567c752ad3130b30d92effb847d4307743c20c59a24",
+      "tokens.txt": "72316508d9119696145abc6f1f8cdc46287535c34e5ce7e595f845cb1499cf2e"
+    },
+    "armv7_equal_level_spatial": {
+      "counts": {
+        "tv_near": {
+          "correct": 0,
+          "false": 0,
+          "n": 6
+        },
+        "tv_wake": {
+          "correct": 4,
+          "false": 0,
+          "n": 6
+        }
+      },
+      "outside_windows": 0,
+      "review_trace": [
+        {
+          "keyword": "你好高达",
+          "fed_ms": 10720,
+          "l2_passed": true,
+          "l2_ms": 934
+        },
+        {
+          "keyword": "小智小智",
+          "fed_ms": 19360,
+          "l2_passed": true,
+          "l2_ms": 962
+        },
+        {
+          "keyword": "小智小智",
+          "fed_ms": 27680,
+          "l2_passed": false,
+          "l2_ms": 943
+        },
+        {
+          "keyword": "星河在吗",
+          "fed_ms": 43360,
+          "l2_passed": true,
+          "l2_ms": 935
+        }
+      ],
+      "confirmed_with_mandatory_review": 3
+    },
+    "host_equal_level_spatial_without_native_phrase_guards": {
+      "normal": [
+        [
+          "你好高达",
+          10720
+        ],
+        [
+          "你好高达",
+          14880
+        ],
+        [
+          "小智小智",
+          19360
+        ],
+        [
+          "小智小智",
+          27680
+        ],
+        [
+          "星河在吗",
+          43360
+        ]
+      ],
+      "same_input_with_reject_entries": [
+        [
+          "你好高达",
+          10720
+        ],
+        [
+          "reject-gaoya",
+          14560
+        ],
+        [
+          "小智小智",
+          19360
+        ],
+        [
+          "小智小智",
+          27680
+        ],
+        [
+          "星河在吗",
+          43360
+        ]
+      ]
+    },
+    "armv7_controls": {
+      "counts": {
+        "equal_raw_tv_near": {
+          "correct": 0,
+          "false": 0,
+          "n": 6
+        },
+        "equal_raw_tv_wake": {
+          "correct": 0,
+          "false": 0,
+          "n": 6
+        },
+        "minus5_spatial_tv_near": {
+          "correct": 0,
+          "false": 0,
+          "n": 6
+        },
+        "minus5_spatial_tv_wake": {
+          "correct": 0,
+          "false": 0,
+          "n": 6
+        }
+      },
+      "outside_windows": 0,
+      "pcm_sha256": "0321cead04e18afafe600681cb6f82d758424a052e4040f7b69a112589fba0f7"
+    }
+  }
+}

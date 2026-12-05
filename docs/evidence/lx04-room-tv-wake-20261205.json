@@ -1,0 +1,44 @@
+{
+  "date": "2026-12-05",
+  "device": "living-room LX04",
+  "release": "field-volc-stream-0f71c870",
+  "scope": "Real living-room television with dialogue, wake only. Observer windows do not establish ten valid spoken attempts.",
+  "core_sha256": "9b2405efb4aa616b30f40d84a5babad6a93353be0b3b2ae4b9b321bf71faea2b",
+  "experimental_capture_cue_marker_present": false,
+  "threshold": 0.07,
+  "keyword_score": 4,
+  "observed_windows": 10,
+  "missed_prompt_windows": [
+    4,
+    9
+  ],
+  "cue_reported_before_speaking_in_window": 6,
+  "measured_recall": null,
+  "segments_closed_at_12000_ms": 13,
+  "candidates_received_by_core": 3,
+  "keyword_wakes": 1,
+  "asr_fallback_wakes": 0,
+  "drops": [
+    {
+      "seq": 203,
+      "reason": "mid_segment_wake_trigger",
+      "pre_wake_speech_ms": 3736,
+      "wake_dur_ms": 960,
+      "max_gap_ms": null
+    },
+    {
+      "seq": 236,
+      "reason": "l2_or_duration_rejected",
+      "pre_wake_speech_ms": null,
+      "wake_dur_ms": 1480,
+      "max_gap_ms": 440
+    }
+  ],
+  "cue": {
+    "settled_seq": 223,
+    "submitted_seq": 220,
+    "wake_seq": 212,
+    "submission_to_settled_ms": 1101,
+    "wake_to_submission_ms": 12425
+  }
+}
