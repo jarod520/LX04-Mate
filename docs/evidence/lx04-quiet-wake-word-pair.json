@@ -1,0 +1,44 @@
+{
+  "scope": "Clean fixed-word phonetic comparison, 48 Volcengine TTS clips, no TV or living-room firmware changes",
+  "voice_count": 3,
+  "target_count_each": 12,
+  "confusable_controls": 24,
+  "negatives_each_including_other_wake_word": 36,
+  "threshold": 0.07,
+  "keywords_score": 4,
+  "max_active_paths": 4,
+  "results": [
+    {
+      "model": "WeNetSpeech 3.3M epoch 12 int8",
+      "small_zhi": {
+        "hits": 10,
+        "false_triggers": 1,
+        "median_audio_cursor_ms": 299.75
+      },
+      "hello_small_zhi": {
+        "hits": 12,
+        "false_triggers": 1,
+        "median_audio_cursor_ms": 296.5,
+        "only_false_trigger": "你好小枝",
+        "voice": "child"
+      }
+    },
+    {
+      "model": "upstream epoch 13 int8",
+      "small_zhi": {
+        "hits": 10,
+        "false_triggers": 1,
+        "median_audio_cursor_ms": 299.75
+      },
+      "hello_small_zhi": {
+        "hits": 12,
+        "false_triggers": 21,
+        "median_audio_cursor_ms": 330.45
+      }
+    }
+  ],
+  "limitations": [
+    "Pure synthetic, direct first channel digital input, no native enhancement or field acceptance.",
+    "Median client audio cursor is not speaker onset latency."
+  ]
+}
