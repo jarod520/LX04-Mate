@@ -1,0 +1,79 @@
+{
+  "date": "2026-12-06",
+  "method": "Direct same-inference tensor capture in an isolated development LX04 replay process, compared with independent NumPy evaluation at original quantization shifts. All statistics exclude decoder score calibration and do not measure custom-keyword recall.",
+  "controls": {
+    "input_duration_ms": 4000,
+    "pcm_channels": 3,
+    "input_blocks_per_run": 200,
+    "processed_pcm_bytes_per_run": 128000,
+    "live_microphone": false,
+    "living_room_release_changed": false,
+    "development_service_state_comparison_passed": true,
+    "stock_library_sha256": "ad2fe912865e8af2442e9db41490674d454073df281a9de21b961d1666b8829c"
+  },
+  "arithmetic": {
+    "native_input_shape": [
+      1,
+      5,
+      3,
+      40
+    ],
+    "transposed_shape": [
+      1,
+      5,
+      40,
+      3
+    ],
+    "exported_text_channel": 0,
+    "input_quantization": "clip(floor(value * 128), -128, 127)",
+    "hidden_quantization": "per-output weight and bias shifts, floor and signed saturation, followed by ReLU",
+    "temporal_state": "zero-pad each dilated temporal layer's left history independently for each native decoder session"
+  },
+  "fixtures": [
+    {
+      "description": "Existing OEM phrase prefix",
+      "native_standard_wake_callbacks": 1,
+      "session_calls": [
+        75,
+        4,
+        72,
+        4
+      ],
+      "calls": 155,
+      "conv6_values_equal": 64480,
+      "classifier_input_values_equal": 39680,
+      "classifier_logits_equal": 1240,
+      "classifier_logits_max_absolute_error": 0,
+      "classifier_input_varying_columns": 239,
+      "without_session_reset_mismatch_calls_after_warmup": 8
+    },
+    {
+      "description": "Existing independent synthetic xiao3 zhi4 xiao3 zhi4 plus TV speech at +6 dB, zero-padded to 4 seconds",
+      "fixture_sha256": "7af83d44735749287663e0983256c73413af23a3ed4e3cdc57b70a63c2f900b7",
+      "native_standard_wake_callbacks": 0,
+      "session_calls": [
+        57,
+        63
+      ],
+      "calls": 120,
+      "conv6_values_equal": 49920,
+      "classifier_input_values_equal": 30720,
+      "classifier_logits_equal": 960,
+      "classifier_logits_max_absolute_error": 0,
+      "classifier_input_varying_columns": 159
+    }
+  ],
+  "total": {
+    "calls": 275,
+    "conv6_values_equal": 114400,
+    "classifier_input_values_equal": 70400,
+    "classifier_logits_equal": 2200,
+    "classifier_logits_max_absolute_error": 0
+  },
+  "boundaries": [
+    "Uses captured model input tensors. PCM-to-three-plane frontend and native decoder are outside the equivalence claim.",
+    "No new classifier was trained. The original decoder retained its original wake phrase.",
+    "No live recognition, false-trigger or production latency result."
+  ],
+  "next": "Build a frozen-feature dataset for fixed 小智小智, train a new head, and validate on held-out voices, different TV speech and near-phrase negatives before any living-room rollout."
+}
