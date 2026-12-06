@@ -1,0 +1,78 @@
+{
+  "focus": "Quiet first. Target: 小智小智.",
+  "original_quiet": {
+    "target": 12,
+    "negatives": 15,
+    "native_160dim_head": [
+      4,
+      3
+    ],
+    "native_160dim_causal_path": [
+      9,
+      9
+    ],
+    "raw_local_lexical": [
+      4,
+      0
+    ],
+    "vpm_enhanced_local_lexical": [
+      5,
+      0
+    ],
+    "raw_mfcc_template": [
+      10,
+      0
+    ]
+  },
+  "voice_audit": {
+    "target": 12,
+    "negatives": 24,
+    "template": [
+      11,
+      10
+    ],
+    "strict_local_phone_sequence": [
+      9,
+      0
+    ],
+    "union": [
+      12,
+      10
+    ],
+    "same_set_tone_rule": [
+      12,
+      0
+    ],
+    "hard_tone_or_rime_negatives": 9,
+    "hard_tone_or_rime_false": 8
+  },
+  "fresh_untuned_quiet": {
+    "target": 12,
+    "negatives": 24,
+    "template": [
+      11,
+      7
+    ],
+    "strict_local_phone_sequence": [
+      3,
+      0
+    ],
+    "union": [
+      11,
+      7
+    ],
+    "frozen_tone_rule": [
+      4,
+      0
+    ]
+  },
+  "scoring_pairs": "[target hits, negative false triggers]",
+  "deployment": "No new TV holdout scoring and no living-room switch",
+  "latency_context": {
+    "prior_siliconflow_live_first_question_after_segment_asr_ms": 8096,
+    "volc_room_fixture_asr_ms": 1414,
+    "same_utterance_ab": false,
+    "room_tv_confirmed_wake_to_cue_submission_ms": 12425,
+    "room_tv_bottleneck": "capture segment waited for cap before local cue submission"
+  }
+}
