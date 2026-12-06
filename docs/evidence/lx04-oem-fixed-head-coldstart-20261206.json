@@ -1,0 +1,76 @@
+{
+  "date": "2026-12-06",
+  "device_scope": "development LX04 isolated replay of existing and new synthesized fixtures, no microphone or living-room changes",
+  "training": {
+    "clips": 100,
+    "foreground_voices": 5,
+    "candidates": [
+      "binary causal multi-duration head",
+      "causal syllable CTC head"
+    ],
+    "native_taps": [
+      "conv6/416",
+      "relu1/256",
+      "relu2/256",
+      "relu3/256"
+    ],
+    "cross_voice_binary_ranking_auc": {
+      "conv6": 0.7988888888888889,
+      "relu1": 0.7366666666666667,
+      "relu2": 0.73,
+      "relu3": 0.7233333333333334
+    }
+  },
+  "first_holdout": {
+    "target": 4,
+    "near_and_other_non_target": 44,
+    "program_speech_only": 2,
+    "binary_full_train_hit": 0,
+    "ctc_full_train_hit": 0,
+    "either_model_false_triggers": 0
+  },
+  "new_tts_holdout": {
+    "target": 12,
+    "near_phrases": 12,
+    "program_speech_only": 6,
+    "snr_db": [
+      0,
+      6
+    ],
+    "foreground_voice_count": 3,
+    "binary_hit": 0,
+    "ctc_hit": 0,
+    "binary_false_triggers": 0,
+    "ctc_false_triggers": 0
+  },
+  "lead_in_diagnostic": {
+    "comparison": "one identical clean fixed phrase at fixed total replay length, extra 800 ms silence moves phrase later",
+    "native_output_pcm_samples_per_run": 64000,
+    "short_lead_observed_inference_calls": 98,
+    "long_lead_observed_inference_calls": 220,
+    "raw_generic_ctc_tokens_approximate_phrase": [
+      true,
+      true
+    ],
+    "enhanced_generic_ctc_tokens_approximate_phrase": [
+      false,
+      true
+    ],
+    "limitation": "single TTS example; identifies fixture startup sensitivity, does not establish a field VPM defect"
+  },
+  "feature_planes": {
+    "prior": "original meanvar_prior",
+    "derivative_kernel": [
+      -0.2,
+      -0.1,
+      0,
+      0.1,
+      0.2
+    ],
+    "explained_operation": "successive deltas of the preceding plane, corrected by original per-bin normalization scale ratio and prior mean offset",
+    "evaluated_values_per_derivative_plane": 9520,
+    "values_within_1e_minus_5_per_derivative_plane": 9360,
+    "remaining_values_at_end_of_two_segments": true
+  },
+  "next": "Recapture training clips with controlled front padding, include conv2/160 features, then evaluate again on the independent TTS holdout. Field release and live tests remain gated."
+}
