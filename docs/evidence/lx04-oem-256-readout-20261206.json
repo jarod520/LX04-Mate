@@ -1,0 +1,271 @@
+{
+  "date": "2026-12-06",
+  "scope": "Offline replay on development LX04, no microphone. Private copy of OEM classifier head. This is not a new wake-word test.",
+  "short_fixture_sha256": "3cb296fb1f1c9c486780553644139f2af59290d01580822d1706a6c3daaa5a1c",
+  "stock_model_callbacks": 1,
+  "score_units": "relative to reference slot and after subtracting zero-head slot offsets",
+  "projection": {
+    "zero_control_unique_frames": 1210,
+    "zero_control_slot_offsets": [
+      0,
+      262,
+      312,
+      365,
+      312,
+      365,
+      305,
+      260
+    ],
+    "probe_unique_frames": 1114,
+    "permuted_unique_frames": 1113,
+    "matched_stream_decoder_frames": 1110,
+    "duplicate_72_equal": 1004,
+    "permuted_duplicate_72_equal": 1022,
+    "columns": {
+      "7": {
+        "distinct_reference_relative_values": 41,
+        "minimum": 0,
+        "maximum": 49,
+        "row_permutation_exact_matches": 316,
+        "row_permutation_within_one": 992,
+        "maximum_abs_error": 17
+      },
+      "72": {
+        "distinct_reference_relative_values": 16,
+        "minimum": 0,
+        "maximum": 28,
+        "row_permutation_exact_matches": 1024,
+        "row_permutation_within_one": 1086,
+        "maximum_abs_error": 20
+      },
+      "96": {
+        "distinct_reference_relative_values": 48,
+        "minimum": -1,
+        "maximum": 75,
+        "row_permutation_exact_matches": 734,
+        "row_permutation_within_one": 980,
+        "maximum_abs_error": 29
+      },
+      "129": {
+        "distinct_reference_relative_values": 21,
+        "minimum": 0,
+        "maximum": 20,
+        "row_permutation_exact_matches": 922,
+        "row_permutation_within_one": 1010,
+        "maximum_abs_error": 12
+      },
+      "201": {
+        "distinct_reference_relative_values": 22,
+        "minimum": -1,
+        "maximum": 22,
+        "row_permutation_exact_matches": 489,
+        "row_permutation_within_one": 1069,
+        "maximum_abs_error": 3
+      },
+      "250": {
+        "distinct_reference_relative_values": 35,
+        "minimum": -1,
+        "maximum": 36,
+        "row_permutation_exact_matches": 712,
+        "row_permutation_within_one": 938,
+        "maximum_abs_error": 22
+      }
+    }
+  },
+  "calibration": {
+    "known_bias_int32": [
+      0,
+      -4096,
+      -2048,
+      -1024,
+      1024,
+      2048,
+      4096,
+      -4096
+    ],
+    "bias_frames": 983,
+    "bias_control_calibrated_patterns": [
+      [
+        0,
+        -50,
+        -25,
+        -13,
+        12,
+        24,
+        49,
+        -50
+      ]
+    ],
+    "aligned_sign_check_frames": 1088,
+    "sign_check_by_column": {
+      "7": {
+        "pairs_with_sum_within_two": 1064,
+        "median_abs_sum": 1,
+        "maximum_abs_sum": 9
+      },
+      "72": {
+        "pairs_with_sum_within_two": 1084,
+        "median_abs_sum": 0,
+        "maximum_abs_sum": 12
+      },
+      "96": {
+        "pairs_with_sum_within_two": 1046,
+        "median_abs_sum": 0,
+        "maximum_abs_sum": 12
+      },
+      "129": {
+        "pairs_with_sum_within_two": 1062,
+        "median_abs_sum": 0,
+        "maximum_abs_sum": 7
+      },
+      "201": {
+        "pairs_with_sum_within_two": 1078,
+        "median_abs_sum": 0,
+        "maximum_abs_sum": 6
+      },
+      "250": {
+        "pairs_with_sum_within_two": 998,
+        "median_abs_sum": 1,
+        "maximum_abs_sum": 24
+      }
+    },
+    "precision_check": {
+      "hypothesized_score_units_per_int8": 3.125,
+      "matched_frames": 1112,
+      "columns": {
+        "7": {
+          "nearest_integer_min": 0,
+          "nearest_integer_max": 58,
+          "fine_score_within_one_of_integer_grid": 1104,
+          "ratio_residual_within_five": 1066
+        },
+        "72": {
+          "nearest_integer_min": 0,
+          "nearest_integer_max": 36,
+          "fine_score_within_one_of_integer_grid": 1112,
+          "ratio_residual_within_five": 1100
+        },
+        "96": {
+          "nearest_integer_min": 0,
+          "nearest_integer_max": 98,
+          "fine_score_within_one_of_integer_grid": 1112,
+          "ratio_residual_within_five": 1058
+        },
+        "129": {
+          "nearest_integer_min": 0,
+          "nearest_integer_max": 25,
+          "fine_score_within_one_of_integer_grid": 1110,
+          "ratio_residual_within_five": 1052
+        },
+        "201": {
+          "nearest_integer_min": 0,
+          "nearest_integer_max": 29,
+          "fine_score_within_one_of_integer_grid": 1108,
+          "ratio_residual_within_five": 1106
+        },
+        "250": {
+          "nearest_integer_min": 0,
+          "nearest_integer_max": 43,
+          "fine_score_within_one_of_integer_grid": 1086,
+          "ratio_residual_within_five": 1028
+        }
+      },
+      "duplicate_72_same_recovered_integer": 1112
+    }
+  },
+  "reconstruction": {
+    "completed_banks": 43,
+    "shared_frame_coordinates": 322,
+    "rejected": {
+      "anchor_disagreement_or_unquantizable": 46
+    },
+    "accepted_full_256_frames": 276,
+    "accepted_by_stream": {
+      "1": 134,
+      "2": 142
+    },
+    "varying_feature_columns": 237,
+    "stock_score_parity": {
+      "matching_frames": 201,
+      "median_abs_score_error": 3.92578125,
+      "scores_with_abs_error_at_most_one": 68,
+      "total_nonreference_scores": 1407,
+      "p90_abs_score_error": 30.18115234375,
+      "median_signed_error_by_slot_1_to_7": [
+        2.2666015625,
+        1.69091796875,
+        1.34130859375,
+        2.0009765625,
+        1.416015625,
+        1.083984375,
+        1.580078125
+      ]
+    },
+    "fixed_frame_shift_diagnostic": {
+      "1": {
+        "matching_frames": 201,
+        "median_abs_score_error": 19.68359375,
+        "scores_with_abs_error_at_most_one": 43,
+        "total_nonreference_scores": 1407,
+        "p90_abs_score_error": 243.560546875,
+        "median_signed_error_by_slot_1_to_7": [
+          2.2666015625,
+          1.560546875,
+          1.4541015625,
+          2.11767578125,
+          1.416015625,
+          1.083984375,
+          1.580078125
+        ]
+      },
+      "2": {
+        "matching_frames": 201,
+        "median_abs_score_error": 92.869140625,
+        "scores_with_abs_error_at_most_one": 18,
+        "total_nonreference_scores": 1407,
+        "p90_abs_score_error": 290.1796875,
+        "median_signed_error_by_slot_1_to_7": [
+          2.2666015625,
+          -15.34521484375,
+          7.02392578125,
+          7.31103515625,
+          1.0556640625,
+          2.64208984375,
+          1.67236328125
+        ]
+      },
+      "-2": {
+        "matching_frames": 199,
+        "median_abs_score_error": 95.19189453125,
+        "scores_with_abs_error_at_most_one": 14,
+        "total_nonreference_scores": 1393,
+        "p90_abs_score_error": 308.27783203125,
+        "median_signed_error_by_slot_1_to_7": [
+          11.32421875,
+          21.560546875,
+          1.9697265625,
+          3.11767578125,
+          12.95166015625,
+          9.83935546875,
+          -2.19091796875
+        ]
+      },
+      "-1": {
+        "matching_frames": 200,
+        "median_abs_score_error": 20.2197265625,
+        "scores_with_abs_error_at_most_one": 41,
+        "total_nonreference_scores": 1400,
+        "p90_abs_score_error": 260.85009765625,
+        "median_signed_error_by_slot_1_to_7": [
+          2.2763671875,
+          1.939697265625,
+          1.38330078125,
+          2.11767578125,
+          1.7294921875,
+          1.1796875,
+          1.48828125
+        ]
+      }
+    }
+  }
+}
