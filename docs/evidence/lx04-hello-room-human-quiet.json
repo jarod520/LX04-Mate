@@ -1,0 +1,66 @@
+{
+  "release": "field-hello-wenet-8c88a933",
+  "conditions": {
+    "room": "living room",
+    "television": "off requested",
+    "sofa_attempts": 3,
+    "near_attempts": 1,
+    "near_distance_requested_m": [
+      0.5,
+      1
+    ]
+  },
+  "sofa": [
+    {
+      "operator_cue_seconds": [
+        2,
+        5
+      ],
+      "wake_route": "asr_fallback",
+      "close_to_asr_ms": 1981,
+      "close_to_cue_submission_ms": 2013
+    },
+    {
+      "wake_route": "local_kws",
+      "wake_to_cue_submission_ms": 211,
+      "wake_to_cue_finished_receipt_ms": 1058
+    },
+    {
+      "wake_route": "none",
+      "speech_open_to_close_ms": 644,
+      "close_to_empty_asr_ms": 1029
+    }
+  ],
+  "near": {
+    "wake_route": "local_kws",
+    "wake_to_cue_submission_ms": 1265,
+    "dialog": [
+      {
+        "input": "天空为什么是蓝色的",
+        "close_to_asr_ms": 142,
+        "close_to_gateway_acceptance_ms": 1751,
+        "acceptance_to_finish_ms": 37848
+      },
+      {
+        "input": "见天空吗",
+        "close_to_asr_ms": 407,
+        "close_to_gateway_acceptance_ms": 1698,
+        "acceptance_to_finish_ms": 7678
+      },
+      {
+        "input": "我说那晚上还",
+        "close_to_asr_ms": 475,
+        "close_to_gateway_acceptance_ms": 1700,
+        "acceptance_to_finish_ms": 15687
+      }
+    ],
+    "repeated_followup": {
+      "second_segment": "见天空吗",
+      "vad_quiet_before_first_close_ms": 640,
+      "next_segment_open_after_close_ms": 239,
+      "disposition": "gated by active voice playback"
+    },
+    "three_question_acceptance": "failed incomplete follow-up transcription"
+  },
+  "acoustic_cue_onset_instrumented": false
+}
