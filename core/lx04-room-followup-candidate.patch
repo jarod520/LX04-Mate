@@ -1,0 +1,1224 @@
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -784,6 +784,7 @@
+  "base64 0.22.1",
+  "bytes",
+  "chacha20poly1305",
++ "flate2",
+  "futures",
+  "libc",
+  "md-5",
+--- a/crates/hm-core/Cargo.toml
++++ b/crates/hm-core/Cargo.toml
+@@ -21,6 +21,7 @@
+ reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "multipart", "rustls-tls"] }
+ bytes = "1"
+ futures = "0.3"
++flate2 = "1"
+ async-trait = "0.1"
+ thiserror = "2"
+ base64 = "0.22"
+--- a/crates/hm-core/src/config_delivery/fleet.rs
++++ b/crates/hm-core/src/config_delivery/fleet.rs
+@@ -10,10 +10,9 @@
+ const DEFAULT_INVITATION_TTL_MS: u64 = 10 * 60 * 1000;
+ const MAX_INVITATION_TTL_MS: u64 = 24 * 60 * 60 * 1000;
+ const READBACK_TIMEOUT_MS: u64 = 5_000;
+-/// Blocks that dispatch `ConfigBlock::Kws` (`reflex`, `mode`, `node`) wait up
+-/// to `KWS_APPLY_TIMEOUT` (25s) on the target Core while `hm-kws` reloads on
+-/// Dot2/LX06; keep fleet readback strictly above that budget.
+-const KWS_READBACK_TIMEOUT_MS: u64 = 30_000;
++/// Blocks that dispatch `ConfigBlock::Kws` can wait 60 seconds for an LX04
++/// gateway receipt. Fleet readback allows an additional five seconds.
++const KWS_READBACK_TIMEOUT_MS: u64 = 65_000;
+ const READBACK_POLL_MS: u64 = 20;
+ 
+ pub(super) fn readback_timeout_for(required_blocks: &[String]) -> Duration {
+--- a/crates/hm-core/src/config_delivery/gateway_dispatch.rs
++++ b/crates/hm-core/src/config_delivery/gateway_dispatch.rs
+@@ -16,12 +16,9 @@
+ 
+ const DEFAULT_PREFLIGHT_TIMEOUT: Duration = Duration::from_secs(3);
+ const DEFAULT_APPLY_TIMEOUT: Duration = Duration::from_secs(5);
+-/// Real `hm-kws` sidecar cold reload takes ~6.8s on Dot2 and ~11.8s on LX06
+-/// (+ up to 1.5s kill grace), and the Linux Gateway enforces a 20s reload
+-/// deadline (`KWS_RELOAD_TIMEOUT_MS`). Keep Core's `ConfigBlock::Kws` wait
+-/// strictly above Gateway's timeout so Gateway reports deterministic
+-/// `Failed(kws_reload_timeout)` rather than Core spuriously timing out first.
+-const KWS_APPLY_TIMEOUT: Duration = Duration::from_secs(25);
++/// The LX04 dual KWS gateway allows 55 seconds for both ARMv7 processes to
++/// confirm a reload. Keep the Core wait above that gateway deadline.
++const KWS_APPLY_TIMEOUT: Duration = Duration::from_secs(60);
+ 
+ pub(super) fn apply_timeout_for(block: ConfigBlock) -> Duration {
+     match block {
+--- a/crates/hm-core/src/config_delivery/gateway_dispatch_tests.rs
++++ b/crates/hm-core/src/config_delivery/gateway_dispatch_tests.rs
+@@ -17,8 +17,8 @@
+ fn apply_timeout_budget_allows_slow_kws_reloads_and_keeps_fast_blocks_at_5s() {
+     assert_eq!(
+         apply_timeout_for(ConfigBlock::Kws),
+-        Duration::from_secs(25),
+-        "ConfigBlock::Kws must exceed Linux Gateway's 20s KWS_RELOAD_TIMEOUT_MS"
++        Duration::from_secs(60),
++        "KWS apply must exceed the LX04 dual gateway's 55-second deadline"
+     );
+     for fast in [
+         ConfigBlock::AudioEq,
+@@ -35,10 +35,10 @@
+     for kws_block in ["reflex", "mode", "node"] {
+         assert_eq!(
+             readback_timeout_for(&[kws_block.to_string()]),
+-            Duration::from_secs(30)
++            Duration::from_secs(65)
+         );
+     }
+-    assert_eq!(readback_timeout_for(&[]), Duration::from_secs(30));
++    assert_eq!(readback_timeout_for(&[]), Duration::from_secs(65));
+     assert_eq!(
+         readback_timeout_for(&["audio_eq".into(), "device_led_configs".into()]),
+         Duration::from_secs(5)
+@@ -371,10 +371,10 @@
+     tokio::time::sleep(Duration::from_millis(30)).await;
+ 
+     tokio::time::pause();
+-    tokio::time::advance(Duration::from_secs(20)).await;
++    tokio::time::advance(Duration::from_secs(55)).await;
+     assert!(
+         !kws_task.is_finished(),
+-        "KWS block must remain pending at 20s (Gateway KWS_RELOAD_TIMEOUT_MS)"
++        "KWS block must remain pending at the LX04 dual gateway deadline"
+     );
+     tokio::time::advance(Duration::from_secs(6)).await;
+     tokio::time::resume();
+--- a/crates/hm-core/src/mic.rs
++++ b/crates/hm-core/src/mic.rs
+@@ -246,6 +246,8 @@
+     /// Why the segment closed. A cap close is not a sentence end (see the
+     /// enum's docs); the caller logs it as such.
+     pub close_reason: CloseReason,
++    /// Audio classified as consecutive quiet before an endpoint close, before trimming.
++    pub endpoint_quiet_audio_ms: Option<u64>,
+     /// Counters snapshot for diagnostics.
+     pub total_blocks_seen: u64,
+     /// Physical wake-word timeline slice classification (#261).
+@@ -287,6 +289,7 @@
+     endpoint: Endpoint,
+     remote_vad_active: bool,
+     in_speech: bool,
++    lx04_followup: bool,
+     wake_capture_promoted: bool,
+     above_run: usize,
+     onset: Option<(u64, tokio::time::Instant)>,
+@@ -326,6 +329,9 @@
+ /// Clean pre-onset blocks (`160 ms` at `80 ms/block`) retained before the
+ /// `start_blocks` trigger for ASR WAV encoding (`#216`).
+ const PRE_ONSET_LEAD_BLOCKS: usize = 2;
++// The observed LX04 pause between parts of a follow-up was about 880 ms.
++const LX04_FOLLOWUP_QUIET_BLOCKS: usize = 13;
++const LX04_FOLLOWUP_LEAD_BLOCKS: usize = 5;
+ /// Idle discontinuity threshold (ms): when no segment is open and the gap since
+ /// the last chunk reaches this bound, drop stale preroll/lead PCM and reset Silero.
+ pub const IDLE_GAP_RESET_MS: u64 = 500;
+@@ -349,6 +355,7 @@
+             endpoint: Endpoint::Energy,
+             remote_vad_active: false,
+             in_speech: false,
++            lx04_followup: false,
+             wake_capture_promoted: false,
+             above_run: 0,
+             onset: None,
+@@ -414,6 +421,49 @@
+         self.in_speech
+     }
+ 
++    pub(crate) fn set_lx04_followup(&mut self, enabled: bool) {
++        if !self.in_speech {
++            self.lx04_followup = enabled;
++        }
++    }
++
++    fn end_blocks(&self) -> usize {
++        if self.lx04_followup {
++            self.cfg.end_blocks.max(LX04_FOLLOWUP_QUIET_BLOCKS)
++        } else {
++            self.cfg.end_blocks
++        }
++    }
++
++    /// Stable prefix of a clean, open 16 kHz segment, using the same lead-in
++    /// as the closed segment. Hold quiet blocks that the endpoint can trim.
++    pub(crate) fn live_asr_pcm(&self, sent_samples: usize) -> Option<Vec<u8>> {
++        if !self.in_speech || self.wake_cut_cursor.is_some() {
++            return None;
++        }
++        let retained = self.speech.len()
++            .saturating_sub(self.below_run.saturating_sub(self.end_blocks() / 2));
++        let speech = &self.speech[..retained];
++        if speech.iter().any(|block| block.provenance.spans.iter().any(|s| s.control_only)) {
++            return None;
++        }
++        let lead_samples = self.lead_pcm.iter().map(Vec::len).sum::<usize>();
++        let zero_samples = 2560usize.saturating_sub(lead_samples);
++        let mut pcm = vec![0; zero_samples.saturating_sub(sent_samples) * 2];
++        let mut skip = sent_samples.saturating_sub(zero_samples);
++        for samples in self.lead_pcm.iter().chain(speech.iter().map(|block| &block.pcm)) {
++            if skip >= samples.len() {
++                skip -= samples.len();
++                continue;
++            }
++            for &sample in &samples[skip..] {
++                pcm.extend_from_slice(&sample.to_le_bytes());
++            }
++            skip = 0;
++        }
++        (skip == 0).then_some(pcm)
++    }
++
+     /// Wall-clock timestamp of the most recent completed VAD segment close,
+     /// stamped atomically with `self.in_speech = false`.
+     pub fn last_close_ms(&self) -> Option<u64> {
+@@ -441,6 +491,22 @@
+         } else {
+             0
+         }
++    }
++
++    /// Diagnostic contrast between two consecutive 800 ms windows with the
++    /// candidate window ending 240 ms before arrival of the keyword event.
++    pub fn wake_level_delta_db(&self) -> Option<f64> {
++        const WINDOW_BLOCKS: usize = 10;
++        const OFFSET_BLOCKS: usize = 3;
++        if self.levels.len() < 2 * WINDOW_BLOCKS + OFFSET_BLOCKS {
++            return None;
++        }
++        let mut levels = self.levels.iter().rev().skip(OFFSET_BLOCKS).map(|db| {
++            10_f64.powf(f64::from(*db) / 10.0)
++        });
++        let candidate = levels.by_ref().take(WINDOW_BLOCKS).sum::<f64>();
++        let preceding = levels.take(WINDOW_BLOCKS).sum::<f64>();
++        (candidate > 0.0 && preceding > 0.0).then(|| 10.0 * (candidate / preceding).log10())
+     }
+ 
+     /// Whether the currently open/pending capture already carries playback-overlap
+@@ -738,7 +804,12 @@
+                         self.lead_pcm.clear();
+                     } else {
+                         self.lead_pcm.push_back(evicted.pcm);
+-                        while self.lead_pcm.len() > PRE_ONSET_LEAD_BLOCKS {
++                        let limit = if self.lx04_followup {
++                            LX04_FOLLOWUP_LEAD_BLOCKS
++                        } else {
++                            PRE_ONSET_LEAD_BLOCKS
++                        };
++                        while self.lead_pcm.len() > limit {
+                             self.lead_pcm.pop_front();
+                         }
+                     }
+@@ -783,7 +854,7 @@
+         } else {
+             self.below_run = 0;
+         }
+-        let quiet_close = self.below_run >= self.cfg.end_blocks;
++        let quiet_close = self.below_run >= self.end_blocks();
+         let cap_close = self.speech_blocks >= self.cfg.max_blocks;
+         if !quiet_close && !cap_close {
+             return FeedOutcome::None;
+@@ -798,8 +869,18 @@
+         // The trailing quiet blocks belong to the hangover, not the user —
+         // keep them (they carry breath/tail consonants ASR wants) but a
+         // full hangover tail of near-silence is trimmed to half.
++        let endpoint_quiet_audio_ms = quiet_close.then(|| {
++            let quiet_samples: usize = self
++                .speech
++                .iter()
++                .rev()
++                .take(self.below_run)
++                .map(|block| block.pcm.len())
++                .sum();
++            quiet_samples as u64 * 1000 / u64::from(sample_rate)
++        });
+         let trim = if close_reason == CloseReason::Quiet {
+-            self.cfg.end_blocks / 2
++            self.end_blocks() / 2
+         } else {
+             0
+         };
+@@ -945,6 +1026,7 @@
+             sample_rate,
+             blocks,
+             close_reason,
++            endpoint_quiet_audio_ms,
+             total_blocks_seen: self.blocks_seen,
+             wake_slice: if keep {
+                 wake_slice
+@@ -1282,6 +1364,34 @@
+ #[cfg(test)]
+ mod tests {
+     use super::*;
++
++    #[test]
++    fn lx04_followup_retains_soft_head_and_bridges_eleven_quiet_blocks() {
++        let mut mic = MicProcessor::new(VadConfig::default());
++        mic.set_lx04_followup(true);
++        let (soft, loud, quiet) = (vec![100; 1280], vec![4000; 1280], vec![0; 1280]);
++        for _ in 0..7 {
++            assert!(matches!(mic.feed(soft.clone(), 16000), FeedOutcome::None));
++        }
++        for _ in 0..2 {
++            assert!(matches!(mic.feed(loud.clone(), 16000), FeedOutcome::None));
++        }
++        assert!(matches!(mic.feed(loud.clone(), 16000), FeedOutcome::SpeechStarted));
++        mic.set_lx04_followup(false);
++        for _ in 0..11 {
++            assert!(matches!(mic.feed(quiet.clone(), 16000), FeedOutcome::None));
++        }
++        assert!(matches!(mic.feed(loud, 16000), FeedOutcome::None));
++        for _ in 0..12 {
++            assert!(matches!(mic.feed(quiet.clone(), 16000), FeedOutcome::None));
++        }
++        let FeedOutcome::Segment(Some(segment)) = mic.feed(quiet, 16000) else {
++            panic!("expected the full follow-up to close after thirteen quiet blocks");
++        };
++        assert_eq!(segment.endpoint_quiet_audio_ms, Some(1040));
++        assert_eq!(segment.lead_pcm, vec![100; 5 * 1280]);
++        assert_eq!(segment.pcm.iter().filter(|&&sample| sample == 4000).count(), 4 * 1280);
++    }
+ 
+     fn tone(freq: f32, ms: usize, rate: u32) -> Vec<i16> {
+         let n = (rate as f32 * ms as f32 / 1000.0) as usize;
+--- /dev/null
++++ b/crates/hm-core/src/speech/volc_asr.rs
+@@ -0,0 +1,249 @@
++use super::{wav_pcm, AsrClient, SpeechError};
++use flate2::{read::GzDecoder, write::GzEncoder, Compression};
++use futures::{SinkExt, StreamExt};
++use serde_json::{json, Value};
++use std::io::{Read, Write};
++use std::time::Duration;
++use tokio::{sync::mpsc, task::JoinHandle};
++use tokio_tungstenite::{
++    connect_async,
++    tungstenite::{client::IntoClientRequest, http::HeaderValue, Message},
++};
++
++const ENDPOINT: &str = "wss://openspeech.bytedance.com/api/v3/sauc/bigmodel_async";
++const RESOURCE: &str = "volc.seedasr.sauc.duration";
++const AUDIO_BYTES: usize = 3200; // 100 ms of mono PCM16 at 16 kHz.
++
++pub(super) struct VolcAsr(pub String);
++
++pub struct LiveAsr {
++    audio: Option<mpsc::Sender<Vec<u8>>>,
++    worker: JoinHandle<Result<String, SpeechError>>,
++    pub(crate) bytes: usize,
++}
++
++impl Drop for LiveAsr {
++    fn drop(&mut self) {
++        self.worker.abort();
++    }
++}
++
++impl LiveAsr {
++    pub(crate) fn append(&mut self, pcm: &[u8]) -> bool {
++        let Some(audio) = &self.audio else {
++            return false;
++        };
++        for chunk in pcm.chunks(AUDIO_BYTES) {
++            if audio.try_send(chunk.to_vec()).is_err() {
++                return false;
++            }
++            self.bytes += chunk.len();
++        }
++        true
++    }
++
++    async fn send(&mut self, chunk: &[u8]) -> Result<(), SpeechError> {
++        self.audio
++            .as_ref()
++            .expect("live sender")
++            .send(chunk.to_vec())
++            .await
++            .map_err(|_| SpeechError::Transport("Volc audio stream closed".into()))
++    }
++
++    pub(crate) async fn finish(mut self, pcm: &[u8]) -> Result<String, SpeechError> {
++        for chunk in pcm.chunks(AUDIO_BYTES) {
++            self.send(chunk).await?;
++        }
++        self.audio.take();
++        (&mut self.worker).await.map_err(transport)?
++    }
++}
++
++#[async_trait::async_trait]
++impl AsrClient for VolcAsr {
++    async fn transcribe(&self, wav: &[u8]) -> Result<String, SpeechError> {
++        let (_, _, pcm) = wav_pcm(wav)
++            .filter(|(rate, channels, _)| *rate == 16_000 && *channels == 1)
++            .ok_or_else(|| SpeechError::Protocol("Volc ASR requires 16 kHz mono PCM16".into()))?;
++        let mut stream = self.start_live().ok_or(SpeechError::NotConfigured)?;
++        let start = tokio::time::Instant::now();
++        let mut bytes = 0;
++        for chunk in pcm.chunks(AUDIO_BYTES) {
++            bytes += chunk.len();
++            tokio::time::sleep_until(
++                start + Duration::from_micros(bytes as u64 * 1_000_000 / 32_000),
++            )
++            .await;
++            stream.send(chunk).await?;
++        }
++        stream.finish(&[]).await
++    }
++
++    fn provider(&self) -> &str {
++        "volc-stream-asr"
++    }
++
++    fn start_live(&self) -> Option<LiveAsr> {
++        if self.0.is_empty() {
++            return None;
++        }
++        let key = self.0.clone();
++        let (audio, rx) = mpsc::channel(48);
++        let worker = tokio::spawn(async move {
++            tokio::time::timeout(Duration::from_secs(44), recognize(key, rx))
++                .await
++                .map_err(|_| SpeechError::Transport("Volc ASR session timed out".into()))?
++        });
++        Some(LiveAsr {
++            audio: Some(audio),
++            worker,
++            bytes: 0,
++        })
++    }
++}
++
++fn transport(err: impl std::fmt::Display) -> SpeechError {
++    SpeechError::Transport(err.to_string())
++}
++
++fn protocol(msg: &str) -> SpeechError {
++    SpeechError::Protocol(msg.into())
++}
++
++fn packet(kind: u8, format: u8, body: &[u8]) -> Message {
++    let mut data = Vec::with_capacity(8 + body.len());
++    data.extend_from_slice(&[0x11, kind, format, 0]);
++    data.extend_from_slice(&(body.len() as u32).to_be_bytes());
++    data.extend_from_slice(body);
++    Message::Binary(data.into())
++}
++
++fn provider_response(frame: &[u8]) -> Result<Option<(bool, Value)>, SpeechError> {
++    if frame.len() < 4 || frame[0] >> 4 != 1 {
++        return Err(protocol("invalid Volc ASR packet header"));
++    }
++    let mut offset = usize::from(frame[0] & 15) * 4;
++    let kind = frame[1] >> 4;
++    let flags = frame[1] & 15;
++    let u32_at = |at: usize| {
++        frame
++            .get(at..at + 4)
++            .and_then(|value| value.try_into().ok())
++            .map(u32::from_be_bytes)
++            .ok_or_else(|| protocol("truncated Volc ASR packet"))
++    };
++    if kind == 15 {
++        let code = u32_at(offset)?;
++        return Err(protocol(&format!("Volc ASR provider error {code}")));
++    }
++    if kind != 9 {
++        return Ok(None);
++    }
++    if flags & 1 != 0 {
++        offset += 4;
++    }
++    let len = u32_at(offset)? as usize;
++    let data = frame
++        .get(offset + 4..)
++        .and_then(|bytes| bytes.get(..len))
++        .ok_or_else(|| protocol("truncated Volc ASR payload"))?;
++    let mut uncompressed = Vec::new();
++    let bytes = match frame[2] & 15 {
++        0 => data,
++        1 => {
++            GzDecoder::new(data)
++                .take(1_048_577)
++                .read_to_end(&mut uncompressed)
++                .map_err(transport)?;
++            if uncompressed.len() > 1_048_576 {
++                return Err(protocol("Volc ASR response exceeds limit"));
++            }
++            &uncompressed
++        }
++        _ => return Err(protocol("unsupported Volc ASR compression")),
++    };
++    let value = serde_json::from_slice(bytes).map_err(|_| protocol("invalid Volc ASR JSON"))?;
++    Ok(Some((flags & 2 != 0, value)))
++}
++
++async fn recognize(key: String, mut audio: mpsc::Receiver<Vec<u8>>) -> Result<String, SpeechError> {
++    let mut request = ENDPOINT.into_client_request().map_err(transport)?;
++    request.headers_mut().insert(
++        "X-Api-Key",
++        HeaderValue::from_str(&key).map_err(|_| protocol("invalid Volc ASR credential format"))?,
++    );
++    request
++        .headers_mut()
++        .insert("X-Api-Resource-Id", HeaderValue::from_static(RESOURCE));
++    for name in ["X-Api-Connect-Id", "X-Api-Request-Id"] {
++        let id = crate::config_delivery::uuid().map_err(|_| protocol("Volc ASR request ID unavailable"))?;
++        request.headers_mut().insert(
++            name,
++            HeaderValue::from_str(&id).map_err(|_| protocol("invalid Volc ASR request id"))?,
++        );
++    }
++    let (ws, _) = tokio::time::timeout(Duration::from_secs(4), connect_async(request))
++        .await
++        .map_err(|_| protocol("Volc ASR connection timed out"))?
++        .map_err(|error| match error {
++            tokio_tungstenite::tungstenite::Error::Http(response) => SpeechError::Http {
++                status: response.status().as_u16(),
++                detail: "Volc ASR handshake rejected".into(),
++            },
++            other => transport(other),
++        })?;
++    let (mut write, mut read) = ws.split();
++    let settings = json!({
++        "user": {"uid": "lx04-mate"},
++        "audio": {"format": "pcm", "codec": "raw", "rate": 16000, "bits": 16, "channel": 1},
++        "request": {"model_name": "bigmodel", "enable_itn": true, "enable_punc": false,
++            "enable_nonstream": true, "show_utterances": true, "result_type": "full", "end_window_size": 500}
++    });
++    let mut gzip = GzEncoder::new(Vec::new(), Compression::fast());
++    gzip.write_all(settings.to_string().as_bytes())
++        .map_err(transport)?;
++    write
++        .send(packet(0x10, 0x11, &gzip.finish().map_err(transport)?))
++        .await
++        .map_err(transport)?;
++    let mut finished = false;
++    let mut definite = String::new();
++    loop {
++        tokio::select! {
++            audio = audio.recv(), if !finished => {
++                if let Some(bytes) = audio {
++                    write.send(packet(0x20, 0, &bytes)).await.map_err(transport)?;
++                } else {
++                    write.send(packet(0x22, 0, &[])).await.map_err(transport)?;
++                    finished = true;
++                }
++            }
++            message = read.next() => {
++                let Some(message) = message else { return Err(protocol("Volc ASR disconnected before final result")) };
++                match message.map_err(transport)? {
++                    Message::Binary(frame) => {
++                        let Some((last, payload)) = provider_response(&frame)? else { continue };
++                        let result = &payload["result"];
++                        if last {
++                            if !finished {
++                                return Err(protocol("Volc ASR ended before input close"));
++                            }
++                            return Ok(result["text"].as_str().filter(|text| !text.is_empty())
++                                .map_or(definite, str::to_owned));
++                        }
++                        if let Some(utterances) = result["utterances"].as_array() {
++                            definite = utterances.iter()
++                                .filter(|row| row["definite"].as_bool() == Some(true))
++                                .filter_map(|row| row["text"].as_str())
++                                .collect();
++                        }
++                    }
++                    Message::Ping(data) => write.send(Message::Pong(data)).await.map_err(transport)?,
++                    Message::Close(_) => return Err(protocol("Volc ASR closed before final result")),
++                    _ => {}
++                }
++            }
++        }
++    }
++}
+--- a/crates/hm-core/src/speech.rs
++++ b/crates/hm-core/src/speech.rs
+@@ -18,6 +18,9 @@
+ use crate::config::ServiceConfig;
+ use serde_json::json;
+ use std::sync::Arc;
++
++mod volc_asr;
++pub use volc_asr::LiveAsr;
+ 
+ #[derive(Debug, thiserror::Error)]
+ pub enum SpeechError {
+@@ -106,6 +109,9 @@
+ pub trait AsrClient: Send + Sync {
+     async fn transcribe(&self, wav: &[u8]) -> Result<String, SpeechError>;
+     fn provider(&self) -> &str;
++    fn start_live(&self) -> Option<LiveAsr> {
++        None
++    }
+ }
+ 
+ // --- WAV helper ----------------------------------------------------------------
+@@ -636,13 +642,20 @@
+         if !self.api_key.is_empty() {
+             req = req.bearer_auth(&self.api_key);
+         }
+-        let resp = req
+-            .send()
+-            .await
+-            .map_err(|e| SpeechError::Transport(e.to_string()))?;
++        let started = std::time::Instant::now();
++        tracing::info!("ASR HTTP request started");
++        let resp = req.send().await.map_err(|e| {
++            tracing::info!(elapsed_ms = started.elapsed().as_millis() as u64,
++                timeout = e.is_timeout(), "ASR request failed before response headers");
++            SpeechError::Transport(e.to_string())
++        })?;
++        let response_headers_ms = started.elapsed().as_millis() as u64;
+         let status = resp.status();
+         if !status.is_success() {
+             let detail = resp.text().await.unwrap_or_default();
++            let total_ms = started.elapsed().as_millis() as u64;
++            tracing::info!(response_headers_ms, body_ms = total_ms - response_headers_ms,
++                total_ms, status = status.as_u16(), "ASR error response timing");
+             return Err(SpeechError::Http {
+                 status: status.as_u16(),
+                 detail: detail.chars().take(300).collect(),
+@@ -653,9 +666,11 @@
+             #[serde(default)]
+             text: String,
+         }
+-        let v: Transcription = resp
+-            .json()
+-            .await
++        let decoded = resp.json::<Transcription>().await;
++        let total_ms = started.elapsed().as_millis() as u64;
++        tracing::info!(response_headers_ms, body_and_decode_ms = total_ms - response_headers_ms,
++            total_ms, decoded = decoded.is_ok(), "ASR response timing");
++        let v = decoded
+             .map_err(|e| SpeechError::Protocol(format!("bad transcription response: {e}")))?;
+         // Empty text is honest: the caller decides how to handle silence.
+         Ok(v.text.trim().to_string())
+@@ -716,6 +731,7 @@
+ ) -> Result<Arc<dyn AsrClient>, SpeechError> {
+     match cfg.provider.as_str() {
+         "" | "mock" => Ok(Arc::new(MockAsr)),
++        "volc-stream-asr" => Ok(Arc::new(volc_asr::VolcAsr(key.unwrap_or_default().into()))),
+         "openai-asr" => {
+             if cfg.base_url.is_empty() {
+                 return Err(SpeechError::Missing("base_url for openai-asr".into()));
+@@ -731,7 +747,7 @@
+             )))
+         }
+         other => Err(SpeechError::Protocol(format!(
+-            "unknown asr provider '{other}' (openai-asr|mock)"
++            "unknown asr provider '{other}' (openai-asr|volc-stream-asr|mock)"
+         ))),
+     }
+ }
+--- a/crates/hm-core/src/voice/d2_tests.rs
++++ b/crates/hm-core/src/voice/d2_tests.rs
+@@ -119,6 +119,7 @@
+         window_epoch: 0,
+         control_only: false,
+         wake_sliced: false,
++        early_wake_ack: false,
+         ticket: crate::mic::CaptureProvenance::legacy(0),
+         enqueued_at: std::time::Instant::now(),
+     })
+@@ -193,6 +194,7 @@
+                             ticket: crate::mic::CaptureProvenance::chunk(old.clone(), 1280),
+                             control_only: false,
+                             wake_sliced: false,
++                            early_wake_ack: false,
+                             enqueued_at: std::time::Instant::now(),
+                         })
+                         .await
+--- a/crates/hm-core/src/voice/d3_tests.rs
++++ b/crates/hm-core/src/voice/d3_tests.rs
+@@ -457,6 +457,7 @@
+             window_epoch,
+             control_only: false,
+             wake_sliced: false,
++            early_wake_ack: false,
+             ticket: crate::mic::CaptureProvenance::legacy(0),
+             enqueued_at: std::time::Instant::now(),
+         }
+--- a/crates/hm-core/src/voice/input.rs
++++ b/crates/hm-core/src/voice/input.rs
+@@ -22,6 +22,8 @@
+     pub recognizing: bool,
+     pub consumed: bool,
+     pub abort: Option<tokio::task::AbortHandle>,
++    pub live_asr_attempted: bool,
++    pub live_asr: Option<crate::speech::LiveAsr>,
+ }
+ pub(super) fn capture_epoch(origin: &crate::gateway::InputOrigin) -> Option<&str> {
+     match origin {
+@@ -392,6 +394,8 @@
+             recognizing: false,
+             consumed: false,
+             abort: None,
++            live_asr_attempted: false,
++            live_asr: None,
+         });
+         st.input_status = None;
+     }
+@@ -630,6 +634,8 @@
+             recognizing: false,
+             consumed: false,
+             abort: None,
++            live_asr_attempted: false,
++            live_asr: None,
+         });
+         st.input_status = None;
+     }
+--- a/crates/hm-core/src/voice/input_turn.rs
++++ b/crates/hm-core/src/voice/input_turn.rs
+@@ -113,7 +113,7 @@
+             Stopped(u64),
+             Feeding,
+         }
+-        let (voice_live, raw_media_live, blind, muted, barge_phase) = {
++        let (voice_live, raw_media_live, blind, muted, barge_phase, lx04_followup) = {
+             let hub_live = self.hub_live(&device);
+             let mut states = crate::lock_or_recover(&self.states, "voice.states");
+             states
+@@ -138,6 +138,12 @@
+                         now < st.self_play_blind_until_ms,
+                         st.muted.unwrap_or(false),
+                         phase,
++                        device == "lx04-mate"
++                            && st.participation.request_started()
++                            && !st.participation.request_running()
++                            && st.participation.follow_window.enabled
++                            && !st.participation.follow_window_blocked
++                            && st.participation.session_open(now, false),
+                     )
+                 })
+                 .unwrap_or((
+@@ -146,6 +152,7 @@
+                     false,
+                     false,
+                     BargePhase::None,
++                    false,
+                 ))
+         };
+         if muted {
+@@ -259,7 +266,8 @@
+                         st.barge.note_loud(now);
+                     }
+                 }
+-                self.handle_mic_outcome(&device, outcome, sample_rate, ts);
++                // A result here can come from replayed barge head audio.
++                self.handle_mic_outcome(&device, outcome, sample_rate, ts, false);
+                 return;
+             }
+             BargePhase::None => {}
+@@ -291,6 +299,7 @@
+         let outcome = {
+             let mic_arc = self.mic_arc_or_init(&device);
+             let mut p = crate::lock_or_recover(&mic_arc, "voice.mic.dev");
++            p.set_lx04_followup(lx04_followup && !(voice_live || blind || media_playing));
+             p.feed_with_provenance_and_vad(mono, sample_rate, provenance, remote_vad)
+         };
+         {
+@@ -309,7 +318,65 @@
+             }
+             st.chunk_window_count += 1;
+         }
+-        self.handle_mic_outcome(&device, outcome, sample_rate, ts);
++        let segment_open = matches!(&outcome, FeedOutcome::None | FeedOutcome::SpeechStarted);
++        self.handle_mic_outcome(&device, outcome, sample_rate, ts, true);
++        if segment_open && device == "lx04-mate" && sample_rate == 16_000 {
++            self.stream_mic_asr(&device, voice_live || blind || media_playing);
++        }
++    }
++
++    fn stream_mic_asr(&self, device: &str, blocked: bool) {
++        let (input_id, onset, sent) = {
++            let mut states = crate::lock_or_recover(&self.states, "voice.states");
++            let Some(st) = states.get_mut(device) else { return };
++            let eligible = !blocked && st.input.as_ref().is_some_and(|input| {
++                input.eligibility == "session" && input.confirmed && !input.recognizing && input.valid(st)
++            });
++            let Some(input) = st.input.as_mut() else { return };
++            if !eligible {
++                input.live_asr.take();
++                return;
++            }
++            if input.live_asr_attempted && input.live_asr.is_none() {
++                return;
++            }
++            (input.id, input.start, input.live_asr.as_ref().map_or(0, |stream| stream.bytes))
++        };
++        let chunk = self.mic_arc(device).and_then(|arc| {
++            let mic = crate::lock_or_recover(&arc, "voice.mic.dev");
++            if !mic.onset().is_some_and(|(_, time)| time == onset) {
++                return None;
++            }
++            mic.live_asr_pcm(sent / 2)
++        });
++        let mut states = crate::lock_or_recover(&self.states, "voice.states");
++        let Some(st) = states.get_mut(device) else { return };
++        if !st.input.as_ref().is_some_and(|input| {
++            input.id == input_id && !input.recognizing && input.valid(st)
++        }) {
++            return;
++        }
++        let Some(input) = st.input.as_mut() else { return };
++        let Some(pcm) = chunk else {
++            input.live_asr.take();
++            return;
++        };
++        if pcm.is_empty() {
++            return;
++        }
++        if !input.live_asr_attempted {
++            input.live_asr_attempted = true;
++            input.live_asr = (self.asr_factory)().ok().and_then(|asr| asr.start_live());
++            if input.live_asr.is_some() {
++                self.note("mic_live_asr_started", json!({ "device": device, "input_id": input_id }));
++            }
++        }
++        if let Some(stream) = input.live_asr.as_mut() {
++            if stream.bytes != sent || !stream.append(&pcm) {
++                input.live_asr.take();
++                self.note("mic_live_asr_dropped", json!({ "device": device, "input_id": input_id }));
++            }
++        }
+     }
+ 
+     /// Shared tail of every mic feed path: counters, notes, ASR dispatch.
+@@ -319,6 +386,7 @@
+         outcome: FeedOutcome,
+         sample_rate: u32,
+         ts: u64,
++        from_live_frame: bool,
+     ) {
+         match outcome {
+             FeedOutcome::SpeechStarted => {
+@@ -395,6 +463,8 @@
+                     json!({ "device": device, "blocks": seg.blocks, "duration_ms": duration_ms,
+                             "head_ms": 0, "barge_in": barge_served,
+                             "close_reason": close_reason,
++                            "endpoint_quiet_audio_ms": seg.endpoint_quiet_audio_ms,
++                            "closing_gateway_frame_ts_ms": (from_live_frame && ts > 0).then_some(ts),
+                             "floor_db": floor, "start_db": vad_start, "end_db": vad_end,
+                             "ticket": ticket }),
+                 );
+@@ -521,15 +591,63 @@
+                 }) {
+                     return;
+                 }
++                let live_asr = st.input.as_mut().and_then(|input| input.live_asr.take())
++                    .filter(|stream| !wake_sliced && stream.bytes <= wav_bytes.len());
++                // The segment is already closed. If ASR is slow, acknowledge a
++                // locally confirmed LX04 wake without dropping its command audio.
++                let early_ack = (device == "lx04-mate"
++                    && wake_sliced
++                    && st.window_opener == Some("keyword")
++                    && st.last_wake_transferred_input_id == Some(input_id))
++                .then(|| {
++                    (self.clone(), OutputPermit {
++                        generation: st.participation.generation(),
++                        stop_epoch: st.stop_epoch,
++                        request: None,
++                    })
++                });
+                 let worker = tokio::spawn(async move {
+-                    let result = tokio::time::timeout_at(deadline, async {
+-                        match (factory)() {
+-                            Ok(asr) => asr.transcribe(&wav).await.map_err(|e| e.to_string()),
+-                            Err(e) => Err(e),
++                    let recognition = async {
++                        tokio::time::timeout_at(deadline, async {
++                            if let Some(stream) = live_asr {
++                                let sent = stream.bytes;
++                                return stream.finish(&wav_bytes[sent..]).await.map_err(|e| e.to_string());
++                            }
++                            match (factory)() {
++                                Ok(asr) => {
++                                    let span = tracing::info_span!("mic_asr", device = %dev, input_id);
++                                    tracing::Instrument::instrument(asr.transcribe(&wav), span)
++                                        .await
++                                        .map_err(|e| e.to_string())
++                                }
++                                Err(e) => Err(e),
++                            }
++                        })
++                        .await
++                        .unwrap_or_else(|_| Err("input recognition deadline expired".into()))
++                    };
++                    let (result, early_wake_ack) = if let Some((pipe, permit)) = early_ack {
++                        tokio::pin!(recognition);
++                        tokio::select! {
++                            biased;
++                            result = &mut recognition => (result, false),
++                            _ = tokio::time::sleep(std::time::Duration::from_millis(650)) => {
++                                let cue = async {
++                                    let ack = pipe.speak_wake_ack(&dev, permit).await;
++                                    pipe.note(
++                                        "wake_ack_after_keyword_window",
++                                        json!({"device": dev, "ack": ack.label(), "via": "lx04_slow_wake_asr"}),
++                                    );
++                                    ack.covers_the_wait()
++                                };
++                                // Keep ASR running while the cue plays. Submit its
++                                // transcript after the cue settles for half duplex.
++                                tokio::join!(recognition, cue)
++                            }
+                         }
+-                    })
+-                    .await
+-                    .unwrap_or_else(|_| Err("input recognition deadline expired".into()));
++                    } else {
++                        (recognition.await, false)
++                    };
+                     let _ = tx
+                         .send(MicTranscript {
+                             leased: true,
+@@ -542,6 +660,7 @@
+                             ticket,
+                             control_only,
+                             wake_sliced,
++                            early_wake_ack,
+                             enqueued_at: std::time::Instant::now(),
+                         })
+                         .await;
+@@ -602,7 +721,7 @@
+     /// not consume the identity watermark — nothing was acted on.
+     pub(super) async fn handle_mic_transcript_unusable(self: &Arc<Self>, t: MicTranscript) {
+         self.clear_passive_presence_if_idle(&t.device);
+-        let wake_ack_permit = if t.wake_sliced && self.take_keyword_window(&t.device) {
++        let wake_ack_permit = if t.wake_sliced && self.take_keyword_window(&t.device) && !t.early_wake_ack {
+             let states = crate::lock_or_recover(&self.states, "voice.states");
+             states
+                 .get(&t.device)
+@@ -953,7 +1072,7 @@
+                         "reason": "post_wake_filler_only",
+                     }),
+                 );
+-                if let Some(permit) = self.permit_for_identity(&t.device, input_identity) {
++                if let Some(permit) = self.permit_for_identity(&t.device, input_identity).filter(|_| !t.early_wake_ack) {
+                     let pipe = self.clone();
+                     let d = t.device.clone();
+                     tokio::spawn(async move {
+@@ -1070,7 +1189,7 @@
+             };
+             let command = match in_win {
+                 InWindow::Bare => {
+-                    if self.take_keyword_window(&t.device) {
++                    if self.take_keyword_window(&t.device) && !t.early_wake_ack {
+                         let pipe = self.clone();
+                         let d = t.device.clone();
+                         self.note(
+--- a/crates/hm-core/src/voice/mod.rs
++++ b/crates/hm-core/src/voice/mod.rs
+@@ -105,6 +105,7 @@
+     /// True when Tier-2 timeline slicing physically removed the wake word prefix
+     /// before ASR so the post-wake command does not need to repeat the wake word (#261).
+     wake_sliced: bool,
++    early_wake_ack: bool,
+     enqueued_at: std::time::Instant,
+ }
+ 
+@@ -470,6 +471,8 @@
+     /// voice play are self-echo tails.
+     self_play_blind_until_ms: u64,
+     wake_ack_play: Option<String>,
++    lx04_early_wake_ack_generation: Option<u64>,
++    lx04_wake_ack_deadline: Option<(u64, u64)>,
+     wake_ack_tail_until_ms: u64,
+     other_voice_tail_until_ms: u64,
+     current_task: Option<String>,
+@@ -1656,6 +1659,7 @@
+             window_epoch,
+             control_only: false,
+             wake_sliced: false,
++            early_wake_ack: false,
+             enqueued_at: std::time::Instant::now(),
+         })
+         .await;
+--- a/crates/hm-core/src/voice/playback.rs
++++ b/crates/hm-core/src/voice/playback.rs
+@@ -224,6 +224,17 @@
+         kind: &str,
+         permit: OutputPermit,
+     ) -> Option<crate::gateway::PlayTicket> {
++        self.play_local_ack_inner(device, phrase, kind, permit, None)
++    }
++
++    fn play_local_ack_inner(
++        &self,
++        device: &str,
++        phrase: &str,
++        kind: &str,
++        permit: OutputPermit,
++        early_input: Option<u64>,
++    ) -> Option<crate::gateway::PlayTicket> {
+         if !crate::lock_or_recover(&self.states, "voice.states")
+             .get(device)
+             .is_some_and(|st| permit.valid(st))
+@@ -277,6 +288,31 @@
+             );
+             return None;
+         }
++        if device == "lx04-mate" && kind == "wake_ack" {
++            let st = states.get(device)?;
++            if st.lx04_early_wake_ack_generation == Some(permit.generation) {
++                return None;
++            }
++            if st.lx04_wake_ack_deadline.is_some_and(|(generation, deadline)| {
++                generation == permit.generation && id::now_ms() >= deadline
++            }) {
++                drop(states);
++                self.note("lx04_wake_ack_deadline_elapsed",
++                    json!({ "device": device, "generation": permit.generation }));
++                return None;
++            }
++            if early_input.is_some_and(|id| {
++                    st.window_opener != Some("keyword")
++                        || !st.session_open(id::now_ms())
++                        || !st.input.as_ref().is_some_and(|input| {
++                            input.id == id && !input.recognizing && input.valid(st)
++                        })
++                        || st.wake_ack_play.is_some()
++                })
++            {
++                return None;
++            }
++        }
+         let submitted = match self.hub.play(req) {
+             Err(e) => {
+                 self.note(
+@@ -293,6 +329,9 @@
+                     let now = id::now_ms();
+                     if kind == "wake_ack" {
+                         st.wake_ack_play = Some(ticket.play_id.clone());
++                        if early_input.is_some() {
++                            st.lx04_early_wake_ack_generation = Some(permit.generation);
++                        }
+                     }
+                     st.outputs.insert(
+                         ticket.play_id.clone(),
+@@ -329,6 +368,15 @@
+         submitted
+     }
+     pub(super) async fn speak_wake_ack(&self, device: &str, permit: OutputPermit) -> AckOutcome {
++        self.speak_wake_ack_with_input(device, permit, None).await
++    }
++
++    pub(super) async fn speak_wake_ack_with_input(
++        &self,
++        device: &str,
++        permit: OutputPermit,
++        early_input: Option<u64>,
++    ) -> AckOutcome {
+         if !crate::lock_or_recover(&self.settings, "voice.settings")
+             .effective_for(device)
+             .wake_ack
+@@ -339,7 +387,8 @@
+         let Some(phrase) = self.pick_ack_phrase_for(device) else {
+             return AckOutcome::NotPlayed;
+         };
+-        let Some(ticket) = self.play_local_ack_at(device, &phrase, "wake_ack", permit) else {
++        let Some(ticket) = self.play_local_ack_inner(device, &phrase, "wake_ack", permit, early_input)
++        else {
+             return AckOutcome::NotPlayed;
+         };
+         let outcome = match tokio::time::timeout(
+--- a/crates/hm-core/src/voice/reflex.rs
++++ b/crates/hm-core/src/voice/reflex.rs
+@@ -905,6 +905,24 @@
+             );
+             return;
+         };
++        // A failed LX04 pause candidate marked as speaker echo must not stop a reply.
++        if device == "lx04-mate"
++            && intent == interaction::KeywordIntent::Pause
++            && self_heard
++            && acoustics.tier.as_deref() == Some("suspect")
++            && acoustics.l2_passed == Some(false)
++        {
++            self.bump_reflex(device, keyword, false);
++            if let Some(st) = crate::lock_or_recover(&self.states, "voice.states").get_mut(device) {
++                st.keyword_ignored += 1;
++            }
++            self.note(
++                "keyword_ignored",
++                json!({ "device": device, "keyword": keyword, "reason": "lx04_self_heard_suspect_pause",
++                        "fed_ms": fed_ms }),
++            );
++            return;
++        }
+         // R1g: the device's echo guard is a HINT. On a half-duplex link the
+         // wake word is the only interruption path, and the guard cannot tell
+         // "a person said it over loud playback" from "our own answer said it"
+@@ -1011,6 +1029,13 @@
+                             .saturating_add(lag_ms.unwrap_or(0));
+                         let pre_wake_ms = elapsed_ms.saturating_sub(wake_span_ms);
+                         if pre_wake_ms > 800 {
++                            let wake_level_delta_db = if device == "lx04-mate" {
++                                self.mic_arc(device).and_then(|arc| {
++                                    crate::lock_or_recover(&arc, "voice.mic.dev").wake_level_delta_db()
++                                })
++                            } else {
++                                None
++                            };
+                             self.bump_reflex(device, keyword, false);
+                             let proactive =
+                                 crate::lock_or_recover(&self.settings, "voice.settings")
+@@ -1029,6 +1054,7 @@
+                                     "keyword": keyword,
+                                     "reason": "mid_segment_wake_trigger",
+                                     "pre_wake_speech_ms": pre_wake_ms,
++                                    "wake_level_delta_db": wake_level_delta_db,
+                                     "open_speech_elapsed_ms": elapsed_ms,
+                                     "wake_dur_ms": acoustics.wake_dur_ms,
+                                     "lag_ms": lag_ms,
+@@ -1129,7 +1155,7 @@
+                 } else {
+                     None
+                 };
+-                let (result, epoch, permit, bookmark, bare_wake_closed_during_arbitration) = {
++                let (result, epoch, permit, bookmark, ack_without_capture) = {
+                     let mut states = crate::lock_or_recover(&self.states, "voice.states");
+                     let Some(st) = states.get_mut(device) else {
+                         return;
+@@ -1176,6 +1202,16 @@
+                         && last_close_ms.is_some_and(|closed_ms| {
+                             now.saturating_sub(closed_ms) <= bare_wake_close_window_ms
+                         });
++                    // LX04's local KWS can confirm a quiet wake phrase that never
++                    // opens a shared VAD segment. There is then no ASR callback
++                    // for the initial cue. Keep the capture path when it exists.
++                    let lx04_wake_without_segment = device == "lx04-mate"
++                        && !content.media
++                        && !self_heard
++                        && st.input.is_none()
++                        && acoustics.tier.as_deref() == Some("real")
++                        && acoustics.l2_passed == Some(true);
++                    let ack_without_capture = bare_wake_closed || lx04_wake_without_segment;
+                     st.participation.opened_by = Some("keyword");
+                     st.last_wake = Some((
+                         "kws".into(),
+@@ -1183,7 +1219,7 @@
+                         st.participation.generation(),
+                     ));
+                     st.follow_close_pending_at = None;
+-                    st.window_opener = if content.media || bare_wake_closed {
++                    st.window_opener = if content.media || ack_without_capture {
+                         None
+                     } else {
+                         Some("keyword")
+@@ -1208,7 +1244,15 @@
+                         stop_epoch: st.stop_epoch,
+                         request: None,
+                     };
+-                    (result, st.kws_epoch, permit, bookmark, bare_wake_closed)
++                    if device == "lx04-mate"
++                        && std::env::var("HM_LX04_CUE_DURING_CAPTURE").is_ok_and(|value| value == "1")
++                    {
++                        // Leave time for the gateway and speaker after submission.
++                        let remaining_ms = 1_500u64.saturating_sub(lag_ms.unwrap_or(0));
++                        st.lx04_wake_ack_deadline =
++                            Some((permit.generation, now.saturating_add(remaining_ms)));
++                    }
++                    (result, st.kws_epoch, permit, bookmark, ack_without_capture)
+                 };
+                 self.claim_sovereignty(device, now);
+                 if !bookmark.is_null() {
+@@ -1234,9 +1278,8 @@
+                 // the ack must NOT wait for the ASR confirmation. The music
+                 // stops within ~300 ms, so the silence before 「来了」 is what
+                 // the person reads as slowness. Likewise, when a bare wake's
+-                // VAD segment already closed during the 200 ms arbitration
+-                // exchange (`bare_wake_closed_during_arbitration`), no ASR
+-                // confirmation will follow, so the ack must fire now.
++                // VAD segment already closed during arbitration exchange or LX04 confirms a wake without a VAD
++                // segment, no ASR confirmation will follow for that wake.
+                 if content.media {
+                     let pipe = self.clone();
+                     let ack_device = device.to_string();
+@@ -1248,7 +1291,32 @@
+                                     "why": "media was playing: the ack belongs to the takeover, not to the ASR confirmation" }),
+                         );
+                     });
+-                } else if bare_wake_closed_during_arbitration {
++                } else if !was_playing
++                    && !ack_without_capture
++                    && device == "lx04-mate"
++                    && !self_heard
++                    && acoustics.tier.as_deref() == Some("real")
++                    && acoustics.l2_passed == Some(true)
++                    && std::env::var("HM_LX04_CUE_DURING_CAPTURE").is_ok_and(|value| value == "1")
++                {
++                    let input_id = crate::lock_or_recover(&self.states, "voice.states")
++                        .get(device)
++                        .and_then(|st| st.last_wake_transferred_input_id);
++                    if let Some(input_id) = input_id {
++                        let pipe = self.clone();
++                        let ack_device = device.to_string();
++                        tokio::spawn(async move {
++                            tokio::time::sleep(std::time::Duration::from_millis(650)).await;
++                            let ack = pipe
++                                .speak_wake_ack_with_input(&ack_device, permit, Some(input_id))
++                                .await;
++                            pipe.note(
++                                "lx04_wake_ack_during_capture",
++                                json!({"device": ack_device, "input_id": input_id, "ack": ack.label()}),
++                            );
++                        });
++                    }
++                } else if ack_without_capture {
+                     let pipe = self.clone();
+                     let ack_device = device.to_string();
+                     tokio::spawn(async move {
+@@ -1256,7 +1324,7 @@
+                         pipe.note(
+                             "wake_ack_after_keyword_window",
+                             json!({ "device": ack_device, "ack": ack.label(),
+-                                    "why": "bare wake segment closed during arbitration exchange before session activation" }),
++                                    "why": "confirmed wake without capture to confirm the cue" }),
+                         );
+                     });
+                 }
+--- a/crates/hm-core/src/voice/takeover_tests.rs
++++ b/crates/hm-core/src/voice/takeover_tests.rs
+@@ -227,6 +227,7 @@
+             window_epoch: epoch,
+             control_only: false,
+             wake_sliced: false,
++            early_wake_ack: false,
+             ticket: crate::mic::CaptureProvenance::legacy(0),
+             enqueued_at: std::time::Instant::now(),
+         }
+--- a/crates/hm-core/src/voice/v2_tests.rs
++++ b/crates/hm-core/src/voice/v2_tests.rs
+@@ -37,6 +37,7 @@
+         window_epoch: 0,
+         control_only: false,
+         wake_sliced: false,
++        early_wake_ack: false,
+         ticket: crate::mic::CaptureProvenance::legacy(0),
+         enqueued_at: std::time::Instant::now(),
+     }
+@@ -707,6 +708,7 @@
+         window_epoch: 0,
+         control_only: false,
+         wake_sliced: false,
++        early_wake_ack: false,
+         enqueued_at: std::time::Instant::now(),
+     };
+ 
+@@ -767,6 +769,7 @@
+         window_epoch: 0,
+         control_only: false,
+         wake_sliced: false,
++        early_wake_ack: false,
+         enqueued_at: std::time::Instant::now(),
+     };
+ 
