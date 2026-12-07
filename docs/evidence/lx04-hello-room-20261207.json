@@ -1,0 +1,295 @@
+{
+  "test": "Living-room LX04, single continuous PCM stream of quiet TTS fixtures, no microphone or speaker in the test",
+  "model": "WeNetSpeech 3.3M epoch 12 INT8",
+  "phrase": "你好小智",
+  "parameters": {
+    "max_gap_ms": 560,
+    "max_duration_ms": 1400,
+    "trailing_blanks": 1,
+    "threshold": 0.07,
+    "score": 4
+  },
+  "results": {
+    "raw_hits": 12,
+    "confirmed_hits": 9,
+    "target_trials": 12,
+    "negative_triggers": 0,
+    "negative_trials": 24,
+    "estimated_median_clip_cursor_after_word_end_ms": 338
+  },
+  "initial_isolated_sample": {
+    "max_gap_ms": 380,
+    "observed_gap_ms": 520,
+    "decision": "suspect"
+  },
+  "deployment": {
+    "release": "field-hello-wenet-8c88a933",
+    "prior": "field-volc-stream-0f71c870",
+    "gateway_core_connected": true,
+    "keyword_reload_active": true,
+    "fast_local_cue_enabled": true,
+    "ready_cached_wake_phrases": 5,
+    "follow_window_ms": 9000,
+    "oem_services_processes_preserved": true,
+    "boot_autostart": false
+  },
+  "pending": [
+    "quiet human live wake 12/12 and near phrase nontriggers",
+    "word end to acoustic cue no more than 2 seconds",
+    "one wake then first question and two consecutive follow-ups"
+  ],
+  "trials": [
+    {
+      "clip": "room_near_3",
+      "target": false,
+      "decision": null,
+      "duration_ms": null,
+      "max_gap_ms": null
+    },
+    {
+      "clip": "willow_near_2",
+      "target": false,
+      "decision": null,
+      "duration_ms": null,
+      "max_gap_ms": null
+    },
+    {
+      "clip": "room_word1_7",
+      "target": true,
+      "decision": "suspect",
+      "duration_ms": 1800,
+      "max_gap_ms": 1240
+    },
+    {
+      "clip": "willow_word1_-5",
+      "target": true,
+      "decision": "real",
+      "duration_ms": 1120,
+      "max_gap_ms": 400
+    },
+    {
+      "clip": "willow_near_0",
+      "target": false,
+      "decision": null,
+      "duration_ms": null,
+      "max_gap_ms": null
+    },
+    {
+      "clip": "cub_near_7",
+      "target": false,
+      "decision": null,
+      "duration_ms": null,
+      "max_gap_ms": null
+    },
+    {
+      "clip": "cub_near_3",
+      "target": false,
+      "decision": null,
+      "duration_ms": null,
+      "max_gap_ms": null
+    },
+    {
+      "clip": "willow_word1_-13",
+      "target": true,
+      "decision": "suspect",
+      "duration_ms": 1760,
+      "max_gap_ms": 1080
+    },
+    {
+      "clip": "willow_near_4",
+      "target": false,
+      "decision": null,
+      "duration_ms": null,
+      "max_gap_ms": null
+    },
+    {
+      "clip": "cub_near_5",
+      "target": false,
+      "decision": null,
+      "duration_ms": null,
+      "max_gap_ms": null
+    },
+    {
+      "clip": "room_near_7",
+      "target": false,
+      "decision": null,
+      "duration_ms": null,
+      "max_gap_ms": null
+    },
+    {
+      "clip": "room_near_2",
+      "target": false,
+      "decision": null,
+      "duration_ms": null,
+      "max_gap_ms": null
+    },
+    {
+      "clip": "cub_near_1",
+      "target": false,
+      "decision": null,
+      "duration_ms": null,
+      "max_gap_ms": null
+    },
+    {
+      "clip": "room_near_1",
+      "target": false,
+      "decision": null,
+      "duration_ms": null,
+      "max_gap_ms": null
+    },
+    {
+      "clip": "cub_word1_16",
+      "target": true,
+      "decision": "real",
+      "duration_ms": 920,
+      "max_gap_ms": 280
+    },
+    {
+      "clip": "willow_near_6",
+      "target": false,
+      "decision": null,
+      "duration_ms": null,
+      "max_gap_ms": null
+    },
+    {
+      "clip": "room_word1_-5",
+      "target": true,
+      "decision": "real",
+      "duration_ms": 680,
+      "max_gap_ms": 240
+    },
+    {
+      "clip": "willow_near_7",
+      "target": false,
+      "decision": null,
+      "duration_ms": null,
+      "max_gap_ms": null
+    },
+    {
+      "clip": "cub_near_6",
+      "target": false,
+      "decision": null,
+      "duration_ms": null,
+      "max_gap_ms": null
+    },
+    {
+      "clip": "willow_near_1",
+      "target": false,
+      "decision": null,
+      "duration_ms": null,
+      "max_gap_ms": null
+    },
+    {
+      "clip": "cub_word1_-5",
+      "target": true,
+      "decision": "real",
+      "duration_ms": 1320,
+      "max_gap_ms": 400
+    },
+    {
+      "clip": "cub_word1_-13",
+      "target": true,
+      "decision": "suspect",
+      "duration_ms": 2600,
+      "max_gap_ms": 1520
+    },
+    {
+      "clip": "room_word1_-13",
+      "target": true,
+      "decision": "real",
+      "duration_ms": 920,
+      "max_gap_ms": 280
+    },
+    {
+      "clip": "room_word1_16",
+      "target": true,
+      "decision": "real",
+      "duration_ms": 640,
+      "max_gap_ms": 120
+    },
+    {
+      "clip": "willow_near_5",
+      "target": false,
+      "decision": null,
+      "duration_ms": null,
+      "max_gap_ms": null
+    },
+    {
+      "clip": "willow_word1_7",
+      "target": true,
+      "decision": "real",
+      "duration_ms": 640,
+      "max_gap_ms": 160
+    },
+    {
+      "clip": "cub_near_4",
+      "target": false,
+      "decision": null,
+      "duration_ms": null,
+      "max_gap_ms": null
+    },
+    {
+      "clip": "room_near_4",
+      "target": false,
+      "decision": null,
+      "duration_ms": null,
+      "max_gap_ms": null
+    },
+    {
+      "clip": "room_near_5",
+      "target": false,
+      "decision": null,
+      "duration_ms": null,
+      "max_gap_ms": null
+    },
+    {
+      "clip": "willow_near_3",
+      "target": false,
+      "decision": null,
+      "duration_ms": null,
+      "max_gap_ms": null
+    },
+    {
+      "clip": "room_near_0",
+      "target": false,
+      "decision": null,
+      "duration_ms": null,
+      "max_gap_ms": null
+    },
+    {
+      "clip": "willow_word1_16",
+      "target": true,
+      "decision": "real",
+      "duration_ms": 600,
+      "max_gap_ms": 200
+    },
+    {
+      "clip": "cub_near_0",
+      "target": false,
+      "decision": null,
+      "duration_ms": null,
+      "max_gap_ms": null
+    },
+    {
+      "clip": "room_near_6",
+      "target": false,
+      "decision": null,
+      "duration_ms": null,
+      "max_gap_ms": null
+    },
+    {
+      "clip": "cub_word1_7",
+      "target": true,
+      "decision": "real",
+      "duration_ms": 1400,
+      "max_gap_ms": 360
+    },
+    {
+      "clip": "cub_near_2",
+      "target": false,
+      "decision": null,
+      "duration_ms": null,
+      "max_gap_ms": null
+    }
+  ]
+}
