@@ -132,8 +132,15 @@
 #include <sys/time.h>
 
 #include "local_verify_cnn22.h"
+#include "gate25.h"
 /* R24b prep: cross24 rescue route 7 (verify11.c) and [lat] stage latency logs.
- * The forwarded JSON line and its shared lag_ms field are never modified. */
+ * The forwarded JSON line and its shared lag_ms field are never modified.
+ * R25: dual-anchor review helpers (gate25.h) and verifier stage timings. */
+
+/* R25 verifier telemetry, written by verify11.c on every review. */
+extern double verify_stage_ms[6]; /* fbank, ort run, cnn head, aux, complete, total */
+extern int verify_cnn_skipped;
+extern const char *verify11_reason;
 
 /* ---- config (env-overridable) ---- */
 static const char *g_onnx_path =
@@ -218,6 +225,47 @@ static double pcm_rms(const uint8_t *pcm, size_t len) {
         sum += v * v;
     }
     return sqrt(sum / (double)n);
+}
+
+/* R25: extract one verification segment ending at fed_samples (+ up to 160 ms
+ * of already-buffered context) and apply the common linear gain for weak
+ * candidates. Returns the number of bytes in seg (always seg_bytes after the
+ * zero-pad prefix). `out_rms` is the pre-gain raw RMS, matching the existing
+ * primary path's log labels. Used for the second (tail) anchor; the primary
+ * anchor keeps the original inline extraction above.
+ * NOTE: defined before `seg_bytes` exists in main; takes it as a parameter. */
+static size_t gate25_extract_segment(long long fed_samples, int is_run6, int alt_on,
+                                     uint8_t *seg, size_t seg_bytes,
+                                     double *out_rms) {
+    uint64_t end_byte = (uint64_t)fed_samples * BYTES_PER_SAMPLE;
+    uint64_t now_byte;
+    uint64_t start_byte;
+    size_t got;
+    double rms;
+    pthread_mutex_lock(&g_ring_mu);
+    now_byte = g_write_pos;
+    pthread_mutex_unlock(&g_ring_mu);
+    if (!(alt_on && is_run6) && now_byte > end_byte) {
+        uint64_t extra = now_byte - end_byte;
+        end_byte += extra < 5120 ? extra : 5120;
+    }
+    start_byte = (end_byte > seg_bytes) ? (end_byte - seg_bytes) : 0;
+    got = ring_extract(start_byte, end_byte, seg);
+    if (got < seg_bytes) {
+        memmove(seg + (seg_bytes - got), seg, got);
+        memset(seg, 0, seg_bytes - got);
+        got = seg_bytes;
+    }
+    rms = pcm_rms(seg, got);
+    if (out_rms) *out_rms = rms;
+    if (rms > 0 && rms < 0.025) {
+        int16_t *x = (int16_t *)seg;
+        int peak = 1;
+        for (size_t j = 0; j < got / 2; j++) if (abs(x[j]) > peak) peak = abs(x[j]);
+        double gain = fmin(10., fmin(0.025 / rms, 28000. / peak));
+        if (gain > 1.) for (size_t j = 0; j < got / 2; j++) x[j] = (int16_t)(x[j] * gain);
+    }
+    return got;
 }
 
 static int ring_append_and_forward(const uint8_t *buf, size_t n) {
@@ -413,6 +461,11 @@ static void lat_note_review(long long fed,int repeat){
     if(g_lat_recent_n<LAT_RECENT)g_lat_recent_n++;
 }
 
+/* ---- R25 env knobs (parsed in main before threads start) ---- */
+static int g_wake13_weak = 1;    /* WAKE13_WEAK: weak/spike wake13 ticket */
+static int g_dual_anchor = 1;    /* DUAL_ANCHOR: tail-anchor second review */
+static int g_verify_threads = 2; /* VERIFIER_THREADS: ORT intra-op threads */
+
 /* ---- audio pump thread: stdin -> both hm-kws stdin + ring buffer ---- */
 #include "watch13.inc"
 static void *audio_pump(void *arg) {
@@ -509,6 +562,14 @@ int main(int argc, char **argv) {
     if ((e = getenv("RUN6_ONDEMAND")) && *e && strcmp(e, "0") == 0) g_run6_ondemand = 0;
     if ((e = getenv("RUN6_ON_RMS")) && *e) g_run6_on_rms = atof(e);
     if ((e = getenv("RUN6_OFF_RMS")) && *e) g_run6_off_rms = atof(e);
+    if ((e = getenv("WAKE13_WEAK")) && *e) g_wake13_weak = atoi(e) != 0;
+    if ((e = getenv("DUAL_ANCHOR")) && *e) g_dual_anchor = atoi(e) != 0;
+    if ((e = getenv("VERIFIER_THREADS")) && *e) {
+        int t = atoi(e);
+        if (t > 0 && t <= 4) g_verify_threads = t;
+    }
+    log_msg("[R25] wake13_weak=%d dual_anchor=%d verify_threads=%d\n",
+            g_wake13_weak, g_dual_anchor, g_verify_threads);
     if (g_run6_on_rms <= g_run6_off_rms) { g_run6_on_rms = 0.005; g_run6_off_rms = 0.002; }
     if (g_seg_ms <= 0) g_seg_ms = 2500;
     if (g_run6_ondemand) {
@@ -518,7 +579,7 @@ int main(int argc, char **argv) {
 
     signal(SIGPIPE, SIG_IGN);
 
-    if (g_verifier_off || local_verify_cnn22_init(g_onnx_path, 2) != 0) return 2; /* Check run6 model dir exists (encoder file as a probe). */
+    if (g_verifier_off || local_verify_cnn22_init(g_onnx_path, g_verify_threads) != 0) return 2; /* Check run6 model dir exists (encoder file as a probe). */
     int run6_ok = 0;
     if (!g_run6_off) {
         char probe[1024];
@@ -778,34 +839,75 @@ int main(int argc, char **argv) {
                          * completeness cutoff from 0.30 to 0.85 (verify11.c). */
                         dispersed21=!is_run6 && timing21(line,"\"max_gap_ms\"")>=500;
                         int extra=alt && is_run6;
-                        int consensus=extra && strstr(line,"\"consensus\":1")!=NULL
-                            && got>=12800 && pcm_rms(seg,12800)>=.20*pcm_rms(seg,got);
-                        int overlap=extra && got>=12800 && rms>=.006 && pcm_rms(seg,12800)>=.20*pcm_rms(seg,got);
-                        int base_route=kws_route_for(extra,consensus,overlap,
-                            extra && strstr(line,"\"wake19\"")!=NULL,
-                            extra && strstr(line,"\"strong19\":1")!=NULL);
                         int cross24=kws_cross24(line);
-                        wake13_review=kws_route_r24b(base_route,cross24);
-                        int route_used=wake13_review;
+                        /* R25 dual anchor: watch13 weak-only candidates carry
+                         * "alt_fed_samples" (tail anchor). Review the primary
+                         * anchor exactly as before; only if it rejects and the
+                         * tail anchor is plausible (later, <= 800 ms) review
+                         * the second anchor. A tail-anchor ACCEPT rewrites the
+                         * forwarded line's fed_samples/fed_ms to that anchor. */
+                        long long alt_fed=extra ? kws_alt_fed(line) : -1;
+                        int dual_ok=g_dual_anchor && extra &&
+                            kws_dual_span_ok(ev.fed_samples,alt_fed);
                         int lat_repeat=lat_same_utterance(ev.fed_samples);
                         uint64_t t_rev0=lat_mono_ms(),w_rev0=lat_wall_ms();
-                        uint64_t anchor=(uint64_t)ev.fed_samples;
-                        pthread_mutex_lock(&g_ring_mu);
-                        uint64_t pos_rev=g_write_pos/BYTES_PER_SAMPLE;
-                        pthread_mutex_unlock(&g_ring_mu);
-                        unsigned anchor_age_rev=(unsigned)((pos_rev>anchor?pos_rev-anchor:0)/16);
-                        if(extra)log_msg("[r19] route=%d rms=%.5f cross24=%d\n",wake13_review,rms,cross24);
-                        double score = verifier_score(seg, got);
+                        uint64_t pos_rev=0;
+                        int route_used=0,dual_passes=0,accepted=0,final_err=0,patched=0;
+                        long long final_fed=ev.fed_samples;
+                        double score=-1.0;
+                        for(int pass=0; pass<2; pass++){
+                            if(pass==1){
+                                if(!dual_ok || accepted || final_err) break;
+                                double rms2=0;
+                                got=gate25_extract_segment(alt_fed,is_run6,alt,seg,seg_bytes,&rms2);
+                                if(got<32000) break;
+                                if(rms2 < g_rms_floor){ dual_ok=0; break; }
+                                rms=rms2; is_tv=(rms>=g_rms_threshold);
+                                dual_passes=1;
+                                log_msg("[R25] dual-anchor pass=1 fed=%lld (primary=%lld) rms=%.4f %s\n",
+                                    alt_fed,ev.fed_samples,rms,is_tv?"TV":"quiet");
+                            }
+                            int consensus=extra && strstr(line,"\"consensus\":1")!=NULL
+                                && got>=12800 && pcm_rms(seg,12800)>=.20*pcm_rms(seg,got);
+                            int overlap=extra && got>=12800 && rms>=.006 && pcm_rms(seg,12800)>=.20*pcm_rms(seg,got);
+                            int base_route=kws_route_for(extra,consensus,overlap,
+                                extra && strstr(line,"\"wake19\"")!=NULL,
+                                extra && strstr(line,"\"strong19\":1")!=NULL);
+                            route_used=kws_route_r24b(base_route,cross24);
+                            wake13_review=route_used;
+                            if(extra)log_msg("[r19] route=%d rms=%.5f cross24=%d%s\n",
+                                route_used,rms,cross24,pass?" dual":"");
+                            final_fed=(pass==0)?(long long)ev.fed_samples:alt_fed;
+                            pthread_mutex_lock(&g_ring_mu);
+                            pos_rev=g_write_pos/BYTES_PER_SAMPLE;
+                            pthread_mutex_unlock(&g_ring_mu);
+                            score=verifier_score(seg,got);
+                            wake13_review=0;dispersed21=0;
+                            if(score<0.0){ final_err=1; break; }
+                            if(score>=thr){ accepted=1; break; }
+                        }
                         uint64_t t_rev1=lat_mono_ms(),w_rev1=lat_wall_ms();
                         wake13_review=0;dispersed21=0;
-                        if (score < 0.0) {
+                        const char *srcname = is_run6 ? (alt ? "wake13" : "run6") : "live";
+                        if(final_err){
                             log_msg("[kws-gate-tm-local22] %s fed=%lld rms=%.4f %s score=? REJECT\n",
-                                is_run6 ? (alt ? "wake13" : "run6") : "live", ev.fed_samples, rms, is_tv ? "TV" : "quiet");
-                            forward = 0; } else if (score >= thr) {
-                            log_msg("[kws-gate-tm-local22] %s fed=%lld rms=%.4f %s score=%.4f ACCEPT (>=%.2f)\n",
-                                is_run6 ? (alt ? "wake13" : "run6") : "live", ev.fed_samples, rms, is_tv ? "TV" : "quiet", score, thr);
+                                srcname, final_fed, rms, is_tv ? "TV" : "quiet");
+                            forward = 0;
+                        } else if(accepted){
+                            if(final_fed != ev.fed_samples){
+                                if(kws_patch_anchor(pbuf,plen,sizeof(buf_live),start,&nl,final_fed)==0){
+                                    patched=1;
+                                } else {
+                                    log_msg("[R25] anchor rewrite failed; keep primary fed=%lld\n",
+                                        ev.fed_samples);
+                                    final_fed=ev.fed_samples;
+                                }
+                            }
+                            log_msg("[kws-gate-tm-local22] %s fed=%lld rms=%.4f %s score=%.4f ACCEPT (>=%.2f)%s\n",
+                                srcname, final_fed, rms, is_tv ? "TV" : "quiet", score, thr, dual_passes?" dual":"");
                             forward = 1;
-                            g_last_forward_fed = ev.fed_samples;
+                            g_last_forward_fed = final_fed;
+                            ev.fed_samples = final_fed;
                             /* Suspect-tier fix (2026-12-13 21:56): run6
                              * suspect candidates that pass CNN >=0.80 were
                              * forwarded with tier=suspect, and Core's Tier-3
@@ -817,8 +919,9 @@ int main(int argc, char **argv) {
                             char *sus = strstr(start, "\"suspect\"");
                             if (sus) memcpy(sus, "\"real\"   ", 9);
                         } else {
-                            log_msg("[kws-gate-tm-local22] %s fed=%lld rms=%.4f %s score=%.4f REJECT (<%.2f)\n",
-                                is_run6 ? (alt ? "wake13" : "run6") : "live", ev.fed_samples, rms, is_tv ? "TV" : "quiet", score, thr);
+                            log_msg("[kws-gate-tm-local22] %s fed=%lld rms=%.4f %s score=%.4f REJECT (<%.2f)%s reason=%s\n",
+                                srcname, final_fed, rms, is_tv ? "TV" : "quiet", score, thr, dual_passes?" dual":"",
+                                (verify11_reason && verify11_reason[0]) ? verify11_reason : "-");
                             forward = 0;
                         }
                         {
@@ -826,24 +929,34 @@ int main(int argc, char **argv) {
                             pthread_mutex_lock(&g_ring_mu);
                             uint64_t pos_dec=g_write_pos/BYTES_PER_SAMPLE;
                             pthread_mutex_unlock(&g_ring_mu);
-                            unsigned anchor_age_dec=(unsigned)((pos_dec>anchor?pos_dec-anchor:0)/16);
-                            const char *dec_tag = score < 0.0 ? "score_error" : (forward ? "accept" : "reject");
+                            uint64_t used=(uint64_t)final_fed;
+                            unsigned anchor_age_rev=(unsigned)((pos_rev>used?pos_rev-used:0)/16);
+                            unsigned anchor_age_dec=(unsigned)((pos_dec>used?pos_dec-used:0)/16);
+                            const char *dec_tag = final_err ? "score_error" : (forward ? "accept" : "reject");
                             if(forward)g_lat_accept++;
                             lat_note_review(ev.fed_samples,lat_repeat);
+                            (void)patched;
                             log_msg("[lat] {\"stage\":\"kws_gate\",\"src\":\"%s\",\"route\":%d,\"cross24\":%d,"
                                 "\"fed_ms\":%lld,\"anchor_age_review_ms\":%u,\"anchor_age_decision_ms\":%u,"
                                 "\"review_ms\":%llu,\"decide_ms\":%llu,"
                                 "\"review_start_wall_ms\":%llu,\"review_end_wall_ms\":%llu,"
                                 "\"decision_wall_ms\":%llu,\"kw_end_wall_est_ms\":%llu,"
-                                "\"score\":%.6g,\"decision\":\"%s\",\"repeat\":%d}\n",
-                                is_run6 ? (alt ? "wake13" : "run6") : "live",
-                                route_used,cross24,(long long)(anchor/16),
+                                "\"score\":%.6g,\"decision\":\"%s\",\"repeat\":%d,\"dual\":%d,"
+                                "\"reason\":\"%s\",\"cnn_skipped\":%d,"
+                                "\"r_fbank_ms\":%.1f,\"r_ort_ms\":%.1f,\"r_cnn_ms\":%.1f,"
+                                "\"r_aux_ms\":%.1f,\"r_complete_ms\":%.1f}\n",
+                                srcname,
+                                route_used,cross24,(long long)(used/16),
                                 anchor_age_rev,anchor_age_dec,
                                 (unsigned long long)(t_rev1-t_rev0),(unsigned long long)(t_dec-t_rev1),
                                 (unsigned long long)w_rev0,(unsigned long long)w_rev1,
                                 (unsigned long long)w_dec,
                                 (unsigned long long)(w_dec>=anchor_age_dec?w_dec-anchor_age_dec:0),
-                                score,dec_tag,lat_repeat);
+                                score,dec_tag,lat_repeat,dual_passes,
+                                (verify11_reason && verify11_reason[0]) ? verify11_reason : "-",
+                                verify_cnn_skipped,
+                                verify_stage_ms[0],verify_stage_ms[1],verify_stage_ms[2],
+                                verify_stage_ms[3],verify_stage_ms[4]);
                         }
                     } else {
                         forward = 0;

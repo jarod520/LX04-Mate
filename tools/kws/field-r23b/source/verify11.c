@@ -30,6 +30,7 @@
 #include "fbank.h"
 #include "cnn22_weights.h"
 #include "local_verify_cnn22.h"
+#include "route25.h"
 
 /* ---- ORT handles ---- */
 static void *g_cnn_ort_handle = NULL;
@@ -41,6 +42,13 @@ static OrtSession *g_cnn_session = NULL;
 static OrtMemoryInfo *g_cnn_mem_info = NULL;
 int wake13_review=0;
 int dispersed21=0;
+/* R25 verifier stage timings (ms) + last decision reason, read by gate5.c.
+ * Index: 0 fbank, 1 ORT Run, 2 CNN head, 3 temporal10/aux, 4 complete12,
+ * 5 whole local_verify_cnn22_score call. */
+double verify_stage_ms[6];
+int verify_cnn_skipped=0;
+const char *verify11_reason="";
+static char g_verify_reason[96];
 static int g_cnn_threads = 3;
 
 static double cnn_now_ms(void) {
@@ -265,6 +273,11 @@ float local_verify_cnn22_score(const int16_t *pcm, int n_samples,
         return -1.0f;
     }
     double t0 = cnn_now_ms();
+    int i;
+    for(i=0;i<6;i++) verify_stage_ms[i]=0.0;
+    verify_cnn_skipped=0;
+    g_verify_reason[0]='\0';
+    verify11_reason=g_verify_reason;
 
     /* 1. fbank: (n_frames, 80) float32 */
     int n_frames = fbank_num_frames(n_samples);
@@ -272,11 +285,13 @@ float local_verify_cnn22_score(const int16_t *pcm, int n_samples,
     float *fbank = (float *)malloc(sizeof(float) * (size_t)n_frames * 80);
     if (!fbank) return -1.0f;
     int got_frames = 0;
+    double t_fb0 = cnn_now_ms();
     if (fbank_extract(pcm, n_samples, fbank, &got_frames) != 0 ||
         got_frames <= 0) {
         free(fbank);
         return -1.0f;
     }
+    verify_stage_ms[0] = cnn_now_ms() - t_fb0;
     n_frames = got_frames;
     if (out_frames) *out_frames = n_frames;
 
@@ -309,11 +324,13 @@ float local_verify_cnn22_score(const int16_t *pcm, int n_samples,
     const OrtValue *inputs[2] = {x_val, lens_val};
     const char *output_names[2] = {"encoder_out", "encoder_out_lens"};
     OrtValue *outputs[2] = {NULL, NULL};
+    double t_ort0 = cnn_now_ms();
     if (cnn_ort_check(g_cnn_ort->Run(g_cnn_session, NULL, input_names, inputs, 2,
                                      output_names, 2, outputs),
                       "Run") != 0) {
         goto done;
     }
+    verify_stage_ms[1] = cnn_now_ms() - t_ort0;
     out_val = outputs[0];
     out_lens_val = outputs[1];
     if (!out_val || !out_lens_val) goto done;
@@ -334,44 +351,118 @@ float local_verify_cnn22_score(const int16_t *pcm, int n_samples,
     int64_t t_enc = enc_lens[0];
     if (t_enc <= 0) goto done;
 
-    /* 4. CNN head on the full sequence. */
-    prob = cnn_head_score(enc, t_enc);
+    /* 4. R25: route-aware temporal heads + CNN head (route25.h).
+     * The decision formulas are unchanged from R24b; the CNN head and the
+     * completeness model are only run when the active route still needs
+     * them (lazy evaluation, pure latency saving; verify_cnn_skipped logs it).
+     * See docs/R25-dual-anchor-and-latency.md and test_gate.py. */
     extern float temporal10(const float*,int);
     extern int allow10(float,float);
-    float aux=temporal10(enc,(int)t_enc);
-    fprintf(stderr,"[C11] cnn=%.9g aux=%.9g\n",prob,aux);
     extern float complete12(const float*,int);
-    if(prob<0 || aux<0) prob=-1.0f;
-    else if(wake13_review==4 || wake13_review==5) {
-        float complete=complete12(enc,(int)t_enc);
-        fprintf(stderr,"[C19] complete=%.6f aux=%.6f\n",complete,aux);
-        prob=complete<0 ? -1 : (float)(aux>=.90f && complete>=.50f &&
-            (wake13_review==4 || prob>=1e-6f));
-    }
-    else if(wake13_review==3 || wake13_review==7) {
+    int r = wake13_review;
+    float cnn = 0.0f;
+    float complete = -1.0f;
+    double t_aux0 = cnn_now_ms();
+    float aux = temporal10(enc, (int)t_enc);
+    verify_stage_ms[3] = cnn_now_ms() - t_aux0;
+    if (aux < 0.0f) {
+        fprintf(stderr, "[C11] cnn=skip aux=%.9g route=%d\n", aux, r);
+        prob = -1.0f;
+        snprintf(g_verify_reason, sizeof g_verify_reason, "aux_neg");
+    } else if (r == 4 || r == 5) {
+        double tc0 = cnn_now_ms();
+        complete = complete12(enc, (int)t_enc);
+        verify_stage_ms[4] = cnn_now_ms() - tc0;
+        fprintf(stderr, "[C19] complete=%.6f aux=%.6f\n", complete, aux);
+        if (r == 5 && complete >= 0.0f && aux >= 0.90f && complete >= 0.50f) {
+            double tc = cnn_now_ms();
+            cnn = cnn_head_score(enc, t_enc);
+            verify_stage_ms[2] = cnn_now_ms() - tc;
+            fprintf(stderr, "[C11] cnn=%.9g aux=%.9g\n", cnn, aux);
+        } else {
+            verify_cnn_skipped = 1;
+            fprintf(stderr, "[C11] cnn=skip aux=%.9g route=%d\n", aux, r);
+        }
+        prob = (cnn < 0.0f) ? -1.0f : route25_route45(r, cnn, aux, complete);
+        route25_route45_reason(r, cnn, aux, complete,
+                               g_verify_reason, sizeof g_verify_reason);
+    } else if (r == 3 || r == 7) {
         /* Background is not permission to bypass phrase verification.
          * R24b: route 7 (background + cross24) adds a rescue path that
          * accepts aux >= 0.90 AND completeness >= 0.90; the R23b route-3
          * conditions stay in force so the promotion is additive. */
-        float complete=complete12(enc,(int)t_enc);
-        fprintf(stderr,"[C23] background complete=%.8g%s\n",complete,wake13_review==7?" r24b":"");
-        prob=complete<0 ? -1 : (float)((aux>=.98f && complete>=.30f) ||
-            (aux>=.85f && prob>=.0001f && complete>=.50f) ||
-            (wake13_review==7 && aux>=.90f && complete>=.90f));
+        double tc0 = cnn_now_ms();
+        complete = complete12(enc, (int)t_enc);
+        verify_stage_ms[4] = cnn_now_ms() - tc0;
+        fprintf(stderr, "[C23] background complete=%.8g%s\n", complete,
+                r == 7 ? " r24b" : "");
+        int c1 = (complete >= 0.0f && aux >= .98f && complete >= .30f);
+        int c3 = (complete >= 0.0f && r == 7 && aux >= .90f && complete >= .90f);
+        if (complete >= 0.0f && c1) {
+            /* clause 1 already passes: cnn cannot change the result */
+            verify_cnn_skipped = 1;
+            fprintf(stderr, "[C11] cnn=skip aux=%.9g route=%d\n", aux, r);
+        } else if (complete >= 0.0f && c3) {
+            verify_cnn_skipped = 1;
+            fprintf(stderr, "[C11] cnn=skip aux=%.9g route=%d\n", aux, r);
+        } else if (complete >= 0.0f) {
+            double tc = cnn_now_ms();
+            cnn = cnn_head_score(enc, t_enc);
+            verify_stage_ms[2] = cnn_now_ms() - tc;
+            fprintf(stderr, "[C11] cnn=%.9g aux=%.9g\n", cnn, aux);
+        } else {
+            verify_cnn_skipped = 1;
+            fprintf(stderr, "[C11] cnn=skip aux=%.9g route=%d\n", aux, r);
+        }
+        prob = (cnn < 0.0f) ? -1.0f : route25_route3(cnn, aux, complete, r == 7);
+        route25_route3_reason(cnn, aux, complete, r == 7,
+                              g_verify_reason, sizeof g_verify_reason);
+        fprintf(stderr, "[C25] route3 r7=%d prob=%.9g reason=%s\n",
+                r == 7, prob, g_verify_reason);
+    } else if (r == 2) {
+        /* Consensus route: completeness is still computed for its -1 error
+         * sentinel, but the decision is accept for complete >= 0 (known
+         * observation pinned by test_gate.py r24b.34). cnn is unused. */
+        double tc0 = cnn_now_ms();
+        complete = complete12(enc, (int)t_enc);
+        verify_stage_ms[4] = cnn_now_ms() - tc0;
+        fprintf(stderr, "[C12] complete=%.8g cutoff=route2\n", complete);
+        verify_cnn_skipped = 1;
+        fprintf(stderr, "[C11] cnn=skip aux=%.9g route=%d\n", aux, r);
+        prob = (complete < 0.0f) ? -1.0f : 1.0f;
+        snprintf(g_verify_reason, sizeof g_verify_reason, "%s",
+                 complete < 0.0f ? "complete_neg" : "route2_consensus");
+    } else {
+        double tc = cnn_now_ms();
+        cnn = cnn_head_score(enc, t_enc);
+        verify_stage_ms[2] = cnn_now_ms() - tc;
+        fprintf(stderr, "[C11] cnn=%.9g aux=%.9g\n", cnn, aux);
+        if (cnn < 0.0f) {
+            prob = -1.0f;
+            snprintf(g_verify_reason, sizeof g_verify_reason, "cnn_neg");
+        } else if (r != 2 && ((cnn < .0001f && aux < (r ? .85f : .98f)) || (r && aux < .50f))) {
+            fprintf(stderr, "[C23] weak agreement reject\n");
+            prob = 0.0f;
+            snprintf(g_verify_reason, sizeof g_verify_reason, "weak_agree");
+        } else if (!allow10(cnn, aux) && !(cnn >= 1e-8f && aux >= 0.995f) &&
+                   !(r && aux > .9f) && r != 2) {
+            prob = 0.0f;
+            snprintf(g_verify_reason, sizeof g_verify_reason, "allow10");
+        } else {
+            double tc0 = cnn_now_ms();
+            complete = complete12(enc, (int)t_enc);
+            verify_stage_ms[4] = cnn_now_ms() - tc0;
+            /* R24b: a long word gap (dispersed21 = max_gap_ms >= 500) raises
+             * the main-path completeness cutoff from 0.30 to 0.85. */
+            float cutoff = allow10(cnn, aux) ? (dispersed21 ? 0.85f : 0.05f) : 0.50f;
+            fprintf(stderr, "[C12] complete=%.8g cutoff=%.2f\n", complete, cutoff);
+            prob = complete < 0 ? -1.0f : (float)(complete >= cutoff || r == 2);
+            snprintf(g_verify_reason, sizeof g_verify_reason, "%s",
+                     complete < 0 ? "complete_neg" :
+                     (complete >= cutoff ? "accept" : "complete_cutoff"));
+        }
     }
-    else if(wake13_review!=2 && ((prob<.0001f && aux<(wake13_review?.85f:.98f)) || (wake13_review && aux<.50f))){
-        fprintf(stderr,"[C23] weak agreement reject\n");
-        prob=0;
-    }
-    else if(!allow10(prob,aux) && !(prob>=1e-8f && aux>=0.995f) && !(wake13_review && aux>.9f) && wake13_review!=2) prob=0;
-    else {
-        float complete=complete12(enc,(int)t_enc);
-        /* R24b: a long word gap (dispersed21 = max_gap_ms >= 500) raises the
-         * main-path completeness cutoff from 0.30 to 0.85. */
-        float cutoff=allow10(prob,aux)?(dispersed21 ? 0.85f : 0.05f):0.50f;
-        fprintf(stderr,"[C12] complete=%.8g cutoff=%.2f\n",complete,cutoff);
-        prob=complete<0 ? -1.0f : (float)(complete>=cutoff || wake13_review==2);
-    }
+    verify_stage_ms[5] = cnn_now_ms() - t0;
 
 done:
     if (out_val) g_cnn_ort->ReleaseValue(out_val);

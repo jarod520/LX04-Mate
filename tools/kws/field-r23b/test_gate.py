@@ -14,10 +14,11 @@ import subprocess, tempfile, sys
 base = Path(__file__).resolve().parent / 'source'
 
 verify = (base / 'verify11.c').read_text()
-decision = verify[
-    verify.index('    if(prob<0 || aux<0)'):
-    verify.index('\ndone:', verify.index('    if(prob<0 || aux<0)'))
-]
+# R25: the shipped decision formulas live in route25.h; the wake13 dual-anchor
+# state machine and the gate's dual-anchor helpers are pure headers too.
+route25 = (base / 'route25.h').read_text()
+anchor25 = (base / 'anchor25.h').read_text()
+gate25 = (base / 'gate25.h').read_text()
 allow = (base / 'temporal11.c').read_text().split('int allow10(', 1)[1]
 
 gate = (base / 'gate5.c').read_text()
@@ -36,22 +37,33 @@ harness = r"""
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
+#include <stddef.h>
 #include <time.h>
 #include <sys/time.h>
 
-static float v;
-static float complete12(void* a,int b){return v;}
+""" + route25 + r"""
+""" + anchor25 + r"""
+""" + gate25 + r"""
+
 int allow10(""" + allow + r"""
 """ + timing + r"""
 
 #define SAMPLE_RATE 16000
 """ + latency + r"""
 
+/* Mirrors the shipped verify11.c branch dispatch (route25.h formulas). */
 static float gate(int wake13_review,float prob,float aux,float completeness,int dispersed21){
-    v=completeness;
-    void *enc=NULL;int t_enc=42;
-""" + decision + r"""
-    return prob;
+    if(prob<0 || aux<0) return -1.0f;
+    if(wake13_review==4 || wake13_review==5)
+        return route25_route45(wake13_review,prob,aux,completeness);
+    if(wake13_review==3 || wake13_review==7)
+        return route25_route3(prob,aux,completeness,wake13_review==7);
+    if(wake13_review!=2 && ((prob<.0001f && aux<(wake13_review?.85f:.98f)) || (wake13_review && aux<.50f)))
+        return 0.0f;
+    if(!allow10(prob,aux) && !(prob>=1e-8f && aux>=0.995f) && !(wake13_review && aux>.9f) && wake13_review!=2)
+        return 0.0f;
+    float cutoff=allow10(prob,aux)?(dispersed21?0.85f:0.05f):0.50f;
+    return completeness<0 ? -1.0f : (float)(completeness>=cutoff || wake13_review==2);
 }
 
 static int checks=0, failed=0;
@@ -233,6 +245,188 @@ int main(void){
     expect_eq("muse.mixed97.complete_zero_main", gate(0,1e-3f,.5079f,0.0f,0),0);
     expect_eq("muse.mixed97.complete_zero_route1", gate(1,1e-3f,.5079f,0.0f,0),0);
     expect_eq("muse.mixed97.route3_aux_below_085", gate(3,1e-3f,.5079f,0.0f,0),0);
+
+    /* ---- 11. R25 dual anchor / strong-anchor retention (anchor25.h) ---- */
+    {
+        Anchor25 st; int alt=0, e;
+        /* Baseline strong ticket: votes=3, best=8 at off=2 (age 2 hops). */
+        anchor25_reset(&st);
+        e=anchor25_step(&st,100000,3,0,8.f,2,3,4.f,0,-1000.f,0,0,1,&alt);
+        expect_eq("a25.strong.no_emit",e,0);
+        expect_eq("a25.strong.waiting4",st.waiting,4);
+        expect_eq("a25.strong.anchor",(long)st.anchor,100000-2*1280);
+        expect_eq("a25.strong.weak_only",st.weak_only,0);
+        expect_eq("a25.strong.has_strong",st.has_strong,1);
+        expect_eq("a25.strong.not_dual",st.alt_anchor==st.anchor,1);
+        for(int i=0;i<3;i++)
+            e=anchor25_step(&st,100000+(i+1)*1280,0,0,0.f,0,0,0.f,0,-1000.f,0,0,1,&alt);
+        expect_eq("a25.strong.waiting1",st.waiting,1);
+        e=anchor25_step(&st,100000+4*1280,0,0,0.f,0,0,0.f,0,-1000.f,0,0,1,&alt);
+        expect_eq("a25.strong.emit_4hops",e,1);
+        expect_eq("a25.strong.no_alt",alt,0);
+
+        /* Weak-only spike: peak>=8 + companion>5, no strong ticket follows.
+         * Tail anchor = last hop with v_now>5 inside the look-ahead. */
+        anchor25_reset(&st); alt=0;
+        e=anchor25_step(&st,200000,1,0,8.5f,0,2,8.5f,0,-1000.f,0,0,1,&alt);
+        expect_eq("a25.weak.trigger",e==0 && st.waiting==4 && st.weak_only==1,1);
+        expect_eq("a25.weak.anchor_spike",(long)st.anchor,200000);
+        anchor25_step(&st,201280,1,0,7.0f,0,2,6.0f,0,-1000.f,0,0,1,&alt);
+        expect_eq("a25.weak.tail_updated",(long)st.alt_anchor,201280);
+        anchor25_step(&st,202560,0,0,0.f,0,0,0.f,0,-1000.f,0,0,1,&alt);
+        anchor25_step(&st,203840,0,0,0.f,0,0,0.f,0,-1000.f,0,0,1,&alt);
+        expect_eq("a25.weak.waiting1",st.waiting,1);
+        e=anchor25_step(&st,205120,0,0,0.f,0,0,0.f,0,-1000.f,0,0,1,&alt);
+        expect_eq("a25.weak.emit",e,1);
+        expect_eq("a25.weak.emit_alt",alt,1);
+        expect_eq("a25.weak.primary_kept",(long)st.anchor,200000);
+        expect_eq("a25.weak.alt_is_tail",(long)st.alt_anchor,201280);
+
+        /* Weak-only spike with no tail hop >5: no dual anchor. */
+        anchor25_reset(&st); alt=0;
+        anchor25_step(&st,210000,1,0,8.2f,0,2,8.2f,0,-1000.f,0,0,1,&alt);
+        for(int i=1;i<=4;i++)
+            e=anchor25_step(&st,210000+i*1280,0,0,0.f,0,0,0.f,0,-1000.f,0,0,1,&alt);
+        expect_eq("a25.weak.no_tail_no_dual",e==1 && alt==0,1);
+        expect_eq("a25.weak.no_tail_alt_eq_anchor",st.alt_anchor==st.anchor,1);
+
+        /* Strong-anchor retention (audit12-91): weak spike at T, strong ticket
+         * at T+2 upgrades to the baseline anchor and restarts the baseline
+         * wait; weak and baseline runs must emit the same anchor on the same
+         * hop with no dual flag. */
+        {
+            Anchor25 sw, sb; int altw=0, altb=0, ew=0, eb=0;
+            anchor25_reset(&sw); anchor25_reset(&sb);
+            anchor25_step(&sw,300000,1,0,8.2f,0,2,8.2f,0,-1000.f,0,0,1,&altw);
+            anchor25_step(&sb,300000,1,0,8.2f,0,2,8.2f,0,-1000.f,0,0,0,&altb);
+            anchor25_step(&sw,301280,1,0,6.f,1,2,6.f,0,-1000.f,0,0,1,&altw);
+            anchor25_step(&sb,301280,1,0,6.f,1,2,6.f,0,-1000.f,0,0,0,&altb);
+            anchor25_step(&sw,302560,3,1,7.5f,1,3,7.f,0,-1000.f,0,0,1,&altw);
+            anchor25_step(&sb,302560,3,1,7.5f,1,3,7.f,0,-1000.f,0,0,0,&altb);
+            expect_eq("a25.retain.weak_cleared",sw.weak_only,0);
+            expect_eq("a25.retain.anchor_matches_baseline",(long)sw.anchor,(long)sb.anchor);
+            expect_eq("a25.retain.wait_matches_baseline",sw.waiting,sb.waiting);
+            expect_eq("a25.retain.strong_anchor_value",(long)sw.anchor,302560-1280);
+            for(int k=1;k<=3;k++){
+                ew=anchor25_step(&sw,302560+k*1280,0,0,0.f,0,0,0.f,0,-1000.f,0,0,1,&altw);
+                eb=anchor25_step(&sb,302560+k*1280,0,0,0.f,0,0,0.f,0,-1000.f,0,0,0,&altb);
+            }
+            expect_eq("a25.retain.both_waiting1",sw.waiting==1 && sb.waiting==1,1);
+            expect_eq("a25.retain.no_early_emit",ew,0);
+            ew=anchor25_step(&sw,302560+4*1280,0,0,0.f,0,0,0.f,0,-1000.f,0,0,1,&altw);
+            eb=anchor25_step(&sb,302560+4*1280,0,0,0.f,0,0,0.f,0,-1000.f,0,0,0,&altb);
+            expect_eq("a25.retain.emit_same_hop",ew==1 && eb==1,1);
+            expect_eq("a25.retain.no_dual_after_upgrade",altw,0);
+        }
+
+        /* Spike ticket criteria and WAKE13_WEAK=0 baseline lock. */
+        anchor25_reset(&st);
+        anchor25_step(&st,210000,1,0,8.0f,0,1,8.0f,0,-1000.f,0,0,1,&alt);
+        expect_eq("a25.spike.needs_companion",st.waiting,0);
+        anchor25_reset(&st);
+        anchor25_step(&st,210000,1,0,7.9f,0,2,7.9f,0,-1000.f,0,0,1,&alt);
+        expect_eq("a25.spike.peak_below_8",st.waiting,0);
+        anchor25_reset(&st);
+        anchor25_step(&st,210000,1,0,8.0f,0,2,8.0f,0,-1000.f,0,0,1,&alt);
+        expect_eq("a25.spike.peak8_companion_true",st.waiting!=0 && st.weak_only==1,1);
+        anchor25_reset(&st);
+        anchor25_step(&st,210000,1,0,8.5f,0,2,8.5f,0,-1000.f,0,0,0,&alt);
+        expect_eq("a25.spike.disabled_when_weak0",st.waiting,0);
+
+        /* Weak trigger during a strong wait is ignored (baseline no-retrigger). */
+        anchor25_reset(&st);
+        anchor25_step(&st,400000,3,0,7.5f,0,3,7.5f,0,-1000.f,0,0,1,&alt);
+        anchor25_step(&st,401280,1,0,8.5f,0,2,8.5f,0,-1000.f,0,0,1,&alt);
+        expect_eq("a25.strong_wait.weak_ignored",
+            st.anchor==400000 && st.waiting==3 && st.weak_only==0 &&
+            st.alt_anchor==st.anchor,1);
+
+        /* cross24 still accumulates during a weak wait window. */
+        anchor25_reset(&st);
+        anchor25_step(&st,500000,1,0,8.5f,0,2,8.5f,0,-1000.f,0,0,1,&alt);
+        anchor25_step(&st,501280,1,0,6.f,1,2,6.f,3,6.2f,1,0,1,&alt);
+        expect_eq("a25.weak.cross24_kept",st.cross24,1);
+
+        /* wake19 baseline ticket and strong wake13 override. */
+        anchor25_reset(&st);
+        anchor25_step(&st,600000,0,0,0.f,0,0,0.f,3,6.5f,1,0,1,&alt);
+        expect_eq("a25.wake19.trigger",
+            st.fast_path==1 && st.waiting==5 && st.anchor==600000,1);
+        anchor25_step(&st,601280,3,0,8.f,0,3,8.f,0,-1000.f,0,0,1,&alt);
+        expect_eq("a25.wake19.strong13_overrides",
+            st.fast_path==0 && st.anchor==601280 && st.waiting==4,1);
+    }
+
+    /* ---- 12. R25 gate25.h helpers: alt parsing, span, JSON rewrite ---- */
+    expect_eq("g25.alt.present", kws_alt_fed("{\"event\":\"keyword\",\"alt_fed_samples\":12345}"), 12345);
+    expect_eq("g25.alt.missing", kws_alt_fed("{\"event\":\"keyword\"}"), -1);
+    expect_eq("g25.alt.negative", kws_alt_fed("{\"alt_fed_samples\":-1}"), -1);
+    expect_eq("g25.alt.quoted", kws_alt_fed("{\"alt_fed_samples\":\"12\"}"), -1);
+    expect_eq("g25.alt.trailing_junk", kws_alt_fed("{\"alt_fed_samples\":12x}"), -1);
+    expect_eq("g25.alt.zero", kws_alt_fed("{\"alt_fed_samples\":0}"), 0);
+    expect_eq("g25.span.ok", kws_dual_span_ok(1000,1000+1280), 1);
+    expect_eq("g25.span.same_reject", kws_dual_span_ok(1000,1000), 0);
+    expect_eq("g25.span.earlier_reject", kws_dual_span_ok(1000,900), 0);
+    expect_eq("g25.span.max_ok", kws_dual_span_ok(1000,1000+KWS_DUAL_MAX_SAMPLES), 1);
+    expect_eq("g25.span.over_max", kws_dual_span_ok(1000,1001+KWS_DUAL_MAX_SAMPLES), 0);
+    {
+        char buf[256]; char *nl;
+        strcpy(buf, "{\"event\":\"keyword\",\"fed_samples\":1000,\"fed_ms\":62,\"alt_fed_samples\":3000}");
+        size_t plen=strlen(buf); nl=buf+plen;
+        expect_eq("g25.patch.grow_rc", kws_patch_anchor(buf,&plen,sizeof buf,buf,&nl,3000), 0);
+        expect_eq("g25.patch.grow_content", strcmp(buf,
+            "{\"event\":\"keyword\",\"fed_samples\":3000,\"fed_ms\":187,\"alt_fed_samples\":3000}")==0, 1);
+        expect_eq("g25.patch.grow_len", (long)plen, (long)strlen(buf));
+        expect_eq("g25.patch.nl_moved", nl==buf+plen, 1);
+        expect_eq("g25.patch.shrink_rc", kws_patch_anchor(buf,&plen,sizeof buf,buf,&nl,999), 0);
+        expect_eq("g25.patch.shrink_content", strcmp(buf,
+            "{\"event\":\"keyword\",\"fed_samples\":999,\"fed_ms\":62,\"alt_fed_samples\":3000}")==0, 1);
+        expect_eq("g25.patch.shrink_len", (long)plen, (long)strlen(buf));
+    }
+    {
+        char buf[32]; char *nl; size_t plen;
+        strcpy(buf, "{\"fed_samples\":1,\"fed_ms\":0}");
+        plen=strlen(buf); nl=buf+plen;
+        expect_eq("g25.patch.too_small_rc", kws_patch_anchor(buf,&plen,sizeof buf,buf,&nl,999999), -1);
+        expect_eq("g25.patch.too_small_unchanged", strcmp(buf,"{\"fed_samples\":1,\"fed_ms\":0}")==0, 1);
+    }
+
+    /* ---- 13. R25 route3 rejection reason classifier (route25.h) ---- */
+    {
+        char rb[96];
+        expect_eq("r25.r3.pass_c1", (long)route25_route3(0.f,.98f,.30f,0), 1);
+        route25_route3_reason(0.f,.98f,.30f,0,rb,sizeof rb);
+        expect_eq("r25.r3.pass_c1_reason", strcmp(rb,"accept_c1")==0, 1);
+        expect_eq("r25.r3.fail_below_c1", (long)route25_route3(0.f,.979f,.99f,0), 0);
+        expect_eq("r25.r3.pass_c2", (long)route25_route3(.0001f,.85f,.50f,0), 1);
+        expect_eq("r25.r3.pass_c3", (long)route25_route3(0.f,.90f,.90f,1), 1);
+        route25_route3_reason(0.f,.90f,.90f,1,rb,sizeof rb);
+        expect_eq("r25.r3.pass_c3_reason", strcmp(rb,"accept_c3")==0, 1);
+        /* Typical early-anchor spike positive: aux .90 (<.98), cnn 5e-5 (<1e-4). */
+        expect_eq("r25.r3.reject_aux_cnn", (long)route25_route3(.00005f,.90f,.60f,0), 0);
+        route25_route3_reason(.00005f,.90f,.60f,0,rb,sizeof rb);
+        expect_eq("r25.r3.reason_aux_cnn", strcmp(rb,"rej|c1:aux|c2:cnn")==0, 1);
+        route25_route3_reason(.00005f,.90f,.60f,1,rb,sizeof rb);
+        expect_eq("r25.r3.reason_r7_comp", strcmp(rb,"rej|c1:aux|c2:cnn|c3:comp")==0, 1);
+        expect_eq("r25.r3.r7_rescues", (long)route25_route3(.00005f,.90f,.90f,1), 1);
+        expect_eq("r25.r3.reject_low_comp", (long)route25_route3(.01f,.99f,.20f,0), 0);
+        route25_route3_reason(.01f,.99f,.20f,0,rb,sizeof rb);
+        expect_eq("r25.r3.reason_low_comp", strcmp(rb,"rej|c1:comp|c2:comp")==0, 1);
+        route25_route45_reason(5,1e-7f,.95f,.80f,rb,sizeof rb);
+        expect_eq("r25.r45.reason_cnn", strcmp(rb,"rej|cnn<1e-6")==0, 1);
+        expect_eq("r25.r45.pass", (long)route25_route45(5,1.e-6f,.90f,.50f), 1);
+        expect_eq("r25.r45.route4_no_cnn", (long)route25_route45(4,0.f,.90f,.50f), 1);
+    }
+
+    /* ---- 14. R25 lazy cnn/complete path equivalence ---- */
+    expect_eq("r25.lazy.route4_skip",
+        (long)route25_route45(4,0.f,.95f,.80f)==(long)route25_route45(4,.99f,.95f,.80f), 1);
+    expect_eq("r25.lazy.r3_c1_skip", (long)route25_route3(0.f,.99f,.31f,0), 1);
+    expect_eq("r25.lazy.r3_c3_skip", (long)route25_route3(0.f,.92f,.92f,1), 1);
+    expect_eq("r25.lazy.r3_c2_needs_cnn",
+        (long)route25_route3(0.f,.90f,.60f,0)==0 &&
+        (long)route25_route3(.0002f,.90f,.60f,0)==1, 1);
+    expect_eq("r25.lazy.r5_prefix_reject", (long)route25_route45(5,0.f,.89f,.90f), 0);
 
     if(failed){printf("%d of %d checks FAILED\n",failed,checks);return 1;}
     printf("%d checks passed\n",checks);
