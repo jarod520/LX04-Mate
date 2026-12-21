@@ -133,6 +133,7 @@
 
 #include "local_verify_cnn22.h"
 #include "gate25.h"
+#include "pcmtee.h"
 /* R24b prep: cross24 rescue route 7 (verify11.c) and [lat] stage latency logs.
  * The forwarded JSON line and its shared lag_ms field are never modified.
  * R25: dual-anchor review helpers (gate25.h) and verifier stage timings. */
@@ -185,6 +186,10 @@ static pthread_mutex_t g_ring_mu = PTHREAD_MUTEX_INITIALIZER;
 static int g_live_stdin_fd = -1;   /* write end: to live hm-kws stdin */
 static int g_run6_stdin_fd = -1;   /* write end: to run6 hm-kws stdin */
 static volatile int g_done = 0;
+/* R25 GATEWAY_PCM_TEE: optional read-only non-blocking copy of the PCM that
+ * audio_pump reads from the gateway and forwards to hm-kws.real. Default off
+ * (zero-initialised enabled=0, pcmtee_push returns immediately). */
+static PcmTee g_pcm_tee;
 
 /* UTF-8 for "你好小智" */
 static const char KW_WAKE_UTF8[] = "\xe4\xbd\xa0\xe5\xa5\xbd\xe5\xb0\x8f\xe6\x99\xba";
@@ -333,6 +338,9 @@ static int ring_append_and_forward(const uint8_t *buf, size_t n) {
             pthread_mutex_unlock(&g_ring_mu);
         }
     }
+    /* GATEWAY_PCM_TEE (default off): copy the exact bytes just forwarded to
+     * hm-kws. Non-blocking push into the tee's ring; buf is never modified. */
+    pcmtee_push(&g_pcm_tee, buf, n);
     return 0;
 }
 
@@ -570,6 +578,18 @@ int main(int argc, char **argv) {
     }
     log_msg("[R25] wake13_weak=%d dual_anchor=%d verify_threads=%d\n",
             g_wake13_weak, g_dual_anchor, g_verify_threads);
+    /* R25 GATEWAY_PCM_TEE: opt-in read-only PCM tee; unset/0 = fully off. */
+    {
+        PcmTeeConfig tee_cfg;
+        if (pcmtee_config_from_env(&tee_cfg)) {
+            if (pcmtee_start(&g_pcm_tee, &tee_cfg) != 0)
+                log_msg("[pcm-tee] start failed; tee disabled\n");
+        } else {
+            const char *te = getenv("GATEWAY_PCM_TEE");
+            if (te && *te && strcmp(te, "0") != 0)
+                log_msg("[pcm-tee] GATEWAY_PCM_TEE set but TEE_PATH missing/too long; tee disabled\n");
+        }
+    }
     if (g_run6_on_rms <= g_run6_off_rms) { g_run6_on_rms = 0.005; g_run6_off_rms = 0.002; }
     if (g_seg_ms <= 0) g_seg_ms = 2500;
     if (g_run6_ondemand) {
@@ -1014,6 +1034,7 @@ int main(int argc, char **argv) {
         pthread_join(secondary,NULL);
         close(altpipe[0]);close(altpipe[1]);
     }
+    pcmtee_stop(&g_pcm_tee);
     if(g_lat_reviews)
         log_msg("[lat] {\"stage\":\"kws_gate_summary\",\"reviews\":%lu,\"repeat_reviews\":%lu,"
             "\"repeat_ratio\":%.4f,\"accepted\":%lu}\n",

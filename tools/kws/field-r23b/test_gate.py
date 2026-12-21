@@ -19,6 +19,8 @@ verify = (base / 'verify11.c').read_text()
 route25 = (base / 'route25.h').read_text()
 anchor25 = (base / 'anchor25.h').read_text()
 gate25 = (base / 'gate25.h').read_text()
+# R25 GATEWAY_PCM_TEE: read-only non-blocking PCM tee module.
+pcmtee = (base / 'pcmtee.h').read_text()
 allow = (base / 'temporal11.c').read_text().split('int allow10(', 1)[1]
 
 gate = (base / 'gate5.c').read_text()
@@ -44,6 +46,8 @@ harness = r"""
 """ + route25 + r"""
 """ + anchor25 + r"""
 """ + gate25 + r"""
+
+""" + pcmtee + r"""
 
 int allow10(""" + allow + r"""
 """ + timing + r"""
@@ -77,6 +81,36 @@ static void expect_lt0(const char *name,long got){
 }
 static long t21(const char *s,const char *key){return timing21(s,key);}
 static int frag(const char *s,long window_ms){return fragmented21(s,window_ms);}
+
+/* ---- R25 GATEWAY_PCM_TEE test helpers ---- */
+static int ptee_test_mkdtemp(char *out, size_t n){
+    snprintf(out, n, "/tmp/ptee-test-XXXXXX");
+    return mkdtemp(out) != NULL;
+}
+static void ptee_test_rng(uint8_t *b, size_t n, unsigned seed){
+    unsigned x = seed ? seed : 1u;
+    for (size_t i = 0; i < n; i++) {
+        x = x * 1664525u + 1013904223u;
+        b[i] = (uint8_t)(x >> 24);
+    }
+}
+static size_t ptee_test_read_file(const char *path, uint8_t *out, size_t cap){
+    FILE *f = fopen(path, "rb");
+    if (!f) return 0;
+    size_t n = fread(out, 1, cap, f);
+    fclose(f);
+    return n;
+}
+static int ptee_test_path_cmp(const void *a, const void *b){
+    return strcmp((const char *)a, (const char *)b);
+}
+static void ptee_test_unset_env(void){
+    unsetenv("GATEWAY_PCM_TEE"); unsetenv("TEE_PATH"); unsetenv("TEE_MODE");
+    unsetenv("TEE_SEGMENT_SECS"); unsetenv("TEE_SEGMENT_BYTES");
+    unsetenv("TEE_KEEP_SEGMENTS"); unsetenv("TEE_LOG_SECS");
+    unsetenv("TEE_RETRY_MS"); unsetenv("TEE_WRITE_TIMEOUT_MS");
+    unsetenv("TEE_DROP_LOG"); unsetenv("TEE_QUEUE_SLOTS");
+}
 
 int main(void){
     /* ---- 1. R23b baseline (the original 13 boundary checks) ---- */
@@ -428,6 +462,351 @@ int main(void){
         (long)route25_route3(.0002f,.90f,.60f,0)==1, 1);
     expect_eq("r25.lazy.r5_prefix_reject", (long)route25_route45(5,0.f,.89f,.90f), 0);
 
+    /* ---- 15. R25 GATEWAY_PCM_TEE read-only non-blocking PCM tee (pcmtee.h) ---- */
+    {
+        PcmTeeConfig c;
+        ptee_test_unset_env();
+        /* 15.1 env parsing / defaults: default must be completely off */
+        expect_eq("tee.cfg.default_off", pcmtee_config_from_env(&c), 0);
+        expect_eq("tee.cfg.default_enabled0", c.enabled, 0);
+        setenv("GATEWAY_PCM_TEE", "0", 1); setenv("TEE_PATH", "/tmp/ptee-x", 1);
+        expect_eq("tee.cfg.switch0_off", pcmtee_config_from_env(&c), 0);
+        setenv("GATEWAY_PCM_TEE", "1", 1); unsetenv("TEE_PATH");
+        expect_eq("tee.cfg.missing_path_off", pcmtee_config_from_env(&c), 0);
+        setenv("TEE_PATH", "/tmp/ptee-x", 1);
+        expect_eq("tee.cfg.on_ok", pcmtee_config_from_env(&c), 1);
+        expect_eq("tee.cfg.on_enabled", c.enabled, 1);
+        expect_eq("tee.cfg.default_segment_bytes", (long)c.segment_bytes, 1920000);
+        expect_eq("tee.cfg.default_keep0", c.keep_segments, 0);
+        expect_eq("tee.cfg.default_log_ms", c.log_interval_ms, 60000);
+        expect_eq("tee.cfg.default_retry_ms", c.retry_ms, 1000);
+        expect_eq("tee.cfg.default_timeout_ms", c.write_timeout_ms, 100);
+        setenv("TEE_MODE", "fifo", 1); setenv("TEE_SEGMENT_SECS", "2", 1);
+        setenv("TEE_KEEP_SEGMENTS", "3", 1); setenv("TEE_LOG_SECS", "0", 1);
+        setenv("TEE_RETRY_MS", "25", 1); setenv("TEE_WRITE_TIMEOUT_MS", "0", 1);
+        setenv("TEE_DROP_LOG", "/tmp/ptee-stats.log", 1);
+        expect_eq("tee.cfg.parsed_ok", pcmtee_config_from_env(&c), 1);
+        expect_eq("tee.cfg.mode_fifo", c.mode, PTEE_MODE_FIFO);
+        expect_eq("tee.cfg.segment_2s", (long)c.segment_bytes, 64000);
+        expect_eq("tee.cfg.keep3", c.keep_segments, 3);
+        expect_eq("tee.cfg.log_off", c.log_interval_ms, 0);
+        expect_eq("tee.cfg.retry25", c.retry_ms, 25);
+        expect_eq("tee.cfg.timeout0", c.write_timeout_ms, 0);
+        expect_eq("tee.cfg.drop_log_path", strcmp(c.drop_log, "/tmp/ptee-stats.log") == 0, 1);
+        ptee_test_unset_env();
+
+        /* 15.2 default-off: start is a no-op, push returns 0, no file appears */
+        {
+            char td[128];
+            expect_eq("tee.off.mkdtemp", ptee_test_mkdtemp(td, sizeof td), 1);
+            char fp[300]; snprintf(fp, sizeof fp, "%s/nope.s16", td);
+            PcmTee *t = calloc(1, sizeof *t);
+            PcmTeeConfig off; memset(&off, 0, sizeof off);
+            off.enabled = 0; snprintf(off.path, sizeof off.path, "%s", fp);
+            expect_eq("tee.off.start_rc0", pcmtee_start(t, &off), 0);
+            expect_eq("tee.off.not_started", t->thread_started, 0);
+            uint8_t buf[64], orig[64]; ptee_test_rng(buf, sizeof buf, 7);
+            memcpy(orig, buf, sizeof buf);
+            expect_eq("tee.off.push_rc0", pcmtee_push(t, buf, sizeof buf), 0);
+            expect_eq("tee.off.no_counters", (long)(t->written_bytes + t->dropped_chunks + t->open_err), 0);
+            expect_eq("tee.off.no_file", access(fp, F_OK) != 0, 1);
+            expect_eq("tee.off.buf_unchanged", memcmp(buf, orig, sizeof buf) == 0, 1);
+            PcmTee zero; memset(&zero, 0, sizeof zero);
+            expect_eq("tee.off.zero_ctx_push0", pcmtee_push(&zero, buf, sizeof buf), 0);
+            pcmtee_stop(t);
+            free(t);
+        }
+
+        /* 15.3 auto mode resolution */
+        {
+            char td[128]; ptee_test_mkdtemp(td, sizeof td);
+            char dslash[300]; snprintf(dslash, sizeof dslash, "%s/", td);
+            expect_eq("tee.auto.dir_slash", pcmtee_resolve_mode(dslash, PTEE_MODE_AUTO), PTEE_MODE_DIR);
+            expect_eq("tee.auto.dir_stat", pcmtee_resolve_mode(td, PTEE_MODE_AUTO), PTEE_MODE_DIR);
+            char fifo[300]; snprintf(fifo, sizeof fifo, "%s/f", td); mkfifo(fifo, 0600);
+            expect_eq("tee.auto.fifo_stat", pcmtee_resolve_mode(fifo, PTEE_MODE_AUTO), PTEE_MODE_FIFO);
+            int ls = socket(AF_UNIX, SOCK_STREAM, 0);
+            char sock[300]; snprintf(sock, sizeof sock, "%s/s.sock", td);
+            struct sockaddr_un sa; memset(&sa, 0, sizeof sa); sa.sun_family = AF_UNIX;
+            snprintf(sa.sun_path, sizeof sa.sun_path, "%s", sock);
+            bind(ls, (struct sockaddr *)&sa, sizeof sa); listen(ls, 1);
+            expect_eq("tee.auto.sock_stat", pcmtee_resolve_mode(sock, PTEE_MODE_AUTO), PTEE_MODE_UNIX);
+            char newsock[300]; snprintf(newsock, sizeof newsock, "%s/new.sock", td);
+            expect_eq("tee.auto.sock_suffix", pcmtee_resolve_mode(newsock, PTEE_MODE_AUTO), PTEE_MODE_UNIX);
+            char nf[300]; snprintf(nf, sizeof nf, "%s/new.s16", td);
+            expect_eq("tee.auto.file_missing", pcmtee_resolve_mode(nf, PTEE_MODE_AUTO), PTEE_MODE_FILE);
+            expect_eq("tee.auto.explicit_over", pcmtee_resolve_mode(td, PTEE_MODE_FIFO), PTEE_MODE_FIFO);
+            close(ls); unlink(sock); unlink(fifo);
+        }
+
+        /* 15.4 enabled file mode: written bytes are byte-identical */
+        {
+            char td[128]; ptee_test_mkdtemp(td, sizeof td);
+            char fp[300]; snprintf(fp, sizeof fp, "%s/out.s16", td);
+            PcmTee *t = calloc(1, sizeof *t);
+            PcmTeeConfig cfg; memset(&cfg, 0, sizeof cfg);
+            cfg.enabled = 1; cfg.mode = PTEE_MODE_FILE;
+            snprintf(cfg.path, sizeof cfg.path, "%s", fp);
+            cfg.log_interval_ms = 0; cfg.retry_ms = 50; cfg.write_timeout_ms = 0;
+            cfg.queue_slots = 16;
+            expect_eq("tee.file.start", pcmtee_start(t, &cfg), 0);
+            size_t sizes[] = {4096, 17, 2048, 1, 4096, 320, 4000, 2, 127, 3333};
+            uint8_t all[32768]; size_t total = 0;
+            for (unsigned i = 0; i < sizeof sizes / sizeof sizes[0]; i++) {
+                uint8_t *chunk = malloc(sizes[i]);
+                ptee_test_rng(chunk, sizes[i], 100 + i);
+                size_t before = total;
+                memcpy(all + total, chunk, sizes[i]);
+                total += sizes[i];
+                expect_eq("tee.file.push_full", pcmtee_push(t, chunk, sizes[i]), (long)sizes[i]);
+                expect_eq("tee.file.src_unchanged", memcmp(chunk, all + before, sizes[i]) == 0, 1);
+                free(chunk);
+            }
+            expect_eq("tee.file.flush", pcmtee_flush(t, 3000), 1);
+            pcmtee_stop(t);
+            expect_eq("tee.file.written_total", (long)t->written_bytes, (long)total);
+            expect_eq("tee.file.dropped0", (long)t->dropped_chunks, 0);
+            expect_eq("tee.file.open_err0", (long)t->open_err, 0);
+            uint8_t *got = malloc(total);
+            size_t gn = ptee_test_read_file(fp, got, total);
+            expect_eq("tee.file.size", (long)gn, (long)total);
+            expect_eq("tee.file.bytes_identical", gn == total && memcmp(got, all, total) == 0, 1);
+            free(got); free(t);
+        }
+
+        /* 15.5 rolling directory: segments concatenate identically + prune */
+        {
+            char td[128]; ptee_test_mkdtemp(td, sizeof td);
+            char segdir[300]; snprintf(segdir, sizeof segdir, "%s/seg", td); mkdir(segdir, 0700);
+            PcmTee *t = calloc(1, sizeof *t);
+            PcmTeeConfig cfg; memset(&cfg, 0, sizeof cfg);
+            cfg.enabled = 1; cfg.mode = PTEE_MODE_DIR;
+            snprintf(cfg.path, sizeof cfg.path, "%s/", segdir);
+            cfg.segment_bytes = 1024; cfg.keep_segments = 0;
+            cfg.log_interval_ms = 0; cfg.retry_ms = 50; cfg.write_timeout_ms = 0;
+            expect_eq("tee.dir.start", pcmtee_start(t, &cfg), 0);
+            uint8_t all[3000]; ptee_test_rng(all, sizeof all, 55);
+            for (int i = 0; i < 10; i++) pcmtee_push(t, all + i * 300, 300);
+            expect_eq("tee.dir.flush", pcmtee_flush(t, 3000), 1);
+            pcmtee_stop(t);
+            expect_eq("tee.dir.written", (long)t->written_bytes, 3000);
+            expect_eq("tee.dir.segments4", (long)t->segments, 4);
+            expect_eq("tee.dir.dropped0", (long)t->dropped_chunks, 0);
+            char names[8][520]; int nn = 0;
+            DIR *d = opendir(segdir); struct dirent *de;
+            while (d && (de = readdir(d)) && nn < 8) {
+                if (strncmp(de->d_name, "pcm-", 4) == 0) {
+                    snprintf(names[nn], sizeof names[nn], "%s/%s", segdir, de->d_name);
+                    nn++;
+                }
+            }
+            if (d) closedir(d);
+            expect_eq("tee.dir.file_count4", nn, 4);
+            qsort(names, (size_t)nn, sizeof names[0], ptee_test_path_cmp);
+            uint8_t joined[3000]; size_t jn = 0;
+            for (int i = 0; i < nn; i++) jn += ptee_test_read_file(names[i], joined + jn, sizeof joined - jn);
+            expect_eq("tee.dir.joined_len", (long)jn, 3000);
+            expect_eq("tee.dir.joined_identical", jn == 3000 && memcmp(joined, all, 3000) == 0, 1);
+            /* keep newest 2 segments (and drop a stale older pcm file) */
+            char segdir2[300]; snprintf(segdir2, sizeof segdir2, "%s/seg2", td); mkdir(segdir2, 0700);
+            char stale[520]; snprintf(stale, sizeof stale, "%s/pcm-0000000000000-000001.s16", segdir2);
+            uint8_t stale_b[8] = {1,2,3,4,5,6,7,8};
+            FILE *sf = fopen(stale, "wb"); if (sf) { fwrite(stale_b, 1, sizeof stale_b, sf); fclose(sf); }
+            PcmTee *t2 = calloc(1, sizeof *t2);
+            PcmTeeConfig c2 = cfg; c2.segment_bytes = 600; c2.keep_segments = 2;
+            snprintf(c2.path, sizeof c2.path, "%s", segdir2);
+            expect_eq("tee.dir.keep_start", pcmtee_start(t2, &c2), 0);
+            uint8_t a2[3000]; ptee_test_rng(a2, sizeof a2, 77);
+            for (int i = 0; i < 10; i++) pcmtee_push(t2, a2 + i * 300, 300);
+            expect_eq("tee.dir.keep_flush", pcmtee_flush(t2, 3000), 1);
+            pcmtee_stop(t2);
+            int files2 = 0; size_t bytes2 = 0;
+            d = opendir(segdir2);
+            while (d && (de = readdir(d))) {
+                if (strncmp(de->d_name, "pcm-", 4) == 0) {
+                    files2++;
+                    char pth[520]; snprintf(pth, sizeof pth, "%s/%s", segdir2, de->d_name);
+                    struct stat st; if (stat(pth, &st) == 0) bytes2 += st.st_size;
+                }
+            }
+            if (d) closedir(d);
+            expect_eq("tee.dir.keep_two_files", files2, 2);
+            expect_eq("tee.dir.keep_two_bytes", (long)bytes2, 1200);
+            expect_eq("tee.dir.stale_pruned", access(stale, F_OK) != 0, 1);
+            free(t2); free(t);
+        }
+
+        /* 15.6 open failures: FIFO without reader, missing directory */
+        {
+            char td[128]; ptee_test_mkdtemp(td, sizeof td);
+            char fp[300]; snprintf(fp, sizeof fp, "%s/fifo", td); mkfifo(fp, 0600);
+            PcmTee *t = calloc(1, sizeof *t);
+            PcmTeeConfig cfg; memset(&cfg, 0, sizeof cfg);
+            cfg.enabled = 1; cfg.mode = PTEE_MODE_FIFO;
+            snprintf(cfg.path, sizeof cfg.path, "%s", fp);
+            cfg.log_interval_ms = 0; cfg.retry_ms = 5000; cfg.write_timeout_ms = 0;
+            expect_eq("tee.noreader.start", pcmtee_start(t, &cfg), 0);
+            uint8_t b[100]; ptee_test_rng(b, sizeof b, 3);
+            for (int i = 0; i < 5; i++) pcmtee_push(t, b, sizeof b);
+            pcmtee_stop(t);
+            expect_eq("tee.noreader.written0", (long)t->written_bytes, 0);
+            expect_eq("tee.noreader.dropped5", (long)t->dropped_chunks, 5);
+            expect_eq("tee.noreader.open_err1", (long)t->open_err, 1);
+            free(t); unlink(fp);
+            PcmTee *t2 = calloc(1, sizeof *t2);
+            PcmTeeConfig c2 = cfg; c2.mode = PTEE_MODE_FILE;
+            snprintf(c2.path, sizeof c2.path, "%s/no/such/dir/out.s16", td);
+            expect_eq("tee.missingdir.start", pcmtee_start(t2, &c2), 0);
+            pcmtee_push(t2, b, sizeof b);
+            pcmtee_stop(t2);
+            expect_eq("tee.missingdir.open_err", t2->open_err >= 1, 1);
+            expect_eq("tee.missingdir.dropped1", (long)t2->dropped_chunks, 1);
+            free(t2);
+        }
+
+        /* 15.7 blocked FIFO peer: push never blocks, drops counted accurately */
+        {
+            char td[128]; ptee_test_mkdtemp(td, sizeof td);
+            char fp[300]; snprintf(fp, sizeof fp, "%s/fifo", td); mkfifo(fp, 0600);
+            int rd = open(fp, O_RDONLY | O_NONBLOCK);
+            expect_eq("tee.block.reader_open", rd >= 0, 1);
+            PcmTee *t = calloc(1, sizeof *t);
+            PcmTeeConfig cfg; memset(&cfg, 0, sizeof cfg);
+            cfg.enabled = 1; cfg.mode = PTEE_MODE_FIFO;
+            snprintf(cfg.path, sizeof cfg.path, "%s", fp);
+            cfg.log_interval_ms = 0; cfg.retry_ms = 50; cfg.write_timeout_ms = 0;
+            cfg.queue_slots = PTEE_SLOTS;
+            expect_eq("tee.block.start", pcmtee_start(t, &cfg), 0);
+            uint8_t b[4096]; ptee_test_rng(b, sizeof b, 9);
+            const int chunks = 200;
+            uint64_t t0 = ptee_mono_ms();
+            for (int i = 0; i < chunks; i++) pcmtee_push(t, b, sizeof b);
+            uint64_t dt = ptee_mono_ms() - t0;
+            expect_eq("tee.block.push_nonblocking", dt < 150, 1);
+            ptee_sleep_us(120000);
+            pcmtee_stop(t);
+            uint64_t total = (uint64_t)chunks * sizeof b;
+            expect_eq("tee.block.accounting", (long)(t->written_bytes + t->dropped_bytes), (long)total);
+            expect_eq("tee.block.drops_counted", t->dropped_chunks > 0, 1);
+            expect_eq("tee.block.chunk_identity", (long)t->dropped_chunks,
+                      (long)(chunks - (int)(t->written_bytes / sizeof b)));
+            int cap = -1;
+#ifdef F_GETPIPE_SZ
+            cap = fcntl(rd, F_GETPIPE_SZ);
+#endif
+            expect_eq("tee.block.written_bounded", cap > 0 ? t->written_bytes <= (uint64_t)cap : 1, 1);
+            close(rd); free(t); unlink(fp);
+        }
+
+        /* 15.8 FIFO peer closes: EPIPE handled, process survives, reconnect works */
+        {
+            char td[128]; ptee_test_mkdtemp(td, sizeof td);
+            char fp[300]; snprintf(fp, sizeof fp, "%s/fifo", td); mkfifo(fp, 0600);
+            int rd = open(fp, O_RDONLY | O_NONBLOCK);
+            PcmTee *t = calloc(1, sizeof *t);
+            PcmTeeConfig cfg; memset(&cfg, 0, sizeof cfg);
+            cfg.enabled = 1; cfg.mode = PTEE_MODE_FIFO;
+            snprintf(cfg.path, sizeof cfg.path, "%s", fp);
+            cfg.log_interval_ms = 0; cfg.retry_ms = 30; cfg.write_timeout_ms = 30;
+            expect_eq("tee.epipe.start", pcmtee_start(t, &cfg), 0);
+            uint8_t c1[512], c2[512], c3[512];
+            ptee_test_rng(c1, sizeof c1, 21); ptee_test_rng(c2, sizeof c2, 22); ptee_test_rng(c3, sizeof c3, 23);
+            pcmtee_push(t, c1, sizeof c1);
+            expect_eq("tee.epipe.flush1", pcmtee_flush(t, 2000), 1);
+            uint8_t rbuf[512]; size_t rn = 0;
+            for (int i = 0; i < 200 && rn < sizeof rbuf; i++) {
+                ssize_t r = read(rd, rbuf + rn, sizeof rbuf - rn);
+                if (r > 0) rn += (size_t)r; else ptee_sleep_us(1000);
+            }
+            expect_eq("tee.epipe.first_bytes", rn == sizeof c1 && memcmp(rbuf, c1, sizeof c1) == 0, 1);
+            close(rd);
+            pcmtee_push(t, c2, sizeof c2);
+            for (int i = 0; i < 400 && t->write_err == 0; i++) ptee_sleep_us(1000);
+            expect_eq("tee.epipe.write_err", t->write_err >= 1, 1);
+            expect_eq("tee.epipe.dropped_chunk", t->dropped_chunks >= 1, 1);
+            ptee_sleep_us(60000);
+            int rd2 = open(fp, O_RDONLY | O_NONBLOCK);
+            expect_eq("tee.epipe.reopen_reader", rd2 >= 0, 1);
+            pcmtee_push(t, c3, sizeof c3);
+            expect_eq("tee.epipe.flush2", pcmtee_flush(t, 2000), 1);
+            expect_eq("tee.epipe.reconnected", t->reconnects >= 1, 1);
+            expect_eq("tee.epipe.written_total", (long)t->written_bytes, (long)(sizeof c1 + sizeof c3));
+            rn = 0;
+            for (int i = 0; i < 200 && rn < sizeof rbuf; i++) {
+                ssize_t r = read(rd2, rbuf + rn, sizeof rbuf - rn);
+                if (r > 0) rn += (size_t)r; else ptee_sleep_us(1000);
+            }
+            expect_eq("tee.epipe.third_bytes", rn == sizeof c3 && memcmp(rbuf, c3, sizeof c3) == 0, 1);
+            pcmtee_stop(t);
+            close(rd2); free(t); unlink(fp);
+        }
+
+        /* 15.9 Unix socket: late listener reconnect, bytes identical, EPIPE safe */
+        {
+            char td[128]; ptee_test_mkdtemp(td, sizeof td);
+            char sock[300]; snprintf(sock, sizeof sock, "%s/x.sock", td);
+            PcmTee *t = calloc(1, sizeof *t);
+            PcmTeeConfig cfg; memset(&cfg, 0, sizeof cfg);
+            cfg.enabled = 1; cfg.mode = PTEE_MODE_UNIX;
+            snprintf(cfg.path, sizeof cfg.path, "%s", sock);
+            cfg.log_interval_ms = 0; cfg.retry_ms = 20; cfg.write_timeout_ms = 20;
+            expect_eq("tee.unix.start", pcmtee_start(t, &cfg), 0);
+            uint8_t b1[256], b2[256], b3[256];
+            ptee_test_rng(b1, sizeof b1, 31); ptee_test_rng(b2, sizeof b2, 32); ptee_test_rng(b3, sizeof b3, 33);
+            pcmtee_push(t, b1, sizeof b1);
+            for (int i = 0; i < 300 && t->open_err == 0; i++) ptee_sleep_us(1000);
+            expect_eq("tee.unix.no_listener_open_err", t->open_err >= 1, 1);
+            expect_eq("tee.unix.no_listener_dropped", t->dropped_chunks >= 1, 1);
+            int ls = socket(AF_UNIX, SOCK_STREAM, 0);
+            struct sockaddr_un sa; memset(&sa, 0, sizeof sa); sa.sun_family = AF_UNIX;
+            snprintf(sa.sun_path, sizeof sa.sun_path, "%s", sock);
+            bind(ls, (struct sockaddr *)&sa, sizeof sa); listen(ls, 2);
+            ptee_sleep_us(40000);
+            pcmtee_push(t, b2, sizeof b2);
+            expect_eq("tee.unix.flush_after_listen", pcmtee_flush(t, 2000), 1);
+            expect_eq("tee.unix.reconnected", t->reconnects >= 1, 1);
+            int cs = -1;
+            for (int i = 0; i < 300 && cs < 0; i++) { cs = accept(ls, NULL, NULL); if (cs < 0) ptee_sleep_us(1000); }
+            expect_eq("tee.unix.accept", cs >= 0, 1);
+            uint8_t rb[256]; size_t rn = 0;
+            for (int i = 0; i < 300 && rn < sizeof rb; i++) {
+                ssize_t r = read(cs, rb + rn, sizeof rb - rn);
+                if (r > 0) rn += (size_t)r; else ptee_sleep_us(1000);
+            }
+            expect_eq("tee.unix.bytes_identical", rn == sizeof b2 && memcmp(rb, b2, sizeof b2) == 0, 1);
+            close(cs);
+            pcmtee_push(t, b3, sizeof b3);
+            for (int i = 0; i < 400 && t->write_err == 0; i++) ptee_sleep_us(1000);
+            expect_eq("tee.unix.peer_close_write_err", t->write_err >= 1, 1);
+            expect_eq("tee.unix.peer_close_dropped", t->dropped_chunks >= 2, 1);
+            pcmtee_stop(t);
+            close(ls); unlink(sock); free(t);
+        }
+
+        /* 15.10 stats keys + TEE_DROP_LOG */
+        {
+            char td[128]; ptee_test_mkdtemp(td, sizeof td);
+            char fp[300], sp[300]; snprintf(fp, sizeof fp, "%s/o.s16", td); snprintf(sp, sizeof sp, "%s/stats.log", td);
+            PcmTee *t = calloc(1, sizeof *t);
+            PcmTeeConfig cfg; memset(&cfg, 0, sizeof cfg);
+            cfg.enabled = 1; cfg.mode = PTEE_MODE_FILE;
+            snprintf(cfg.path, sizeof cfg.path, "%s", fp);
+            snprintf(cfg.drop_log, sizeof cfg.drop_log, "%s", sp);
+            cfg.log_interval_ms = 0; cfg.retry_ms = 50; cfg.write_timeout_ms = 0;
+            expect_eq("tee.stats.start", pcmtee_start(t, &cfg), 0);
+            uint8_t b[128]; ptee_test_rng(b, sizeof b, 11); pcmtee_push(t, b, sizeof b);
+            expect_eq("tee.stats.flush", pcmtee_flush(t, 2000), 1);
+            pcmtee_stop(t);
+            char txt[4096]; size_t tn = ptee_test_read_file(sp, (uint8_t *)txt, sizeof txt - 1);
+            txt[tn] = 0;
+            expect_eq("tee.stats.has_written_key", strstr(txt, "\"tee_written_bytes\":128") != NULL, 1);
+            expect_eq("tee.stats.has_dropped_key", strstr(txt, "\"tee_dropped_chunks\":0") != NULL, 1);
+            expect_eq("tee.stats.has_open_err_key", strstr(txt, "\"tee_open_err\":0") != NULL, 1);
+            expect_eq("tee.stats.has_summary", strstr(txt, "[pcm-tee] summary") != NULL, 1);
+            free(t);
+        }
+    }
+
     if(failed){printf("%d of %d checks FAILED\n",failed,checks);return 1;}
     printf("%d checks passed\n",checks);
     return 0;
@@ -438,5 +817,5 @@ with tempfile.TemporaryDirectory() as d:
     p = Path(d) / 'test.c'
     p.write_text(harness, encoding='utf-8')
     exe = Path(d) / 'test.exe'
-    subprocess.run([sys.argv[1] if len(sys.argv) > 1 else 'cc', str(p), '-o', str(exe)], check=True)
+    subprocess.run([sys.argv[1] if len(sys.argv) > 1 else 'cc', str(p), '-o', str(exe), '-pthread'], check=True)
     subprocess.run([str(exe)], check=True, stderr=subprocess.DEVNULL)
