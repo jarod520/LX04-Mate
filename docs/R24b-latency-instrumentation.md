@@ -114,5 +114,5 @@ fwlog!(
 
 ## 六、验证状态
 
-- 已完成：`gate5.c`/`watch13.inc` 改动后 `test_gate.py` 91 项检查通过；五个 C 源文件以 Zig `--target=arm-linux-musleabihf -mfpu=neon -c` 编译通过；`[lat]` 的重复送审环与路由纯函数有单测。
+- 已完成：`gate5.c`/`watch13.inc` 改动后 `test_gate.py` **121 项检查通过**（含 30 项 Muse 实测回归）；五个 C 源文件以 Zig `--target=arm-linux-musleabihf -mfpu=neon -c` 编译通过；`[lat]` 的重复送审环与路由纯函数有单测。
 - 未完成（环境限制）：无 NDK r27c，未构建 `gate-r23b` ARM 二进制；无 Rust 工具链，未编译网关/Core 补丁；未在实机/回放上验证 `[lat]` 输出格式与时间精度。落地顺序建议：先在 Muse 的本地 PC 上用 NDK 重建门控并跑现有回放面板，确认 `[lat]` 行可解析且数值量级符合 `anchor_age`（约等于 `lag_ms + 复核耗时`），再加网关/Core 字段。

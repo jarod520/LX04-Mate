@@ -185,6 +185,55 @@ int main(void){
     lat_note_review(16000,1);
     expect_eq("repeat.counted", g_lat_reviews==3 && g_lat_repeat==1,1);
 
+    /* ---- 10. Muse measured R24b/R25 regression cases (2026-12-22) ----
+     * Source: D:\Codex\2026-12-20\lx04\outputs\R24-validation\
+     *         R24b-validation.md + R24b-followup.md (reported via chat).
+     * These pin the current rule outcome at the measured feature values so
+     * an R25 rule change cannot silently move these rows.
+     */
+
+    /* blind-202 ("你好小陈"): 3-way FP, route=5 (wake19, strong19=0),
+     * gap=280ms, cnn=0.0489, aux=0.9987, complete=0.989. */
+    expect_eq("muse.blind202.route5_measured_fp", gate(5,.0489f,.9987f,.989f,0),1);
+    expect_eq("muse.blind202.route4_measured_fp", gate(4,.0489f,.9987f,.989f,0),1);
+    expect_eq("muse.blind202.route5_cnn_1e-7_rejected", gate(5,1e-7f,.9987f,.989f,0),0);
+    expect_eq("muse.blind202.gap280_not_dispersed",
+        t21("{\"max_gap_ms\":280}","\"max_gap_ms\"")>=500,0);
+    expect_eq("muse.blind202.main_gap280_passes", gate(0,.0489f,.9987f,.989f,0),1);
+    expect_eq("muse.blind202.dispersed_complete989_passes", gate(0,.0489f,.9987f,.989f,1),1);
+    expect_eq("muse.blind202.route7_clause1_would_pass", gate(7,.0489f,.9987f,.989f,0),1);
+
+    /* audit12-114: 3-way FN, aux=0.9958, complete=0.436. */
+    expect_eq("muse.audit114.route4_comp_below_050", gate(4,0.0f,.9958f,.436f,0),0);
+    expect_eq("muse.audit114.route5_comp_below_050", gate(5,1e-3f,.9958f,.436f,0),0);
+    expect_eq("muse.audit114.main_weak_cnn_cutoff_050", gate(0,1e-7f,.9958f,.436f,0),0);
+    expect_eq("muse.audit114.main_strong_cnn_passes", gate(0,1e-3f,.9958f,.436f,0),1);
+    expect_eq("muse.audit114.main_dispersed_085_blocks", gate(0,1e-3f,.9958f,.436f,1),0);
+    expect_eq("muse.audit114.route1_weak_cnn", gate(1,1e-7f,.9958f,.436f,0),0);
+    expect_eq("muse.audit114.route3_clause1_would_pass", gate(3,1e-7f,.9958f,.436f,0),1);
+    expect_eq("muse.audit114.route7_clause1_would_pass", gate(7,1e-7f,.9958f,.436f,0),1);
+
+    /* audit12-206: 3-way FN, aux=0.8873, complete=0.7018. */
+    expect_eq("muse.audit206.main_weak_aux", gate(0,1e-5f,.8873f,.7018f,0),0);
+    expect_eq("muse.audit206.main_strong_passes", gate(0,1e-3f,.8873f,.7018f,0),1);
+    expect_eq("muse.audit206.main_dispersed_085_blocks", gate(0,1e-3f,.8873f,.7018f,1),0);
+    expect_eq("muse.audit206.route3_cnn_1e-5_reject", gate(3,1e-5f,.8873f,.7018f,0),0);
+    expect_eq("muse.audit206.route3_cnn_1e-4_pass", gate(3,1e-4f,.8873f,.7018f,0),1);
+    expect_eq("muse.audit206.route7_rescue_misses_aux_8873", gate(7,1e-5f,.8873f,.7018f,0),0);
+    expect_eq("muse.audit206.route5_aux_below_090", gate(5,1e-3f,.8873f,.7018f,0),0);
+    expect_eq("muse.audit206.route4_aux_below_090", gate(4,0.0f,.8873f,.7018f,0),0);
+
+    /* mixed0.02-61: 3-way FN, aux=0.7606, complete=0.1858. */
+    expect_eq("muse.mixed61.route3_aux_below_085", gate(3,1e-3f,.7606f,.1858f,0),0);
+    expect_eq("muse.mixed61.route7_rescue_aux_below_090", gate(7,1e-3f,.7606f,.1858f,0),0);
+    expect_eq("muse.mixed61.main_weak_aux", gate(0,1e-5f,.7606f,.1858f,0),0);
+    expect_eq("muse.mixed61.route5_aux_below_090", gate(5,1e-3f,.7606f,.1858f,0),0);
+
+    /* mixed0.02-97: 3-way FN, aux=0.5079, complete≈0. */
+    expect_eq("muse.mixed97.complete_zero_main", gate(0,1e-3f,.5079f,0.0f,0),0);
+    expect_eq("muse.mixed97.complete_zero_route1", gate(1,1e-3f,.5079f,0.0f,0),0);
+    expect_eq("muse.mixed97.route3_aux_below_085", gate(3,1e-3f,.5079f,0.0f,0),0);
+
     if(failed){printf("%d of %d checks FAILED\n",failed,checks);return 1;}
     printf("%d checks passed\n",checks);
     return 0;
