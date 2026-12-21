@@ -348,12 +348,16 @@ float local_verify_cnn22_score(const int16_t *pcm, int n_samples,
         prob=complete<0 ? -1 : (float)(aux>=.90f && complete>=.50f &&
             (wake13_review==4 || prob>=1e-6f));
     }
-    else if(wake13_review==3) {
-        /* Background is not permission to bypass phrase verification. */
+    else if(wake13_review==3 || wake13_review==7) {
+        /* Background is not permission to bypass phrase verification.
+         * R24b: route 7 (background + cross24) adds a rescue path that
+         * accepts aux >= 0.90 AND completeness >= 0.90; the R23b route-3
+         * conditions stay in force so the promotion is additive. */
         float complete=complete12(enc,(int)t_enc);
-        fprintf(stderr,"[C23] background complete=%.8g\n",complete);
+        fprintf(stderr,"[C23] background complete=%.8g%s\n",complete,wake13_review==7?" r24b":"");
         prob=complete<0 ? -1 : (float)((aux>=.98f && complete>=.30f) ||
-            (aux>=.85f && prob>=.0001f && complete>=.50f));
+            (aux>=.85f && prob>=.0001f && complete>=.50f) ||
+            (wake13_review==7 && aux>=.90f && complete>=.90f));
     }
     else if(wake13_review!=2 && ((prob<.0001f && aux<(wake13_review?.85f:.98f)) || (wake13_review && aux<.50f))){
         fprintf(stderr,"[C23] weak agreement reject\n");
@@ -362,7 +366,9 @@ float local_verify_cnn22_score(const int16_t *pcm, int n_samples,
     else if(!allow10(prob,aux) && !(prob>=1e-8f && aux>=0.995f) && !(wake13_review && aux>.9f) && wake13_review!=2) prob=0;
     else {
         float complete=complete12(enc,(int)t_enc);
-        float cutoff=allow10(prob,aux)?(dispersed21 ? 0.30f : 0.05f):0.50f;
+        /* R24b: a long word gap (dispersed21 = max_gap_ms >= 500) raises the
+         * main-path completeness cutoff from 0.30 to 0.85. */
+        float cutoff=allow10(prob,aux)?(dispersed21 ? 0.85f : 0.05f):0.50f;
         fprintf(stderr,"[C12] complete=%.8g cutoff=%.2f\n",complete,cutoff);
         prob=complete<0 ? -1.0f : (float)(complete>=cutoff || wake13_review==2);
     }

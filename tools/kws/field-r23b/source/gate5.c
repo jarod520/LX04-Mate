@@ -128,8 +128,12 @@
 #include <sys/wait.h>
 #include <sys/stat.h>
 #include <poll.h>
+#include <time.h>
+#include <sys/time.h>
 
 #include "local_verify_cnn22.h"
+/* R24b prep: cross24 rescue route 7 (verify11.c) and [lat] stage latency logs.
+ * The forwarded JSON line and its shared lag_ms field are never modified. */
 
 /* ---- config (env-overridable) ---- */
 static const char *g_onnx_path =
@@ -323,6 +327,20 @@ static int fragmented21(const char *s,long window_ms){
            timing21(s,"\"max_gap_ms\"")>=1000;
 }
 
+/* R24b route selection, kept pure so test_gate.py can exercise it. */
+static int kws_route_for(int extra,int consensus,int overlap,int wake19,int strong19){
+    int route=extra ? (consensus ? 2:(overlap ? 3:1)):0;
+    if(extra && wake19)route=strong19 ? 4 : 5;
+    return route;
+}
+/* R24b: background channel (route 3) with cross24 promotes to review=7. */
+static int kws_route_r24b(int route,int cross24){
+    return (route==3 && cross24) ? 7 : route;
+}
+static int kws_cross24(const char *line){
+    return strstr(line,"\"cross24\":1")!=NULL;
+}
+
 typedef struct {
     int is_wake;        /* keyword == 你好小智 */
     int l2_passed;      /* l2_passed == true (0 if field missing/false) */
@@ -352,6 +370,47 @@ static int parse_event(const char *line, WakeEvent *ev) {
         if (end != fs && v >= 0) ev->fed_samples = v;
     }
     return 1;
+}
+
+/* ---- R24 prep: stage-by-stage latency logs (stderr only) ----
+ * R23b-plan section 3 asks for keyword end, candidate, review start/end,
+ * gateway submit, core accept and first audio out as separate stages, and
+ * warns NOT to write the whole latency into the shared lag_ms field: Core
+ * uses lag_ms for the wake-ack deadline (1_500 - lag_ms) and for
+ * wake_end_cursor. These helpers only read clocks and log [lat] lines.
+ * All components on LX04 use the same epoch clock (SystemTime in gateway and
+ * Core), so wall_ms fields join directly with gateway/Core logs. */
+static uint64_t lat_mono_ms(void){
+    struct timespec ts;
+    if(clock_gettime(CLOCK_MONOTONIC,&ts)!=0)return 0;
+    return (uint64_t)ts.tv_sec*1000u+(uint64_t)ts.tv_nsec/1000000u;
+}
+static uint64_t lat_wall_ms(void){
+    struct timeval tv;
+    gettimeofday(&tv,NULL);
+    return (uint64_t)tv.tv_sec*1000u+(uint64_t)tv.tv_usec/1000u;
+}
+/* Recent reviewed anchors (samples) flag the same utterance queued for review
+ * twice (R23b-plan section 3: "same sentence reviewed twice" ratio). */
+#define LAT_RECENT 8
+#define LAT_REPEAT_WINDOW_SAMPLES (SAMPLE_RATE*800/1000)
+static long long g_lat_recent_fed[LAT_RECENT];
+static int g_lat_recent_n=0,g_lat_recent_pos=0;
+static unsigned long g_lat_reviews=0,g_lat_repeat=0,g_lat_accept=0;
+static int lat_same_utterance(long long fed){
+    for(int i=0;i<g_lat_recent_n;i++){
+        long long d=g_lat_recent_fed[i]-fed;
+        if(d<0)d=-d;
+        if(d<=LAT_REPEAT_WINDOW_SAMPLES)return 1;
+    }
+    return 0;
+}
+static void lat_note_review(long long fed,int repeat){
+    g_lat_reviews++;
+    if(repeat)g_lat_repeat++;
+    g_lat_recent_fed[g_lat_recent_pos]=fed;
+    g_lat_recent_pos=(g_lat_recent_pos+1)%LAT_RECENT;
+    if(g_lat_recent_n<LAT_RECENT)g_lat_recent_n++;
 }
 
 /* ---- audio pump thread: stdin -> both hm-kws stdin + ring buffer ---- */
@@ -715,16 +774,29 @@ int main(int argc, char **argv) {
                             if (gain>1.) for(size_t j=0;j<got/2;j++) x[j]=(int16_t)(x[j]*gain);
                         }
                         extern int wake13_review,dispersed21;
-                        /* Keep low completeness tolerance for connected speech under TV audio. */
+                        /* R24b: max_gap_ms >= 500 now raises the main-path
+                         * completeness cutoff from 0.30 to 0.85 (verify11.c). */
                         dispersed21=!is_run6 && timing21(line,"\"max_gap_ms\"")>=500;
                         int extra=alt && is_run6;
                         int consensus=extra && strstr(line,"\"consensus\":1")!=NULL
                             && got>=12800 && pcm_rms(seg,12800)>=.20*pcm_rms(seg,got);
                         int overlap=extra && got>=12800 && rms>=.006 && pcm_rms(seg,12800)>=.20*pcm_rms(seg,got);
-                        wake13_review=extra ? (consensus ? 2:(overlap ? 3:1)):0;
-                        if(extra && strstr(line,"\"wake19\""))wake13_review=strstr(line,"\"strong19\":1") ? 4 : 5;
-                        if(extra)log_msg("[r19] route=%d rms=%.5f\n",wake13_review,rms);
+                        int base_route=kws_route_for(extra,consensus,overlap,
+                            extra && strstr(line,"\"wake19\"")!=NULL,
+                            extra && strstr(line,"\"strong19\":1")!=NULL);
+                        int cross24=kws_cross24(line);
+                        wake13_review=kws_route_r24b(base_route,cross24);
+                        int route_used=wake13_review;
+                        int lat_repeat=lat_same_utterance(ev.fed_samples);
+                        uint64_t t_rev0=lat_mono_ms(),w_rev0=lat_wall_ms();
+                        uint64_t anchor=(uint64_t)ev.fed_samples;
+                        pthread_mutex_lock(&g_ring_mu);
+                        uint64_t pos_rev=g_write_pos/BYTES_PER_SAMPLE;
+                        pthread_mutex_unlock(&g_ring_mu);
+                        unsigned anchor_age_rev=(unsigned)((pos_rev>anchor?pos_rev-anchor:0)/16);
+                        if(extra)log_msg("[r19] route=%d rms=%.5f cross24=%d\n",wake13_review,rms,cross24);
                         double score = verifier_score(seg, got);
+                        uint64_t t_rev1=lat_mono_ms(),w_rev1=lat_wall_ms();
                         wake13_review=0;dispersed21=0;
                         if (score < 0.0) {
                             log_msg("[kws-gate-tm-local22] %s fed=%lld rms=%.4f %s score=? REJECT\n",
@@ -748,6 +820,30 @@ int main(int argc, char **argv) {
                             log_msg("[kws-gate-tm-local22] %s fed=%lld rms=%.4f %s score=%.4f REJECT (<%.2f)\n",
                                 is_run6 ? (alt ? "wake13" : "run6") : "live", ev.fed_samples, rms, is_tv ? "TV" : "quiet", score, thr);
                             forward = 0;
+                        }
+                        {
+                            uint64_t t_dec=lat_mono_ms(),w_dec=lat_wall_ms();
+                            pthread_mutex_lock(&g_ring_mu);
+                            uint64_t pos_dec=g_write_pos/BYTES_PER_SAMPLE;
+                            pthread_mutex_unlock(&g_ring_mu);
+                            unsigned anchor_age_dec=(unsigned)((pos_dec>anchor?pos_dec-anchor:0)/16);
+                            const char *dec_tag = score < 0.0 ? "score_error" : (forward ? "accept" : "reject");
+                            if(forward)g_lat_accept++;
+                            lat_note_review(ev.fed_samples,lat_repeat);
+                            log_msg("[lat] {\"stage\":\"kws_gate\",\"src\":\"%s\",\"route\":%d,\"cross24\":%d,"
+                                "\"fed_ms\":%lld,\"anchor_age_review_ms\":%u,\"anchor_age_decision_ms\":%u,"
+                                "\"review_ms\":%llu,\"decide_ms\":%llu,"
+                                "\"review_start_wall_ms\":%llu,\"review_end_wall_ms\":%llu,"
+                                "\"decision_wall_ms\":%llu,\"kw_end_wall_est_ms\":%llu,"
+                                "\"score\":%.6g,\"decision\":\"%s\",\"repeat\":%d}\n",
+                                is_run6 ? (alt ? "wake13" : "run6") : "live",
+                                route_used,cross24,(long long)(anchor/16),
+                                anchor_age_rev,anchor_age_dec,
+                                (unsigned long long)(t_rev1-t_rev0),(unsigned long long)(t_dec-t_rev1),
+                                (unsigned long long)w_rev0,(unsigned long long)w_rev1,
+                                (unsigned long long)w_dec,
+                                (unsigned long long)(w_dec>=anchor_age_dec?w_dec-anchor_age_dec:0),
+                                score,dec_tag,lat_repeat);
                         }
                     } else {
                         forward = 0;
@@ -805,6 +901,11 @@ int main(int argc, char **argv) {
         pthread_join(secondary,NULL);
         close(altpipe[0]);close(altpipe[1]);
     }
+    if(g_lat_reviews)
+        log_msg("[lat] {\"stage\":\"kws_gate_summary\",\"reviews\":%lu,\"repeat_reviews\":%lu,"
+            "\"repeat_ratio\":%.4f,\"accepted\":%lu}\n",
+            g_lat_reviews,g_lat_repeat,
+            (double)g_lat_repeat/(double)g_lat_reviews,g_lat_accept);
     int status = 0;
     /* Reap live child. */
     for (int i = 0; i < 50; i++) {
