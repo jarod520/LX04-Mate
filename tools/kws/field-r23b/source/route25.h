@@ -14,6 +14,7 @@
 
 #include <stddef.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 static float route25_route3(float cnn, float aux, float complete, int r7) {
     if (complete < 0.0f) return -1.0f;
@@ -76,6 +77,86 @@ static void route25_route45_reason(int review, float cnn, float aux,
     else if (complete < .50f) snprintf(out, n, "rej|complete<.50");
     else if (review == 5 && cnn < 1e-6f) snprintf(out, n, "rej|cnn<1e-6");
     else snprintf(out, n, "accept");
+}
+
+/* ---- R25 route 2 (route2_consensus) guard -------------------------------
+ * 2026-12-22 08:46:56 living-room false wake went through route 2 with
+ * aux=0.0017, complete=0.044 (peak=14.96); before this guard route 2
+ * accepted any complete >= 0 without looking at aux/completeness magnitude
+ * (see verify11.c r==2 branch).
+ *
+ * Pure logic + env parsing:
+ *   ROUTE2_GUARD=1           preset ROUTE2_MIN_AUX=0.20, ROUTE2_MIN_COMPLETE=0.20
+ *   ROUTE2_MIN_AUX=<float>   reject when aux < min (default 0.0 = disabled)
+ *   ROUTE2_MIN_COMPLETE=<f>  reject when complete < min (default 0.0)
+ * Explicit values override the preset field by field. Invalid values
+ * (non-numeric, trailing junk, negative, >1) are ignored. With no env the
+ * guard is a no-op: aux >= 0 and complete >= 0 always pass, matching the
+ * pre-R25 behavior pinned by test_gate.py r24b.34. complete < 0 keeps the
+ * -1 error sentinel (reason complete_neg).
+ */
+#define ROUTE25_ROUTE2_PRESET_MIN_AUX 0.20f
+#define ROUTE25_ROUTE2_PRESET_MIN_COMPLETE 0.20f
+
+typedef struct {
+    float min_aux;
+    float min_complete;
+} Route25Route2Guard;
+
+/* Parse a finite probability threshold in [0, 1]; returns 1 on success. */
+static int route25_parse_prob01(const char *s, float *out) {
+    char *end = NULL;
+    float v;
+    if (!s || !*s) return 0;
+    v = strtof(s, &end);
+    if (end == s) return 0;
+    while (*end == ' ' || *end == '\t' || *end == '\n' || *end == '\r') end++;
+    if (*end != '\0') return 0;
+    if (v < 0.0f || v > 1.0f) return 0; /* v < 0 is also true for NaN */
+    *out = v;
+    return 1;
+}
+
+static void route25_route2_config(Route25Route2Guard *cfg) {
+    const char *g = getenv("ROUTE2_GUARD");
+    float v;
+    if (!cfg) return;
+    cfg->min_aux = 0.0f;
+    cfg->min_complete = 0.0f;
+    if (g && g[0] == '1' && g[1] == '\0') {
+        cfg->min_aux = ROUTE25_ROUTE2_PRESET_MIN_AUX;
+        cfg->min_complete = ROUTE25_ROUTE2_PRESET_MIN_COMPLETE;
+    }
+    if (route25_parse_prob01(getenv("ROUTE2_MIN_AUX"), &v))
+        cfg->min_aux = v;
+    if (route25_parse_prob01(getenv("ROUTE2_MIN_COMPLETE"), &v))
+        cfg->min_complete = v;
+}
+
+static float route25_route2_guard(float aux, float complete,
+                                  float min_aux, float min_complete) {
+    if (complete < 0.0f) return -1.0f;
+    if (aux < min_aux || complete < min_complete) return 0.0f;
+    return 1.0f;
+}
+
+/* Accept: "route2_consensus"; sentinel: "complete_neg"; guard rejects:
+ * "route2_low_aux" / "route2_low_complete" / "route2_low_both". */
+static void route25_route2_reason(float aux, float complete,
+                                  float min_aux, float min_complete,
+                                  char *out, size_t n) {
+    int low_aux, low_complete;
+    if (!out || n == 0) return;
+    if (complete < 0.0f) {
+        snprintf(out, n, "complete_neg");
+        return;
+    }
+    low_aux = (aux < min_aux);
+    low_complete = (complete < min_complete);
+    if (low_aux && low_complete) snprintf(out, n, "route2_low_both");
+    else if (low_aux) snprintf(out, n, "route2_low_aux");
+    else if (low_complete) snprintf(out, n, "route2_low_complete");
+    else snprintf(out, n, "route2_consensus");
 }
 
 #endif /* ROUTE25_H */

@@ -421,17 +421,30 @@ float local_verify_cnn22_score(const int16_t *pcm, int n_samples,
                 r == 7, prob, g_verify_reason);
     } else if (r == 2) {
         /* Consensus route: completeness is still computed for its -1 error
-         * sentinel, but the decision is accept for complete >= 0 (known
-         * observation pinned by test_gate.py r24b.34). cnn is unused. */
+         * sentinel. R25 adds the env-gated route2 guard (route25.h): with the
+         * default env (ROUTE2_MIN_AUX=0 / ROUTE2_MIN_COMPLETE=0) the decision
+         * stays accept for complete >= 0 (pinned by test_gate.py r24b.34).
+         * 08:46:56 TV false wake was route=2 aux=0.0017 complete=0.044. */
         double tc0 = cnn_now_ms();
         complete = complete12(enc, (int)t_enc);
         verify_stage_ms[4] = cnn_now_ms() - tc0;
         fprintf(stderr, "[C12] complete=%.8g cutoff=route2\n", complete);
         verify_cnn_skipped = 1;
         fprintf(stderr, "[C11] cnn=skip aux=%.9g route=%d\n", aux, r);
-        prob = (complete < 0.0f) ? -1.0f : 1.0f;
-        snprintf(g_verify_reason, sizeof g_verify_reason, "%s",
-                 complete < 0.0f ? "complete_neg" : "route2_consensus");
+        {
+            Route25Route2Guard r2cfg;
+            route25_route2_config(&r2cfg);
+            prob = route25_route2_guard(aux, complete, r2cfg.min_aux,
+                                        r2cfg.min_complete);
+            route25_route2_reason(aux, complete, r2cfg.min_aux,
+                                  r2cfg.min_complete,
+                                  g_verify_reason, sizeof g_verify_reason);
+            fprintf(stderr,
+                    "[C25] route2 aux=%.9g complete=%.9g min_aux=%.9g "
+                    "min_comp=%.9g prob=%.9g reason=%s\n",
+                    aux, complete, r2cfg.min_aux, r2cfg.min_complete, prob,
+                    g_verify_reason);
+        }
     } else {
         double tc = cnn_now_ms();
         cnn = cnn_head_score(enc, t_enc);

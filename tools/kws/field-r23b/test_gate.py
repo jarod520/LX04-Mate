@@ -62,6 +62,11 @@ static float gate(int wake13_review,float prob,float aux,float completeness,int 
         return route25_route45(wake13_review,prob,aux,completeness);
     if(wake13_review==3 || wake13_review==7)
         return route25_route3(prob,aux,completeness,wake13_review==7);
+    if(wake13_review==2){
+        Route25Route2Guard r2cfg;
+        route25_route2_config(&r2cfg);
+        return route25_route2_guard(aux,completeness,r2cfg.min_aux,r2cfg.min_complete);
+    }
     if(wake13_review!=2 && ((prob<.0001f && aux<(wake13_review?.85f:.98f)) || (wake13_review && aux<.50f)))
         return 0.0f;
     if(!allow10(prob,aux) && !(prob>=1e-8f && aux>=0.995f) && !(wake13_review && aux>.9f) && wake13_review!=2)
@@ -81,6 +86,26 @@ static void expect_lt0(const char *name,long got){
 }
 static long t21(const char *s,const char *key){return timing21(s,key);}
 static int frag(const char *s,long window_ms){return fragmented21(s,window_ms);}
+
+/* ---- R25 route2 guard test helpers ---- */
+static void r2_env_clear(void){
+    unsetenv("ROUTE2_GUARD"); unsetenv("ROUTE2_MIN_AUX");
+    unsetenv("ROUTE2_MIN_COMPLETE");
+}
+static void r2_env_set(const char *g,const char *a,const char *c){
+    r2_env_clear();
+    if(g) setenv("ROUTE2_GUARD",g,1);
+    if(a) setenv("ROUTE2_MIN_AUX",a,1);
+    if(c) setenv("ROUTE2_MIN_COMPLETE",c,1);
+}
+static long r2_cfg_is(float want_aux,float want_comp){
+    Route25Route2Guard g; route25_route2_config(&g);
+    return g.min_aux==want_aux && g.min_complete==want_comp;
+}
+static long r2_reason_is(float aux,float complete,float ma,float mc,const char *want){
+    char rb[96]; route25_route2_reason(aux,complete,ma,mc,rb,sizeof rb);
+    return strcmp(rb,want)==0;
+}
 
 /* ---- R25 GATEWAY_PCM_TEE test helpers ---- */
 static int ptee_test_mkdtemp(char *out, size_t n){
@@ -177,6 +202,119 @@ int main(void){
        characterization check until that path is tightened on purpose. */
     expect_eq("r24b.34 route2 known bypass comp .01", gate(2,.01f,.30f,.01f,0),1);
     expect_lt0("r24b.35 route2 negative completeness still rejects", gate(2,.01f,.30f,-1,0));
+
+    /* ---- 6b. R25 route2_consensus guard (route25.h, env-gated) ----
+     * 08:46:56 living-room TV false wake: route=2 aux=0.0017 complete=0.044
+     * (peak=14.96, cnn=skip, ACCEPT reason=route2_consensus); 08:47:26 real
+     * wake: aux=0.987 complete=0.996. Default env must keep old behavior. */
+    {
+        const float tv_aux = 0.0017f, tv_comp = 0.044f;
+        const float real_aux = 0.987f, real_comp = 0.996f;
+
+        /* default env: guard off, zero regression */
+        r2_env_clear();
+        expect_eq("route2.default.cfg_zero", r2_cfg_is(0.0f,0.0f), 1);
+        expect_eq("route2.default.pass_tv_values", gate(2,0.0f,tv_aux,tv_comp,0), 1);
+        expect_eq("route2.default.pass_low", gate(2,0.01f,.30f,.01f,0), 1);
+        expect_eq("route2.default.pass_real", gate(2,0.0f,real_aux,real_comp,0), 1);
+        expect_lt0("route2.default.neg_complete_sentinel", gate(2,0.0f,real_aux,-1.0f,0));
+        expect_eq("route2.default.reason_accept",
+            r2_reason_is(.30f,.01f,0.0f,0.0f,"route2_consensus"), 1);
+        expect_eq("route2.default.reason_sentinel",
+            r2_reason_is(.98f,-1.0f,0.0f,0.0f,"complete_neg"), 1);
+
+        /* pure guard directly at candidate 0.20/0.20 */
+        expect_eq("route2.direct.aux_low_reject", (long)route25_route2_guard(.10f,.50f,.20f,.20f), 0);
+        expect_eq("route2.direct.complete_low_reject", (long)route25_route2_guard(.50f,.10f,.20f,.20f), 0);
+        expect_eq("route2.direct.both_low_reject", (long)route25_route2_guard(.10f,.10f,.20f,.20f), 0);
+        expect_eq("route2.direct.pass", (long)route25_route2_guard(.50f,.50f,.20f,.20f), 1);
+        expect_eq("route2.direct.exact_boundary_pass", (long)route25_route2_guard(.20f,.20f,.20f,.20f), 1);
+        expect_eq("route2.direct.neg_complete_sentinel", (long)route25_route2_guard(.99f,-1.0f,.20f,.20f), -1);
+
+        /* ROUTE2_GUARD=1 preset = 0.20/0.20 (safe minimal candidate) */
+        r2_env_set("1",NULL,NULL);
+        expect_eq("route2.preset.cfg_020_020", r2_cfg_is(0.20f,0.20f), 1);
+        expect_eq("route2.preset.tv_reject", gate(2,0.0f,tv_aux,tv_comp,0), 0);
+        expect_eq("route2.preset.real_pass", gate(2,0.0f,real_aux,real_comp,0), 1);
+        expect_eq("route2.preset.only_aux_low", gate(2,0.0f,.10f,.50f,0), 0);
+        expect_eq("route2.preset.only_complete_low", gate(2,0.0f,.50f,.10f,0), 0);
+        expect_eq("route2.preset.both_low", gate(2,0.0f,.10f,.10f,0), 0);
+        expect_eq("route2.preset.aux_exact_020_pass", gate(2,0.0f,.20f,.996f,0), 1);
+        expect_eq("route2.preset.comp_exact_020_pass", gate(2,0.0f,.987f,.20f,0), 1);
+        expect_eq("route2.preset.aux_0199_reject", gate(2,0.0f,.199f,.996f,0), 0);
+        expect_eq("route2.preset.comp_0199_reject", gate(2,0.0f,.987f,.199f,0), 0);
+        expect_eq("route2.preset.both_exact_pass", gate(2,0.0f,.20f,.20f,0), 1);
+        expect_lt0("route2.preset.neg_complete_sentinel", gate(2,0.0f,.987f,-1.0f,0));
+        expect_eq("route2.preset.reason_low_aux", r2_reason_is(.10f,.50f,.20f,.20f,"route2_low_aux"), 1);
+        expect_eq("route2.preset.reason_low_complete", r2_reason_is(.50f,.10f,.20f,.20f,"route2_low_complete"), 1);
+        expect_eq("route2.preset.reason_low_both_tv", r2_reason_is(tv_aux,tv_comp,.20f,.20f,"route2_low_both"), 1);
+        expect_eq("route2.preset.reason_accept_real", r2_reason_is(real_aux,real_comp,.20f,.20f,"route2_consensus"), 1);
+        expect_eq("route2.preset.reason_sentinel", r2_reason_is(real_aux,-1.0f,.20f,.20f,"complete_neg"), 1);
+
+        /* explicit A/B tier 0.50/0.30 */
+        r2_env_set(NULL,"0.50","0.30");
+        expect_eq("route2.tier5030.cfg", r2_cfg_is(0.50f,0.30f), 1);
+        expect_eq("route2.tier5030.tv_reject", gate(2,0.0f,tv_aux,tv_comp,0), 0);
+        expect_eq("route2.tier5030.real_pass", gate(2,0.0f,real_aux,real_comp,0), 1);
+        expect_eq("route2.tier5030.aux_low", gate(2,0.0f,.40f,.60f,0), 0);
+        expect_eq("route2.tier5030.comp_low", gate(2,0.0f,.60f,.25f,0), 0);
+        expect_eq("route2.tier5030.boundary_pass", gate(2,0.0f,.50f,.30f,0), 1);
+        expect_eq("route2.tier5030.aux_0499_reject", gate(2,0.0f,.499f,.30f,0), 0);
+        expect_eq("route2.tier5030.comp_0299_reject", gate(2,0.0f,.50f,.299f,0), 0);
+
+        /* explicit A/B tier 0.80/0.50 */
+        r2_env_set(NULL,"0.80","0.50");
+        expect_eq("route2.tier8050.cfg", r2_cfg_is(0.80f,0.50f), 1);
+        expect_eq("route2.tier8050.tv_reject", gate(2,0.0f,tv_aux,tv_comp,0), 0);
+        expect_eq("route2.tier8050.real_pass", gate(2,0.0f,real_aux,real_comp,0), 1);
+        expect_eq("route2.tier8050.boundary_pass", gate(2,0.0f,.80f,.50f,0), 1);
+        expect_eq("route2.tier8050.aux_0799_reject", gate(2,0.0f,.799f,.50f,0), 0);
+        expect_eq("route2.tier8050.comp_0499_reject", gate(2,0.0f,.80f,.499f,0), 0);
+
+        /* explicit knobs override the preset field by field */
+        r2_env_set("1","0.80",NULL);
+        expect_eq("route2.override.aux_cfg", r2_cfg_is(0.80f,0.20f), 1);
+        expect_eq("route2.override.aux_050_reject", gate(2,0.0f,.50f,.50f,0), 0);
+        expect_eq("route2.override.aux_090_pass", gate(2,0.0f,.90f,.50f,0), 1);
+        r2_env_set("1",NULL,"0.50");
+        expect_eq("route2.override.comp_cfg", r2_cfg_is(0.20f,0.50f), 1);
+        r2_env_set("1","0",NULL);
+        expect_eq("route2.override.zero_disables_aux", r2_cfg_is(0.0f,0.20f), 1);
+        expect_eq("route2.override.zero_aux_low_pass", gate(2,0.0f,tv_aux,.50f,0), 1);
+        expect_eq("route2.override.zero_aux_comp_low_reject", gate(2,0.0f,tv_aux,.10f,0), 0);
+        r2_env_set(NULL,"0.50",NULL);
+        expect_eq("route2.single.aux_only_cfg", r2_cfg_is(0.50f,0.0f), 1);
+        expect_eq("route2.single.aux_only_reject", gate(2,0.0f,.40f,.001f,0), 0);
+        expect_eq("route2.single.aux_only_pass", gate(2,0.0f,.50f,.001f,0), 1);
+        r2_env_set(NULL,NULL,"0.50");
+        expect_eq("route2.single.comp_only_cfg", r2_cfg_is(0.0f,0.50f), 1);
+        expect_eq("route2.single.comp_only_reject", gate(2,0.0f,.001f,.40f,0), 0);
+        expect_eq("route2.single.comp_only_pass", gate(2,0.0f,.001f,.50f,0), 1);
+
+        /* malformed / non-preset env values are ignored */
+        r2_env_set("1","abc",NULL);
+        expect_eq("route2.invalid.aux_abc_keeps_preset", r2_cfg_is(0.20f,0.20f), 1);
+        r2_env_set("1","-0.1",NULL);
+        expect_eq("route2.invalid.aux_neg_ignored", r2_cfg_is(0.20f,0.20f), 1);
+        r2_env_set("1","1.5",NULL);
+        expect_eq("route2.invalid.aux_gt1_ignored", r2_cfg_is(0.20f,0.20f), 1);
+        r2_env_set("1","0.5x",NULL);
+        expect_eq("route2.invalid.aux_junk_ignored", r2_cfg_is(0.20f,0.20f), 1);
+        r2_env_set("1","",NULL);
+        expect_eq("route2.invalid.aux_empty_ignored", r2_cfg_is(0.20f,0.20f), 1);
+        r2_env_set("0",NULL,NULL);
+        expect_eq("route2.invalid.guard0_no_preset", r2_cfg_is(0.0f,0.0f), 1);
+        r2_env_set("true",NULL,NULL);
+        expect_eq("route2.invalid.guard_true_no_preset", r2_cfg_is(0.0f,0.0f), 1);
+        r2_env_set(NULL,"1","0");
+        expect_eq("route2.boundary.aux1_comp0_cfg", r2_cfg_is(1.0f,0.0f), 1);
+        expect_eq("route2.boundary.aux1_reject_below", gate(2,0.0f,.999f,.999f,0), 0);
+        expect_eq("route2.boundary.aux1_pass_exact", gate(2,0.0f,1.0f,0.0f,0), 1);
+
+        r2_env_clear();
+        expect_eq("route2.cleanup.cfg_zero", r2_cfg_is(0.0f,0.0f), 1);
+        expect_eq("route2.cleanup.default_pass", gate(2,0.0f,tv_aux,tv_comp,0), 1);
+    }
 
     /* ---- 7. timing21 / fragmented21 JSON parsing boundaries ---- */
     const char *ok = "{\"wake_dur_ms\":1600,\"max_gap_ms\":920}";
