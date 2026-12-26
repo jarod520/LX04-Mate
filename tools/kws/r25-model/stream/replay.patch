@@ -1,0 +1,10 @@
+diff --git a/sherpa-onnx/csrc/keyword-spotter-transducer-impl.h b/sherpa-onnx/csrc/keyword-spotter-transducer-impl.h
+index 02b037b..5fb9598 100644
+--- a/sherpa-onnx/csrc/keyword-spotter-transducer-impl.h
++++ b/sherpa-onnx/csrc/keyword-spotter-transducer-impl.h
+@@ -23,0 +24 @@
++#include "sherpa-onnx/csrc/mate-replay.h"
+@@ -260,0 +262 @@ class KeywordSpotterTransducerImpl : public KeywordSpotterImpl {
++    if (n == 1) replay_.Feed(model_.get(), pair.first);
+@@ -356,0 +359 @@ class KeywordSpotterTransducerImpl : public KeywordSpotterImpl {
++  mutable MateReplay replay_;
