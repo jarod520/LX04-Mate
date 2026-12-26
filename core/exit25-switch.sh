@@ -17,7 +17,7 @@ dir=$root/releases/$release
 cd "$dir"
 [ -f field-data/.seeded ]
 [ -f hm-session.gz ]
-[ -x kws/gate-r25 ]
+[ -x kws/mate-r1/gate-r25 ]
 old=a5cd55923cf8f0ba5afd51f125aade98fa1c8c6719360c75fee04df5ccba1198
 backup=hm-core.before-exit25
 file=exit25-$digest.gz
