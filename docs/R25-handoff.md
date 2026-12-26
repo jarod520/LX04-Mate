@@ -2,7 +2,7 @@
 
 > [当前 Core 版本、测试和回滚](R25-explicit-retreat.md)　2026-12-26 已切换 lx04-r25-exit-c7bf6e199662，仍是 gate-r25。不能只用 release 目录名判断 Core 版本。
 
-> [最新真人测试、误追问排查、会话限制与回滚](R25-ordered-and-dialogue.md)　当前追问窗口 6 秒、最多 5 次。下文 9 秒等设置为此前快照。
+> [最新真人测试、误追问排查、会话限制与回滚](R25-ordered-and-dialogue.md)　当前追问窗口已回到 9 秒、最多 5 次。6 秒试验发生首问丢失，不能照旧复用。
 
 > [新增验证与下一步](R25-margin-shadow.md)　route4 现场误唤醒已复现。流式尾音分数晚到，同步背景头尚未上线。另见[固定长度复核器实测与复现](R25-fixed-encoder.md)。以下为此前交接快照。
 

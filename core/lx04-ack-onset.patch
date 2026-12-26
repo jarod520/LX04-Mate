@@ -1,0 +1,82 @@
+--- a/crates/hm-core/src/voice/input_turn.rs
++++ b/crates/hm-core/src/voice/input_turn.rs
+@@ -1095,7 +1095,19 @@
+             true
+         };
+         let now_ms = id::now_ms();
+-        let leased_followup = leased_session || (!t.control_only && frozen_context.is_some());
++        // An LX04 question may start over the wake acknowledgement. Keep
++        // its reserved first-turn context through ASR, never renew a session.
++        let ack_question = t.device == "lx04-mate" && t.leased && t.control_only
++            && frozen_context.is_some() && ack_overlap_only
++            && t.ticket.allows_wake_ack_followup()
++            && t.ticket.spans.iter().rev().take_while(|s| !s.control_only)
++                .filter(|s| s.speech).take(3).count() == 3
++            && crate::lock_or_recover(&self.states, "voice.states").get(&t.device)
++                .is_some_and(|st| st.window_opener == Some("keyword")
++                    && st.participation.session.state == SessionState::Listening
++                    && !st.participation.request_started());
++        let leased_followup = leased_session || (!t.control_only && frozen_context.is_some())
++            || ack_question;
+         let (in_conversation, awaiting_close_confirm) = if !media_playing
+             && allowed_by_capture
+             && crate::lock_or_recover(&self.states, "voice.states")
+--- a/crates/hm-core/src/voice/d2_tests.rs
++++ b/crates/hm-core/src/voice/d2_tests.rs
+@@ -1478,3 +1478,56 @@
+             == Some(CloseReason::ExplicitExit), should_exit, "{dev} {keyword} {spoken}");
+     }
+ }
++
++#[tokio::test]
++async fn lx04_first_question_lease_survives_ack_overlap() {
++    use crate::mic::{CaptureProvenance, SourceSpan};
++    use tokio::time::{Instant,Duration};
++    for (dev, clean, ack, context, expected) in [
++        ("lx04-mate",23,true,true,true),
++        ("lx04-mate",2,true,true,false),
++        ("lx04-mate",23,false,true,false),
++        ("lx04-mate",23,true,false,false),
++        ("dot2-d",23,true,true,false),
++    ] {
++        let p = pipeline();
++        let now = id::now_ms();
++        let mut ticket = CaptureProvenance::default();
++        for i in 0..37 {
++            ticket.spans.push(SourceSpan {
++                provenance: Default::default(), offset_samples: i*1280, samples: 1280,
++                control_only: i<10, wake_ack_overlap: ack && i<10,
++                tail_blind_only: i>=5 && i<10,
++                speech: i<9 || (i>=10 && i<10+clean),
++            });
++        }
++        {
++            let mut states = p.states.lock().unwrap();
++            let st = states.entry(dev.into()).or_default();
++            let identity = st.participation.identity();
++            st.participation.activate(identity, FollowWindowPolicy {
++                enabled:true, ms:6000, credits:Some(5),
++            }, CreditGrant::Full, now-6800).unwrap();
++            st.participation.last_activity_ms=now-6104;
++            st.window_opener=Some("keyword");
++            assert!(!st.session_open(now));
++            let ctx=p.admit_context_locked(dev,st,now-6800,120000,true).unwrap();
++            st.input=Some(input::InputLease {
++                id:1,start_ms:now-6250,start:Instant::now()-Duration::from_millis(6250),
++                capture_deadline:Instant::now()+Duration::from_secs(20),
++                stop_epoch:st.stop_epoch,generation:st.participation.generation(),
++                connection:st.input_connection_generation,context:context.then_some(ctx),
++                origin:ticket.clone(),eligibility:"control",confirmed:true,
++                recognizing:true,consumed:false,abort:None,live_asr_attempted:false,live_asr:None,
++            });
++        }
++        p.handle_mic_transcript(MicTranscript {
++            leased:true,device:dev.into(),result:Ok("讲个故事".into()),
++            duration_ms:2960,input_id:1,capture_seq:1,window_epoch:0,control_only:true,
++            wake_sliced:false,early_wake_ack:false,ticket,enqueued_at:std::time::Instant::now(),
++        }).await;
++        let admitted=p.recent(100).iter().any(|e| e["kind"]=="participation_decision"
++            && e["decision"]=="admit" && e["reason"]=="follow_window");
++        assert_eq!(admitted,expected,"{dev} clean={clean} ack={ack} context={context}");
++    }
++}
