@@ -1,0 +1,72 @@
+--- a/crates/hm-core/src/voice/reflex.rs
++++ b/crates/hm-core/src/voice/reflex.rs
+@@ -815,8 +815,30 @@
+                 if matches!(&provenance.origin, crate::gateway::InputOrigin::Legacy) {
+                     let cal_rms = self.calibrated_keyword_rms(device, rms_dbfs);
+                     let in_own_text = self.retreat_in_own_live_text(device, keyword);
++                    // The legacy echo flag also fires on a listener interrupting
++                    // a spoken answer. Only waive the overlap-only veto during
++                    // a known answer in an active LX04 conversation.
++                    let allow_exit = self_heard && !in_own_text
++                        && device == "lx04-mate" && keyword == "退下"
++                        && !self.live_content(device).media
++                        && !self.music().is_some_and(|m| m.media_present(device))
++                        && crate::lock_or_recover(&self.states, "voice.states")
++                            .get(device).is_some_and(|st| {
++                                let mut answer = false;
++                                for o in st.outputs.values().filter(|o| stage_is_live(&o.stage)) {
++                                    if o.channel != "voice" || o.kind != "answer"
++                                        || o.answer_text.trim().is_empty()
++                                        || normalize_utterance(&o.answer_text).contains("退下")
++                                    {
++                                        return false;
++                                    }
++                                    answer = true;
++                                }
++                                answer && st.session_open(id::now_ms())
++                                    && st.live_program.is_none() && st.paused_program.is_none()
++                            });
+                     (in_own_text && cal_rms.is_none_or(|db| db < -26.0))
+-                        || (self_heard
++                        || (self_heard && !allow_exit
+                             && self.retreat_is_own_overlap(device, keyword, &provenance)
+                             && cal_rms.is_none_or(|db| db < -26.0))
+                 } else {
+--- a/crates/hm-core/src/voice/d2_tests.rs
++++ b/crates/hm-core/src/voice/d2_tests.rs
+@@ -1446,3 +1446,35 @@
+     );
+     assert_eq!(body_sample, 9_000);
+ }
++
++#[tokio::test]
++async fn lx04_explicit_retreat_over_answer() {
++    use crate::gateway::InputProvenance;
++    for (dev, keyword, spoken, should_exit) in [
++        ("lx04-mate", "退下", "结果是五。", true),
++        ("lx04-mate", "退下", "请说退下。", false),
++        ("lx04-mate", "退下", "", false),
++        ("lx04-mate", "停止播放", "结果是五。", false),
++        ("dot2-d", "退下", "结果是五。", false),
++    ] {
++        let p = pipeline();
++        let now = id::now_ms();
++        let ident = p.open_participation(dev, CreditGrant::Full);
++        {
++            let mut states = p.states.lock().unwrap();
++            let st = states.get_mut(dev).unwrap();
++            let req = st.participation.begin_request(ident, now, false).unwrap();
++            st.outputs.insert("answer-exit".into(), OutputRecord {
++                answer_text: spoken.into(), request: Some(req), task_id: None,
++                channel: "voice".into(), kind: "answer".into(), content_ref: "tts".into(),
++                stage: "streaming".into(), started_ms: now, stage_ms: now,
++                end_sent_ms: None, expected_ms: 0, synth_ms: 0,
++            });
++        }
++        p.on_keyword_at(dev, keyword, now, Some(1000), true,
++            InputProvenance::default(), Some(-55.1), Some(306),
++            WakeAcoustics::default(), false);
++        assert_eq!(p.states.lock().unwrap()[dev].participation.close_reason
++            == Some(CloseReason::ExplicitExit), should_exit, "{dev} {keyword} {spoken}");
++    }
++}
