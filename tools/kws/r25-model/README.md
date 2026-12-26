@@ -27,3 +27,16 @@ python check_export.py "$tmp/tail.dll" @views
 temporal.py 对编码器最后 32 帧两两取均值，四个相邻分块共享 32 个滤波器，时间维取峰值，训练 18 轮。用 python temporal.py train.npz test.npz。输入与 extract_features.py 输出一致。训练和测试必须共用分组字典，同一个音色及其变体使用同一个 group。训练仅接受合成正负例和非目标背景。
 
 contrast.py 用 sherpa-onnx 1.12.26 对合成候选复核。使用 python contrast.py MODEL_DIR candidates.csv --mode tones。目录中需有 epoch 13 的 encoder、decoder、joiner 和 tokens.txt。清单字段 file,origin,label,end_sample，单声道 16 kHz 原始小端 .s16 或归一化 .f32，来源为 synthetic。截取锚点前 1.76 秒至后 0.48 秒，边界处截短。按首个结果统计所有竞争词和无结果。可选 target、chen、phones、tones。该偏移仅限离线诊断。
+
+## 第三轮逐帧读音对照
+
+phone_probe.py 对每个合成候选读取锚点前 1,860 ms 和后 200 ms。起止不足补零。使用 epoch 13 流式编码器，6 块产生 48 步，每步可停留或输出一个单元，起止时间自由。target 是目标读音的最大路径对数分，margin_chen 是目标分减「你好小陈」的分数。此诊断与 sherpa 的在线搜索方式不同，不可用作置信概率。
+
+沿用上文的模型、fbank 动态库、合成清单和临时目录。C 基准固定为 epoch 13 的词表和张量形状，使用与 PC 一致的三个模型。$arm 为 NDK r27c 的 clang，临时 fbank.c 沿用第一节移除 wake13.inc 后的版本。
+
+~~~powershell
+python phone_probe.py $models "$tmp/fb.dll" "$tmp/candidates.csv" --windows "$tmp/windows.s16"
+& $arm --target=armv7a-linux-androideabi27 -O3 -mfpu=neon -I $src phone_bench.c "$tmp/fbank.c" -lm -ldl -o "$tmp/phone_bench"
+~~~
+
+将基准和窗口文件放入设备独立临时目录，设置 LD_LIBRARY_PATH 包含 libonnxruntime.so 的目录。运行 nice -n 10 ./phone_bench ENCODER DECODER JOINER < windows.s16。输入为连续 32,960 采样点的小端单声道窗口，输出每行依次为目标分、与「陈」的差值、滤波耗时、编码耗时、其余计算耗时、总耗时，时间单位毫秒。只比较符号和决策。两端量化运行时、候选批大小和图优化可能导致分数有差异。基准进程一次性使用，退出后由系统回收模型和缓冲区。
