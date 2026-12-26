@@ -33,17 +33,19 @@ def fit(base,augmentations):
     return center,unit(bins)
 
 
-def score(model,x):
+def score(model,x,frames=36):
+    if not 8<=frames<=42:
+        raise ValueError('window must contain 8 to 42 frames')
     center,refs=model
-    obs=unit(tensor(x)[:,-36:]-center)
+    obs=unit(tensor(x)[:,-frames:]-center)
     results=[]
     for start in range(0,len(obs),32):
         block=obs[start:start+32]
-        sim=(block.reshape(-1,128)@refs.reshape(-1,128).T).reshape(len(block),36,len(refs),8)
+        sim=(block.reshape(-1,128)@refs.reshape(-1,128).T).reshape(len(block),frames,len(refs),8)
         # Each reference bin must consume a distinct frame. Skips are free.
         dp=np.full((len(block),len(refs),9),-np.inf,np.float32)
         dp[:,:,0]=0
-        for frame in range(36):
+        for frame in range(frames):
             dp[:,:,1:]=np.maximum(dp[:,:,1:],dp[:,:,:-1]+sim[:,frame])
         results.extend(dp[:,:,-1].max(axis=1)/8)
     return np.asarray(results)
