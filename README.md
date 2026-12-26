@@ -1,6 +1,8 @@
 # LX04 Mate
 
-> 2026-12-21 更新　当前 LX04 现场试用版为 **R23b**，基础发行版为 field-followup-a10d6446。[R23b 交接](docs/R23b-handoff.md) · [开发验证](docs/R23b-validation.md) · [下一步计划](docs/R23b-plan.md)。下文更早的设备状态仅作历史记录。
+> 2026-12-26 更新　最新开发交接与后续重点见 **[R25 交接](docs/R25-handoff.md)**。客厅 LX04 自 2026-12-23 19:57 CST 起运行分支版 **`gate-r25`**（`feat/r25-dual-anchor-and-latency` @ `5a32d46`：撤弱锚点 + `route2` 守卫 `0.20/0.20` + `VERIFIER_THREADS=1`，Core 未动、保留回滚）；`main` 仍为 R23b `c96b7ff`（未动）。
+>
+> 2026-12-21 更新　当时 LX04 现场试用版为 **R23b**，基础发行版为 field-followup-a10d6446。[R23b 交接](docs/R23b-handoff.md) · [开发验证](docs/R23b-validation.md) · [下一步计划](docs/R23b-plan.md)。下文更早的设备状态仅作历史记录。
 
 Home Mate 的 LX04 单机移植。目标平台为 Android 8.1 / API 27 / ARMv7。Home Mate Core、音频网关与设备端处理都运行在音箱内。部署免 APK、免自建服务器。语音识别、对话与合成沿用上游源码和公网服务配置。整机共存验收覆盖原厂小爱唤醒和正常回答。
 
