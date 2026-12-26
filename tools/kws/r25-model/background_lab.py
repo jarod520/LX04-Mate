@@ -10,7 +10,7 @@ def replace_once(text,old,new):
     return text.replace(old,new)
 
 
-def prepare(dest):
+def prepare(dest,ordered=False):
     here=Path(__file__).resolve().parent
     src=here.parent/'field-r23b'/'source'
     gate=(src/'gate5.c').read_text(encoding='utf8')
@@ -46,6 +46,8 @@ void bg25_observe(const float *data,int frames,int route){
     fprintf(stderr,"[bg25] route=%d score=%.7f ms=%.6f\n",route,y,(ns()-start)/1e6);
 }
 """
+    if ordered:
+        helper=(here/"ordered25.c").read_text(encoding="utf8")
     marker='static void *audio_pump(void *arg) {'
     gate=replace_once(gate,marker,marker+"""
     extern int bg25_init(void);
@@ -69,4 +71,6 @@ void bg25_observe(const float *data,int frames,int route){
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('dest',type=Path)
-    prepare(parser.parse_args().dest)
+    parser.add_argument('--ordered',action='store_true')
+    args=parser.parse_args()
+    prepare(args.dest,args.ordered)
