@@ -2,10 +2,12 @@
 set -eu
 here=$(pwd)
 k=$1
+unset MATE_MARGIN_FILE
 case "$2" in
   base) export LD_LIBRARY_PATH="$k";unset MATE_REPLAY_MS;;
   compare) export LD_LIBRARY_PATH="$here:$k";unset MATE_REPLAY_MS;;
   probe) export LD_LIBRARY_PATH="$here:$k";export MATE_REPLAY_MS="$3";;
+  margin) export LD_LIBRARY_PATH="$here:$k";export MATE_REPLAY_MS="$3";export MATE_MARGIN_FILE="$here/margin.bin";;
   *) exit 2;;
 esac
 cd "$k/mate-r1"

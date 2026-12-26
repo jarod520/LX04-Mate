@@ -1,6 +1,10 @@
 #pragma once
+#include "mate-margin.h"
 // Offline, single-stream epoch-13 replay only. No output without an explicit schedule.
 #include <array>
+#include <sys/socket.h>
+#include <cerrno>
+#include <climits>
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -17,6 +21,9 @@ class MateReplay {
   static constexpr int D=320, F=48, K=9, V=263;
   using Clock=std::chrono::steady_clock;
   std::vector<int64_t> targets;
+  MatePhoneMargin fast;
+  bool fast_mode=false;
+  int shadow=-1;
   size_t index=0;
   int64_t tick=0;
   std::vector<float> history, contexts;
@@ -40,6 +47,13 @@ class MateReplay {
   }
   void Evaluate(OnlineTransducerModel *model, int64_t requested) {
     auto start=Clock::now();
+    if(fast_mode){
+      float a=0,b=0;
+      if(fast.Score(history.data(),F,a,b))
+        fprintf(stderr,"[mate-margin] %lld %lld %.4f %.4f %.3f\n",
+          static_cast<long long>(requested),static_cast<long long>(tick),a,b,elapsed(start));
+      return;
+    }
     auto info=Ort::MemoryInfo::CreateCpu(OrtDeviceAllocator,OrtMemTypeDefault);
     if(contexts.empty()){
       int64_t ids[K][2]={{-1,0},{0,131},{131,250},{250,88},{88,249},{249,179},{179,124},{124,182},{124,79}};
@@ -80,7 +94,24 @@ class MateReplay {
  public:
   MateReplay(){
     const char *list=std::getenv("MATE_REPLAY_MS");
+    const char *fd=std::getenv("MATE_MARGIN_FD");
+    if(fd && *fd){
+      char *end=nullptr;
+      long value=std::strtol(fd,&end,10);
+      if(*end || value<3 || value>INT_MAX || !fast.Load(std::getenv("MATE_MARGIN_FILE")))return;
+      int type=0;
+      socklen_t len=sizeof(type);
+      if(getsockopt(value,SOL_SOCKET,SO_TYPE,&type,&len)!=0 || type!=SOCK_DGRAM)return;
+      shadow=static_cast<int>(value);
+      history.resize(F*D,0);
+      return;
+    }
     if(!list || !*list)return;
+    const char *weights=std::getenv("MATE_MARGIN_FILE");
+    if(weights){
+      fast_mode=fast.Load(weights);
+      if(!fast_mode)return;
+    }
     std::istringstream input(list);
     int64_t t;
     while(input>>t){
@@ -93,13 +124,19 @@ class MateReplay {
     if(!targets.empty())history.resize(F*D,0);
   }
   void Feed(OnlineTransducerModel *model, const Ort::Value &enc){
-    if(index>=targets.size())return;
+    if(shadow<0 && index>=targets.size())return;
     auto shape=enc.GetTensorTypeAndShapeInfo().GetShape();
     if(shape.size()!=3 || shape[0]!=1 || shape[1]!=8 || shape[2]!=D ||
        model->VocabSize()!=V || model->ContextSize()!=2)return;
     tick=tick?tick+320:450;
     std::memmove(history.data(),history.data()+8*D,(F-8)*D*sizeof(float));
     std::copy_n(enc.GetTensorData<float>(),8*D,history.data()+(F-8)*D);
+    if(shadow>=0){
+      struct { int64_t tick; float target; float margin; } packet{tick,0,0};
+      if(fast.Score(history.data(),F,packet.target,packet.margin))
+        send(shadow,&packet,sizeof(packet),MSG_DONTWAIT|MSG_NOSIGNAL);
+      return;
+    }
     while(index<targets.size() && tick>=targets[index])Evaluate(model,targets[index++]);
   }
 };

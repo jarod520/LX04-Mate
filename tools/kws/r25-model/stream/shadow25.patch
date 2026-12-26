@@ -1,0 +1,20 @@
+--- a/gate5.c
++++ b/gate5.c
+@@ -488 +488,4 @@
+-        if (r == 0) break;
++        if (r == 0) {
++            fprintf(stderr,"[shadow25-input] bytes=%llu eof=1\n",(unsigned long long)g_write_pos);
++            break;
++        }
+@@ -557,0 +561 @@
++#include "shadow25.h"
+@@ -639,0 +644 @@
++    margin_setup();
+@@ -647,0 +653 @@
++        margin_child();
+@@ -653,0 +660 @@
++    if(margin_fd[1]>=0)close(margin_fd[1]);
+@@ -729,0 +737 @@
++        margin_drain();
+@@ -908,0 +917 @@
++                        margin_observe(final_fed,accepted);

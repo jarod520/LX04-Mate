@@ -18,6 +18,7 @@ if($LASTEXITCODE){throw 'Upstream file already modified'}
 git -C $Sherpa apply --ignore-space-change --unidiff-zero $patch
 if($LASTEXITCODE){throw 'Patch failed'}
 Copy-Item "$PSScriptRoot/mate-replay.h" $dest
+Copy-Item "$PSScriptRoot/mate-margin.h" (Split-Path $dest)
 $env:SHERPA_ONNXRUNTIME_INCLUDE_DIR=(Resolve-Path $OrtHeaders).Path.Replace('\','/')
 $env:SHERPA_ONNXRUNTIME_LIB_DIR=(Resolve-Path $OrtLib).Path.Replace('\','/')
 & $Cmake -S $Sherpa -B $Build -G Ninja "-DCMAKE_MAKE_PROGRAM=$((Get-Command $Ninja).Source)" `
