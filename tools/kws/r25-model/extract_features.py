@@ -16,14 +16,9 @@ def pcm(path):
     return np.fromfile(path, '<i2')
 
 
-def encoder(lib, model):
+def filterbank(lib):
     fb = C.CDLL(str(lib.resolve())).fbank_extract
     fb.argtypes = [C.c_void_p, C.c_int, C.c_void_p, C.POINTER(C.c_int)]
-    opt = ort.SessionOptions()
-    opt.intra_op_num_threads = opt.inter_op_num_threads = 1
-    opt.graph_optimization_level = ort.GraphOptimizationLevel.ORT_DISABLE_ALL
-    session = ort.InferenceSession(str(model), opt, providers=['CPUExecutionProvider'])
-
     def extract(signal, end):
         if not 0 < end <= len(signal):
             raise ValueError('anchor outside signal')
@@ -36,6 +31,19 @@ def encoder(lib, model):
         n = C.c_int()
         if fb(x.ctypes.data, len(x), f.ctypes.data, C.byref(n)) or n.value != 176:
             raise RuntimeError('invalid filterbank output')
+        return f
+    return extract
+
+
+def encoder(lib, model):
+    fb = filterbank(lib)
+    opt = ort.SessionOptions()
+    opt.intra_op_num_threads = opt.inter_op_num_threads = 1
+    opt.graph_optimization_level = ort.GraphOptimizationLevel.ORT_DISABLE_ALL
+    session = ort.InferenceSession(str(model), opt, providers=['CPUExecutionProvider'])
+
+    def extract(signal, end):
+        f = fb(signal, end)
         a, lengths = session.run(None, dict(x=f, x_lens=np.array([176], np.int64)))
         z = a[0, :int(lengths[0])]
         if z.shape != (42, 128) or not np.isfinite(z).all():
