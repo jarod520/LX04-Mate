@@ -7,3 +7,4 @@ __pycache__/
 *.dll
 *.o
 tail25_weights.h
+*.f32
