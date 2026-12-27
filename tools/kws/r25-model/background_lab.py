@@ -10,7 +10,7 @@ def replace_once(text,old,new):
     return text.replace(old,new)
 
 
-def prepare(dest,ordered=False):
+def prepare(dest,ordered=False,white=False):
     here=Path(__file__).resolve().parent
     src=here.parent/'field-r23b'/'source'
     gate=(src/'gate5.c').read_text(encoding='utf8')
@@ -46,7 +46,9 @@ void bg25_observe(const float *data,int frames,int route){
     fprintf(stderr,"[bg25] route=%d score=%.7f ms=%.6f\n",route,y,(ns()-start)/1e6);
 }
 """
-    if ordered:
+    if white:
+        helper=(here/"ordered_whiten.c").read_text(encoding="utf8")
+    elif ordered:
         helper=(here/"ordered25.c").read_text(encoding="utf8")
     marker='static void *audio_pump(void *arg) {'
     gate=replace_once(gate,marker,marker+"""
@@ -64,6 +66,8 @@ void bg25_observe(const float *data,int frames,int route){
     build=(src/'build.ps1').read_text(encoding='utf8')
     build=replace_once(build,'"$PSScriptRoot/fbank.c"','"$PSScriptRoot/fbank.c" "$PSScriptRoot/bg25.c"')
     shutil.copytree(src,dest)
+    if white:
+        shutil.copyfile(here/"ordered25.c",dest/"ordered25.c")
     for name,text in [('gate5.c',gate),('verify11.c',verify),('bg25.c',helper),('build.ps1',build)]:
         (dest/name).write_bytes(text.encode())
 
@@ -71,6 +75,8 @@ void bg25_observe(const float *data,int frames,int route){
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('dest',type=Path)
-    parser.add_argument('--ordered',action='store_true')
+    mode=parser.add_mutually_exclusive_group()
+    mode.add_argument('--white',action='store_true')
+    mode.add_argument('--ordered',action='store_true')
     args=parser.parse_args()
-    prepare(args.dest,args.ordered)
+    prepare(args.dest,args.ordered,args.white)

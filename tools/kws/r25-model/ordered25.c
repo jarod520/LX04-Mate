@@ -44,21 +44,27 @@ static inline float dot(const float *x,const float *w){
     return vget_lane_f32(vpadd_f32(z,z),0);
 }
 
-static float ordered_score(const float *data){
+static float ordered_score(const float *data,int count,const float bank[][8][128],
+                           const float projection[][128]){
     float x[36][128],best=-INFINITY;
     for(int t=0;t<36;t++){
         for(int j=0;j<128;j++)x[t][j]=data[(t+6)*128+j]-center[j];
+        if(projection){
+            float raw[128];
+            memcpy(raw,x[t],sizeof raw);
+            for(int j=0;j<128;j++)x[t][j]=dot(raw,projection[j]);
+        }
         float norm=dot(x[t],x[t]);
         if(!isfinite(norm))return NAN;
         float scale=1.f/fmaxf(1e-6f,sqrtf(norm));
         for(int j=0;j<128;j++)x[t][j]*=scale;
     }
-    for(int i=0;i<NREF;i++){
+    for(int i=0;i<count;i++){
         float dp[9]={0};
         for(int k=1;k<=8;k++)dp[k]=-INFINITY;
         for(int t=0;t<36;t++){
             for(int k=8;k>0;k--){
-                float next=dp[k-1]+dot(x[t],refs[i][k-1]);
+                float next=dp[k-1]+dot(x[t],bank[i][k-1]);
                 if(next>dp[k])dp[k]=next;
             }
         }
@@ -67,12 +73,14 @@ static float ordered_score(const float *data){
     return best/8;
 }
 
+#ifndef WHITE25
 void bg25_observe(const float *data,int frames,int route){
     if(frames!=42)return;
     struct timespec a,b;
     clock_gettime(CLOCK_MONOTONIC,&a);
-    float value=ordered_score(data);
+    float value=ordered_score(data,NREF,refs,NULL);
     clock_gettime(CLOCK_MONOTONIC,&b);
     double ms=(b.tv_sec-a.tv_sec)*1000.+(b.tv_nsec-a.tv_nsec)/1e6;
     fprintf(stderr,"[bg25] route=%d score=%.7f ms=%.6f\n",route,value,ms);
 }
+#endif

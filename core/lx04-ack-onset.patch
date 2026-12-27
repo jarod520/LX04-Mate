@@ -1,21 +1,40 @@
 --- a/crates/hm-core/src/voice/input_turn.rs
 +++ b/crates/hm-core/src/voice/input_turn.rs
-@@ -1095,7 +1095,19 @@
+@@ -1095,7 +1095,38 @@
              true
          };
          let now_ms = id::now_ms();
 -        let leased_followup = leased_session || (!t.control_only && frozen_context.is_some());
-+        // An LX04 question may start over the wake acknowledgement. Keep
-+        // its reserved first-turn context through ASR, never renew a session.
-+        let ack_question = t.device == "lx04-mate" && t.leased && t.control_only
-+            && frozen_context.is_some() && ack_overlap_only
-+            && t.ticket.allows_wake_ack_followup()
-+            && t.ticket.spans.iter().rev().take_while(|s| !s.control_only)
-+                .filter(|s| s.speech).take(3).count() == 3
-+            && crate::lock_or_recover(&self.states, "voice.states").get(&t.device)
-+                .is_some_and(|st| st.window_opener == Some("keyword")
-+                    && st.participation.session.state == SessionState::Listening
-+                    && !st.participation.request_started());
++        // Bound delayed ASR to the original first-turn lease. No window extension.
++        let mut ack_question = false;
++        if t.device == "lx04-mate" && t.control_only && !has_wake_or_sliced {
++            let ack = ack_overlap_only && t.ticket.allows_wake_ack_followup();
++            let clean = t.ticket.spans.iter().rev().take_while(|s| !s.control_only)
++                .filter(|s| s.speech).count();
++            let reason = {
++                let states = crate::lock_or_recover(&self.states, "voice.states");
++                let Some(st) = states.get(&t.device) else { return; };
++                let part = &st.participation;
++                if st.session_open(now_ms) { "open" }
++                else if !t.leased || frozen_context.is_none() { "no_context" }
++                else if !ack { "other_overlap" }
++                else if clean < 3 { "short" }
++                else if st.window_opener != Some("keyword") || part.request_started()
++                    || part.session.state != SessionState::Listening { "not_first" }
++                else if !part.follow_window.enabled || part.follow_window_blocked
++                    || part.follow_window.ms == 0 || st.in_post_media_guard(now_ms) { "blocked" }
++                else if !part.session_open(now_ms.saturating_sub(1000), false) { "late" }
++                else {
++                    ack_question = true;
++                    "reserved"
++                }
++            };
++            self.note("lx04_ack_lease", json!({
++                "device":t.device, "input_id":t.input_id, "reason":reason,
++                "leased":t.leased, "context":frozen_context.is_some(),
++                "ack":ack, "clean_blocks":clean
++            }));
++        }
 +        let leased_followup = leased_session || (!t.control_only && frozen_context.is_some())
 +            || ack_question;
          let (in_conversation, awaiting_close_confirm) = if !media_playing
@@ -23,7 +42,7 @@
              && crate::lock_or_recover(&self.states, "voice.states")
 --- a/crates/hm-core/src/voice/d2_tests.rs
 +++ b/crates/hm-core/src/voice/d2_tests.rs
-@@ -1478,3 +1478,56 @@
+@@ -1478,3 +1478,68 @@
              == Some(CloseReason::ExplicitExit), should_exit, "{dev} {keyword} {spoken}");
      }
  }
@@ -32,12 +51,17 @@
 +async fn lx04_first_question_lease_survives_ack_overlap() {
 +    use crate::mic::{CaptureProvenance, SourceSpan};
 +    use tokio::time::{Instant,Duration};
-+    for (dev, clean, ack, context, expected) in [
-+        ("lx04-mate",23,true,true,true),
-+        ("lx04-mate",2,true,true,false),
-+        ("lx04-mate",23,false,true,false),
-+        ("lx04-mate",23,true,false,false),
-+        ("dot2-d",23,true,true,false),
++    for (dev, clean, ack, context, age, enabled, opener, expected, reason) in [
++        ("lx04-mate",23,true,true,6104,true,"keyword",true,"reserved"),
++        ("lx04-mate",3,true,true,6240,true,"keyword",true,"reserved"),
++        ("lx04-mate",2,true,true,6104,true,"keyword",false,"short"),
++        ("lx04-mate",23,false,true,6104,true,"keyword",false,"other_overlap"),
++        ("lx04-mate",23,true,false,6104,true,"keyword",false,"no_context"),
++        ("dot2-d",23,true,true,6104,true,"keyword",false,""),
++        ("lx04-mate",23,true,true,7100,true,"keyword",false,"late"),
++        ("lx04-mate",23,true,true,6104,false,"keyword",false,"blocked"),
++        ("lx04-mate",23,true,true,6104,true,"asr",false,"not_first"),
++        ("lx04-mate",23,true,true,5104,true,"keyword",true,"open"),
 +    ] {
 +        let p = pipeline();
 +        let now = id::now_ms();
@@ -55,14 +79,14 @@
 +            let st = states.entry(dev.into()).or_default();
 +            let identity = st.participation.identity();
 +            st.participation.activate(identity, FollowWindowPolicy {
-+                enabled:true, ms:6000, credits:Some(5),
-+            }, CreditGrant::Full, now-6800).unwrap();
-+            st.participation.last_activity_ms=now-6104;
-+            st.window_opener=Some("keyword");
-+            assert!(!st.session_open(now));
-+            let ctx=p.admit_context_locked(dev,st,now-6800,120000,true).unwrap();
++                enabled, ms:6000, credits:Some(5),
++            }, CreditGrant::Full, now-age-696).unwrap();
++            st.participation.last_activity_ms=now-age;
++            st.window_opener=Some(opener);
++            assert!(st.session_open(now) == (age < 6000));
++            let ctx=p.admit_context_locked(dev,st,now-age-696,120000,true).unwrap();
 +            st.input=Some(input::InputLease {
-+                id:1,start_ms:now-6250,start:Instant::now()-Duration::from_millis(6250),
++                id:1,start_ms:now-age-146,start:Instant::now()-Duration::from_millis(age+146),
 +                capture_deadline:Instant::now()+Duration::from_secs(20),
 +                stop_epoch:st.stop_epoch,generation:st.participation.generation(),
 +                connection:st.input_connection_generation,context:context.then_some(ctx),
@@ -75,6 +99,13 @@
 +            duration_ms:2960,input_id:1,capture_seq:1,window_epoch:0,control_only:true,
 +            wake_sliced:false,early_wake_ack:false,ticket,enqueued_at:std::time::Instant::now(),
 +        }).await;
++        let events=p.recent(100);
++        let diag=events.iter().find(|e| e["kind"]=="lx04_ack_lease");
++        assert_eq!(diag.and_then(|e|e["reason"].as_str()).unwrap_or(""),reason);
++        if let Some(e)=diag {
++            assert!(e.get("text").is_none());
++            assert_eq!(e["context"],context);
++        }
 +        let admitted=p.recent(100).iter().any(|e| e["kind"]=="participation_decision"
 +            && e["decision"]=="admit" && e["reason"]=="follow_window");
 +        assert_eq!(admitted,expected,"{dev} clean={clean} ack={ack} context={context}");
