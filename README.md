@@ -1,5 +1,7 @@
 # LX04 Mate
 
+> 2026-12-28　[客厅现场与最新验证](docs/R25-tv-and-display.md) 已启用原厂聆听动画、底部问题与回答字幕。固定「你好小智」，首问窗口 9 秒，最多 5 次追问。在线 gate-r25 保持不变，电视误唤醒仍在改进。下方为历史记录。
+
 > 2026-12-26 更新　最新开发交接与后续重点见 **[R25 交接](docs/R25-handoff.md)**。客厅 LX04 自 2026-12-23 19:57 CST 起运行分支版 **`gate-r25`**（`feat/r25-dual-anchor-and-latency` @ `5a32d46`：撤弱锚点 + `route2` 守卫 `0.20/0.20` + `VERIFIER_THREADS=1`，Core 未动、保留回滚）；`main` 仍为 R23b `c96b7ff`（未动）。
 >
 > 2026-12-21 更新　当时 LX04 现场试用版为 **R23b**，基础发行版为 field-followup-a10d6446。[R23b 交接](docs/R23b-handoff.md) · [开发验证](docs/R23b-validation.md) · [下一步计划](docs/R23b-plan.md)。下文更早的设备状态仅作历史记录。

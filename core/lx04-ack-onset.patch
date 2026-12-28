@@ -1,6 +1,6 @@
 --- a/crates/hm-core/src/voice/input_turn.rs
 +++ b/crates/hm-core/src/voice/input_turn.rs
-@@ -1095,7 +1095,38 @@
+@@ -1095,7 +1095,45 @@
              true
          };
          let now_ms = id::now_ms();
@@ -15,11 +15,18 @@
 +                let states = crate::lock_or_recover(&self.states, "voice.states");
 +                let Some(st) = states.get(&t.device) else { return; };
 +                let part = &st.participation;
++                // window_opener is a one-shot permit to speak the wake cue.
++                // Bare wake consumes it before the overlapping question starts.
++                // Check the activation and the still-unclaimed KWS generation.
++                let current_kws = part.opened_by == Some("keyword")
++                    && st.last_wake.as_ref().is_some_and(|(source, _, generation)| {
++                        source == "kws" && *generation == part.generation()
++                    });
 +                if st.session_open(now_ms) { "open" }
 +                else if !t.leased || frozen_context.is_none() { "no_context" }
 +                else if !ack { "other_overlap" }
 +                else if clean < 3 { "short" }
-+                else if st.window_opener != Some("keyword") || part.request_started()
++                else if !current_kws || part.request_started()
 +                    || part.session.state != SessionState::Listening { "not_first" }
 +                else if !part.follow_window.enabled || part.follow_window_blocked
 +                    || part.follow_window.ms == 0 || st.in_post_media_guard(now_ms) { "blocked" }
@@ -42,7 +49,7 @@
              && crate::lock_or_recover(&self.states, "voice.states")
 --- a/crates/hm-core/src/voice/d2_tests.rs
 +++ b/crates/hm-core/src/voice/d2_tests.rs
-@@ -1478,3 +1478,68 @@
+@@ -1478,3 +1478,115 @@
              == Some(CloseReason::ExplicitExit), should_exit, "{dev} {keyword} {spoken}");
      }
  }
@@ -51,8 +58,19 @@
 +async fn lx04_first_question_lease_survives_ack_overlap() {
 +    use crate::mic::{CaptureProvenance, SourceSpan};
 +    use tokio::time::{Instant,Duration};
-+    for (dev, clean, ack, context, age, enabled, opener, expected, reason) in [
++    for (dev, clean, ack, context, age, enabled, scenario, expected, reason) in [
 +        ("lx04-mate",23,true,true,6104,true,"keyword",true,"reserved"),
++        // 9s policy: 10 wake-overlap, 37 ordinary speech and 9 quiet blocks.
++        ("lx04-mate",37,true,true,9147,true,"keyword",true,"reserved"),
++        ("lx04-mate",37,true,true,9147,true,"stale_context",false,""),
++        ("lx04-mate",37,true,true,9147,true,"closed",false,""),
++        ("lx04-mate",37,true,true,10150,true,"keyword",false,"late"),
++        ("lx04-mate",23,true,true,6104,true,"ack_without_capture",true,"reserved"),
++        ("lx04-mate",23,true,true,6104,true,"old_wake",false,"not_first"),
++        ("lx04-mate",23,true,true,6104,true,"claimed",false,"not_first"),
++        ("lx04-mate",23,true,true,6104,true,"wrong_source",false,"not_first"),
++        ("lx04-mate",23,true,true,6104,true,"stale_context",false,""),
++        ("lx04-mate",23,true,true,6104,true,"closed",false,""),
 +        ("lx04-mate",3,true,true,6240,true,"keyword",true,"reserved"),
 +        ("lx04-mate",2,true,true,6104,true,"keyword",false,"short"),
 +        ("lx04-mate",23,false,true,6104,true,"keyword",false,"other_overlap"),
@@ -66,12 +84,13 @@
 +        let p = pipeline();
 +        let now = id::now_ms();
 +        let mut ticket = CaptureProvenance::default();
-+        for i in 0..37 {
++        let (window, blocks, overlap) = if clean == 37 { (9000, 56, 174) } else { (6000, 37, 146) };
++        for i in 0..blocks {
 +            ticket.spans.push(SourceSpan {
 +                provenance: Default::default(), offset_samples: i*1280, samples: 1280,
 +                control_only: i<10, wake_ack_overlap: ack && i<10,
 +                tail_blind_only: i>=5 && i<10,
-+                speech: i<9 || (i>=10 && i<10+clean),
++                speech: i<9 || (clean==37 && i==9) || (i>=10 && i<10+clean),
 +            });
 +        }
 +        {
@@ -79,35 +98,70 @@
 +            let st = states.entry(dev.into()).or_default();
 +            let identity = st.participation.identity();
 +            st.participation.activate(identity, FollowWindowPolicy {
-+                enabled, ms:6000, credits:Some(5),
++                enabled, ms:window, credits:Some(5),
 +            }, CreditGrant::Full, now-age-696).unwrap();
-+            st.participation.last_activity_ms=now-age;
-+            st.window_opener=Some(opener);
-+            assert!(st.session_open(now) == (age < 6000));
-+            let ctx=p.admit_context_locked(dev,st,now-age-696,120000,true).unwrap();
++            st.participation.opened_by = Some(if scenario == "asr" { "asr_wake" } else { "keyword" });
++            let source = if scenario == "wrong_source" { "asr" } else { "kws" };
++            let generation = st.participation.generation();
++            st.last_wake = (scenario != "claimed").then(|| (
++                source.into(), "你好小智".into(),
++                if scenario == "old_wake" { generation - 1 } else { generation },
++            ));
++            st.window_opener = (scenario != "ack_without_capture").then_some("keyword");
++        }
++        // A confirmed bare wake consumes the cue permit. The no-capture
++        // path never issues it. Both retain the current keyword activation.
++        assert_eq!(p.take_keyword_window(dev), scenario != "ack_without_capture");
++        {
++            let mut states = p.states.lock().unwrap();
++            let st = states.get_mut(dev).unwrap();
++            assert!(st.window_opener.is_none());
++            assert!(st.participation.refresh_wake_ack_window(now-age));
++            assert!(st.session_open(now) == (age < window));
++            let mut ctx=p.admit_context_locked(dev,st,now-age-696,120000,true).unwrap();
++            if scenario == "stale_context" {
++                ctx.data_epoch += 1;
++            }
 +            st.input=Some(input::InputLease {
-+                id:1,start_ms:now-age-146,start:Instant::now()-Duration::from_millis(age+146),
++                id:1,start_ms:now-age-overlap,start:Instant::now()-Duration::from_millis(age+overlap),
 +                capture_deadline:Instant::now()+Duration::from_secs(20),
 +                stop_epoch:st.stop_epoch,generation:st.participation.generation(),
 +                connection:st.input_connection_generation,context:context.then_some(ctx),
 +                origin:ticket.clone(),eligibility:"control",confirmed:true,
 +                recognizing:true,consumed:false,abort:None,live_asr_attempted:false,live_asr:None,
 +            });
++            if scenario == "closed" {
++                let identity = st.participation.identity();
++                assert!(st.participation.close(identity, CloseReason::ExplicitExit, now-1));
++            }
 +        }
++        p.sweep_inputs();
++        assert!(p.session_sweep_at(now).is_empty());
 +        p.handle_mic_transcript(MicTranscript {
 +            leased:true,device:dev.into(),result:Ok("讲个故事".into()),
-+            duration_ms:2960,input_id:1,capture_seq:1,window_epoch:0,control_only:true,
++            duration_ms:(blocks*80) as _,input_id:1,capture_seq:1,window_epoch:0,control_only:true,
 +            wake_sliced:false,early_wake_ack:false,ticket,enqueued_at:std::time::Instant::now(),
 +        }).await;
 +        let events=p.recent(100);
 +        let diag=events.iter().find(|e| e["kind"]=="lx04_ack_lease");
-+        assert_eq!(diag.and_then(|e|e["reason"].as_str()).unwrap_or(""),reason);
++        assert_eq!(diag.and_then(|e|e["reason"].as_str()).unwrap_or(""),reason,"{scenario}");
++        if scenario == "stale_context" {
++            assert!(events.iter().any(|e| e["kind"] == "stale_context_transcript_rejected"));
++        }
 +        if let Some(e)=diag {
 +            assert!(e.get("text").is_none());
 +            assert_eq!(e["context"],context);
 +        }
 +        let admitted=p.recent(100).iter().any(|e| e["kind"]=="participation_decision"
 +            && e["decision"]=="admit" && e["reason"]=="follow_window");
-+        assert_eq!(admitted,expected,"{dev} clean={clean} ack={ack} context={context}");
++        assert_eq!(admitted,expected,"{dev} {scenario} clean={clean} ack={ack} context={context}");
++        // The decision event precedes reserve_transcript_turn. Require a
++        // real request reservation too, without contacting a live service.
++        let states = p.states.lock().unwrap();
++        let part = &states.get(dev).unwrap().participation;
++        assert_eq!(part.request_started(), expected, "{dev} {scenario} age={age}");
++        if scenario == "closed" {
++            assert_eq!(part.close_reason, Some(CloseReason::ExplicitExit));
++        }
 +    }
 +}

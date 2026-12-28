@@ -1,0 +1,191 @@
+--- a/crates/hm-core/src/voice/pump.rs
++++ b/crates/hm-core/src/voice/pump.rs
+@@ -842,6 +842,10 @@
+     }
+
+     pub(crate) fn push_assistant_state(&self, device: &str, force: bool) {
++        self.push_with_screen(device, force, false)
++    }
++
++    pub(super) fn push_with_screen(&self, device: &str, force: bool, refresh_screen: bool) {
+         const FLEET_PLAYBACK_RENEW_MS: u64 = 5_000;
+         let now = id::now_ms();
+         let hub_live = self.effective_hub_live(device);
+@@ -864,7 +868,7 @@
+             .mic_arc(device)
+             .map(|arc| crate::lock_or_recover(&arc, "voice.mic.dev").in_speech())
+             .unwrap_or(false);
+-        let (state, fleet_notice, should_send) = {
++        let (state, fleet_notice, should_send, screen) = {
+             let mut states = crate::lock_or_recover(&self.states, "voice.states");
+             let Some(st) = states.get_mut(device) else {
+                 return;
+@@ -928,8 +932,26 @@
+             if changed || force {
+                 st.assistant_last = state.to_string();
+             }
+-            (state.to_string(), fleet_notice, changed || force)
++            // Build only on semantic changes or a playback refresh. Never do I/O
++            // while holding the voice state lock.
++            let screen = if device == "lx04-mate" && (refresh_screen || changed || force || fleet_notice.is_some())
++                && lx04_screen_enabled()
++            {
++                let spoken = st.outputs.values()
++                    .filter(|o| o.channel == "voice" && matches!(o.stage.as_str(), "accepted" | "streaming"))
++                    .max_by_key(|o| o.started_ms)
++                    .and_then(|o| lx04_spoken(&o.kind, o.request.is_some(), &o.answer_text, &o.content_ref));
++                let can_ask = !st.participation.request_started()
++                    || st.participation.available_followup_credit().is_some();
++                Some(lx04_screen_packet(state, can_ask, spoken))
++            } else {
++                None
++            };
++            (state.to_string(), fleet_notice, changed || force, screen)
+         };
++        if let Some(packet) = screen {
++            lx04_screen_send(&packet);
++        }
+         if let Some((channel, active, preview)) = fleet_notice {
+             self.notify_fleet_playback(device, channel, active, &preview);
+         }
+@@ -1871,7 +1893,7 @@
+                     self.filler_yields_to_play(&play_id);
+                 }
+                 if let Some(device) = touched_device {
+-                    self.push_assistant_state(&device, false);
++                    self.push_with_screen(&device, false, matches!(stage.as_str(), "accepted" | "streaming" | "device_confirmed"));
+                 } else if matches!(stage.as_str(), "accepted" | "streaming") {
+                     self.push_all_assistant_states();
+                 }
+@@ -2659,3 +2681,98 @@
+         self.push_assistant_state(device, false);
+     }
+ }
++
++// Optional, device-local display. This socket is outside the persistent data
++// partition. The viewer owns the private directory; failed sends are dropped.
++const LX04_SCREEN: &str = "/dev/lx04-mate-screen/ui.sock";
++
++// LX04 sends device_confirmed when the last frame has reached the DAC.
++// Show the answer on accepted. A bare submission may still fail.
++fn lx04_spoken<'a>(kind: &str, requested: bool, answer: &'a str, reference: &'a str)
++    -> Option<(&'static str, &'a str)>
++{
++    match kind {
++        "answer" if requested => Some(("speaking", answer)),
++        "ack" => reference.strip_prefix("ack:").map(|s| ("ack", s)),
++        "filler" => reference.strip_prefix("filler:").map(|s| ("filler", s)),
++        "prompt" => reference.strip_prefix("notice:").map(|s| ("prompt", s)),
++        _ => None,
++    }
++}
++
++pub(super) fn lx04_question(device: &str, source: &str, text: &str) {
++    // Called only after a turn has been admitted and successfully claimed.
++    if device == "lx04-mate" && source == "device:asr" && lx04_screen_enabled() {
++        lx04_screen_send(&lx04_text_packet("question", text));
++    }
++}
++
++pub(super) fn lx04_screen_enabled() -> bool {
++    static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
++    *ENABLED.get_or_init(|| cfg!(target_os = "android")
++        && std::env::var("HM_LX04_SCREEN").as_deref() == Ok("1"))
++}
++
++fn lx04_text_packet(kind: &str, body: &str) -> Vec<u8> {
++    // UTF-8, no control characters. Bound the datagram even on very long streams.
++    let mut text: String = body.chars().filter(|c| !c.is_control()).collect();
++    if text.len() > 32_768 {
++        let mut start = text.len() - 32_768;
++        while !text.is_char_boundary(start) { start += 1; }
++        text.drain(..start);
++    }
++    serde_json::to_vec(&serde_json::json!({"state":kind,"text":text})).unwrap_or_default()
++}
++
++fn lx04_screen_packet(state: &str, can_ask: bool, spoken: Option<(&str, &str)>) -> Vec<u8> {
++    let (kind, body) = match state {
++        "wake" => ("listening", ""),
++        "listening" | "hearing" if can_ask => (state, ""),
++        "thinking" => ("thinking", ""),
++        "speaking" => spoken.unwrap_or(("speaking", "")),
++        _ => ("idle", ""),
++    };
++    lx04_text_packet(kind, body)
++}
++
++fn lx04_screen_send(packet: &[u8]) {
++    #[cfg(unix)]
++    if let Ok(sock) = std::os::unix::net::UnixDatagram::unbound() {
++        if sock.set_nonblocking(true).is_ok() {
++            let _ = sock.send_to(packet, LX04_SCREEN);
++        }
++    }
++    #[cfg(not(unix))]
++    let _ = (packet, LX04_SCREEN);
++}
++
++#[cfg(test)]
++#[test]
++fn lx04_screen_only_shows_spoken_answers() {
++    let data = |s, allow, text| serde_json::from_slice::<serde_json::Value>(
++        &lx04_screen_packet(s, allow, text)).unwrap();
++    for kind in ["idle","hearing","listening","wake","thinking","error","music","paused","muted"] {
++        assert_eq!(data(kind, true, Some(("speaking","private")))["text"], "");
++    }
++    assert_eq!(data("listening", false, None)["state"], "idle");
++    assert_eq!(data("wake", true, None)["state"], "listening");
++    assert_eq!(data("speaking", true, None)["text"], "");
++    let s = "好".repeat(350);
++    assert_eq!(data("speaking", false, Some(("speaking",&s)))["text"], s);
++    let big = "小".repeat(12000);
++    let packet = lx04_text_packet("question", &big);
++    assert!(packet.len() < 33000);
++    assert!(serde_json::from_slice::<serde_json::Value>(&packet).is_ok());
++}
++
++#[cfg(test)]
++#[test]
++fn lx04_screen_tracks_gateway_play_stages() {
++    assert_eq!(lx04_spoken("ack",false,"","ack:我在"), Some(("ack","我在")));
++    assert_eq!(lx04_spoken("filler",false,"","filler:我想想"), Some(("filler","我想想")));
++    assert_eq!(lx04_spoken("prompt",false,"","notice:请说"), Some(("prompt","请说")));
++    assert_eq!(lx04_spoken("answer",true,"二",""), Some(("speaking","二")));
++    assert_eq!(lx04_spoken("answer",false,"no request",""), None);
++    assert_eq!(lx04_spoken("ack",false,"","media:private"), None);
++    assert_eq!(lx04_spoken("media",true,"private",""), None);
++}
+--- a/crates/hm-core/src/voice/turn.rs
++++ b/crates/hm-core/src/voice/turn.rs
+@@ -848,6 +848,7 @@
+                 if ts.paced_from_ms.is_none() {
+                     ts.paced_from_ms = Some(id::now_ms());
+                 }
++                let mut caption_changed = false;
+                 {
+                     let mut states = crate::lock_or_recover(&self.states, "voice.states");
+                     let Some(st) = states.get_mut(device) else {
+@@ -862,8 +863,12 @@
+                     if let Some(rec) = st.outputs.get_mut(&ts.play_id) {
+                         if !rec.answer_text.ends_with(segment) {
+                             rec.answer_text.push_str(segment);
+-                        }
+-                    }
++                            caption_changed = true;
++                        }
++                    }
++                }
++                if caption_changed && device == "lx04-mate" && super::pump::lx04_screen_enabled() {
++                    self.push_with_screen(device, false, true);
+                 }
+                 // Genuine bounded backpressure against `OUTBOUND_VOICE_CAP` in
+                 // short slices so barge-in/stop cancels immediately while fast
+@@ -1127,6 +1132,7 @@
+                 .map(|st| st.claim_turn())
+         };
+         if let Some(turn_id) = claimed {
++            super::pump::lx04_question(&device, &source, &text);
+             self.note(
+                 "request_started",
+                 json!({ "device": device, "request": ticket.request, "turn_id": turn_id }),
