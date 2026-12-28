@@ -21,6 +21,8 @@ anchor25 = (base / 'anchor25.h').read_text()
 gate25 = (base / 'gate25.h').read_text()
 # R25 GATEWAY_PCM_TEE: read-only non-blocking PCM tee module.
 pcmtee = (base / 'pcmtee.h').read_text()
+# R25 [diag] read-only diagnostic scores (HM_DIAG_SCORES=1).
+diag25 = (base / 'diag25.h').read_text()
 allow = (base / 'temporal11.c').read_text().split('int allow10(', 1)[1]
 
 gate = (base / 'gate5.c').read_text()
@@ -30,30 +32,52 @@ t_end = gate.index('\ntypedef struct {', t_start)
 timing = gate[t_start:t_end]
 # Stage-latency helpers (clock reads + the same-utterance repeat ring).
 l_start = gate.index('static uint64_t lat_mono_ms(')
-l_end = gate.index('\n/* ---- audio pump thread', l_start)
+l_end = gate.index('\n/* ---- R25 [diag] read-only diagnostic scores: start ---- */', l_start)
 latency = gate[l_start:l_end]
+# The shipped [diag] emission path (env gate, record fill, rate limit).
+d_start = gate.index('/* ---- R25 [diag] read-only diagnostic scores: start ---- */')
+d_end = gate.index('/* ---- R25 [diag] read-only diagnostic scores: end ---- */', d_start)
+diag_block = gate[d_start:d_end]
 
 harness = r"""
 #define _POSIX_C_SOURCE 200809L
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdarg.h>
 #include <stdint.h>
 #include <stddef.h>
 #include <time.h>
 #include <sys/time.h>
+#include <unistd.h>
 
 """ + route25 + r"""
 """ + anchor25 + r"""
 """ + gate25 + r"""
 
 """ + pcmtee + r"""
+""" + diag25 + r"""
 
 int allow10(""" + allow + r"""
 """ + timing + r"""
 
 #define SAMPLE_RATE 16000
 """ + latency + r"""
+
+static void log_msg(const char *fmt, ...) {
+    va_list ap;
+    va_start(ap, fmt);
+    vfprintf(stderr, fmt, ap);
+    va_end(ap);
+    fflush(stderr);
+}
+/* verify11.c exports read by the [diag] block. */
+float verify_diag_aux = -1.0f;
+float verify_diag_complete = -1.0f;
+float verify_diag_cnn = -1.0f;
+int verify_cnn_skipped = 0;
+
+""" + diag_block + r"""
 
 /* Mirrors the shipped verify11.c branch dispatch (route25.h formulas). */
 static float gate(int wake13_review,float prob,float aux,float completeness,int dispersed21){
@@ -92,6 +116,85 @@ static void r2_env_clear(void){
     unsetenv("ROUTE2_GUARD"); unsetenv("ROUTE2_MIN_AUX");
     unsetenv("ROUTE2_MIN_COMPLETE");
 }
+static int diag_count_substr(const char *path, const char *needle, char *first, size_t fcap){
+    FILE *f = fopen(path, "r");
+    if (!f) return -1;
+    char buf[1024]; int n = 0;
+    while (fgets(buf, sizeof buf, f)) {
+        if (strstr(buf, needle)) {
+            if (n == 0 && first && fcap) { snprintf(first, fcap, "%s", buf); }
+            n++;
+        }
+    }
+    fclose(f);
+    return n;
+}
+static int diag_file_contains(const char *path, const char *needle){
+    FILE *f = fopen(path, "r");
+    if (!f) return 0;
+    char buf[1024]; int found = 0;
+    while (fgets(buf, sizeof buf, f)) {
+        if (strstr(buf, needle)) { found = 1; break; }
+    }
+    fclose(f);
+    return found;
+}
+static int diag_token_count(const char *line){
+    int n = 0, in = 0;
+    for (const char *p = line; *p && *p != '\n'; p++) {
+        if (*p == ' ') in = 0;
+        else if (!in) { in = 1; n++; }
+    }
+    return n;
+}
+/* Silence/redirect fd 2 to a temp path until diag_restore_stderr called. */
+static int diag_redirect_stderr(char *path, size_t pcap){
+    snprintf(path, pcap, "/tmp/diag-test-XXXXXX");
+    int fd = mkstemp(path);
+    if (fd < 0) return -1;
+    int saved = dup(STDERR_FILENO);
+    dup2(fd, STDERR_FILENO);
+    close(fd);
+    return saved;
+}
+static void diag_restore_stderr(int saved){
+    if (saved >= 0) { fflush(stderr); dup2(saved, STDERR_FILENO); close(saved); }
+}
+/* One simulated gate decision + shipped [diag] emission path. */
+static int diag_sim_one(int route, int cross24, float cnn, float aux, float complete, int skip){
+    verify_diag_aux = aux; verify_diag_complete = complete; verify_diag_cnn = cnn;
+    verify_cnn_skipped = skip;
+    /* verify11.c leaves cnn at 0.0f when it skips the head; diag prints null. */
+    float dcnn = skip ? 0.0f : cnn;
+    float p = gate(route, dcnn, aux, complete, 0);
+    int accepted = p > 0.5f;
+    int final_err = p < 0.0f;
+    char rb[64];
+    if (route == 2) {
+        Route25Route2Guard g2; route25_route2_config(&g2);
+        route25_route2_reason(aux, complete, g2.min_aux, g2.min_complete, rb, sizeof rb);
+    } else if (route == 4 || route == 5) {
+        route25_route45_reason(route, cnn, aux, complete, rb, sizeof rb);
+    } else if (route == 3 || route == 7) {
+        route25_route3_reason(cnn, aux, complete, route == 7, rb, sizeof rb);
+    } else {
+        snprintf(rb, sizeof rb, "%s", complete < 0 ? "complete_neg" : (accepted ? "accept" : "complete_cutoff"));
+    }
+    gate_diag_note_decision(route, cross24, accepted, final_err, rb, 87);
+    return accepted;
+}
+typedef struct { int route, cross24, skip; float cnn, aux, complete; } DiagProfile;
+static const DiagProfile diag_profiles[] = {
+    {0,0,0, .95f,.999f,.999f}, {0,0,0,.00005f,.60f,.60f}, {0,0,0,.00005f,.999f,.99f},
+    {0,0,0, 0.0f,.999f,.95f}, {2,1,1, -1.0f,.002f,.044f}, {2,1,1,-1.0f,.80f,.70f},
+    {2,0,1, -1.0f,.001f,.20f}, {3,0,0,1e-7f,.48f,1.0f}, {3,0,0,.001f,.91f,.51f},
+    {3,0,0,.000001f,.99f,.31f}, {3,0,1,.000001f,.99f,.31f}, {7,1,0,1e-3f,.95f,.95f},
+    {7,1,0,1e-3f,.91f,.49f}, {7,1,0,1e-7f,.92f,.92f}, {4,0,1, -1.0f,.90f,.50f},
+    {4,0,1, -1.0f,.899f,.90f}, {5,0,0,1e-6f,.90f,.50f}, {5,0,0,0.0f,.90f,.50f},
+    {1,0,0,.0002f,.86f,.06f}, {1,0,0,.0002f,.499f,.99f}, {2,1,1,-1.0f,.20f,.20f},
+    {2,1,1,-1.0f,.199f,.30f}, {0,0,0,.0002f,.60f,.84f}, {3,0,0,.00005f,.90f,.60f},
+};
+#define DIAG_NPROF ((int)(sizeof(diag_profiles)/sizeof(diag_profiles[0])))
 static void r2_env_set(const char *g,const char *a,const char *c){
     r2_env_clear();
     if(g) setenv("ROUTE2_GUARD",g,1);
@@ -943,6 +1046,182 @@ int main(void){
             expect_eq("tee.stats.has_summary", strstr(txt, "[pcm-tee] summary") != NULL, 1);
             free(t);
         }
+    }
+
+    /* ---- 16. R25 [diag] read-only diagnostic scores (HM_DIAG_SCORES) ---- */
+    /* 16.1 env gate: only exactly "1" enables; unset/0/other stays OFF. */
+    expect_eq("diag.env.unset", diag25_env_enabled(NULL), 0);
+    expect_eq("diag.env.empty", diag25_env_enabled(""), 0);
+    expect_eq("diag.env.zero", diag25_env_enabled("0"), 0);
+    expect_eq("diag.env.one", diag25_env_enabled("1"), 1);
+    expect_eq("diag.env.one_extra", diag25_env_enabled("10"), 0);
+    expect_eq("diag.env.true", diag25_env_enabled("true"), 0);
+
+    /* 16.2 exact format: null for skipped/unavailable scores, 0.000 for a
+     * genuinely computed 0.0, never the other way round. */
+    {
+        Diag25Record r; char line[512];
+        diag25_record_init(&r);
+        r.wall_ms = 1700000000123ULL; r.mono_ms = 12345ULL;
+        r.route = 2; r.cross24 = 1; r.decision = "reject";
+        r.reason = "route2_low_aux";
+        r.aux = 0.1234; r.complete = 0.044; r.cnn = -1.0;
+        r.cnn_skipped = 1; r.guard2_thr_aux = 0.20; r.guard2_thr_complete = 0.20;
+        r.review_ms = 87;
+        diag25_format(line, sizeof line, &r);
+        const char *want = "[diag] v=1 wall_ms=1700000000123 mono_ms=12345 route=2 cross24=1 decision=reject reason=route2_low_aux aux=0.123 complete=0.044 cnn=null cnn_skipped=1 peak_aux=null peak_aux_off_ms=null peak_complete=null peak_complete_off_ms=null guard2_thr_aux=0.20 guard2_thr_complete=0.20 tick_mask=null tick_missing=null window_complete=null review_ms=87";
+        expect_eq("diag.fmt.exact_null", strcmp(line, want) == 0, 1);
+        if (strcmp(line, want) != 0) printf("  got: %s\n", line);
+        expect_eq("diag.fmt.21_fields", diag_token_count(line), 22);
+
+        diag25_record_init(&r);
+        r.wall_ms = 1; r.mono_ms = 2; r.route = 7; r.cross24 = 0;
+        r.decision = "accept"; r.reason = "accept_c1";
+        r.aux = 1.0; r.complete = 0.0; r.cnn = 0.0; r.cnn_skipped = 0;
+        r.peak_aux = 0.5; r.peak_aux_off_ms = 120;
+        r.peak_complete = 0.6; r.peak_complete_off_ms = 0;
+        r.guard2_thr_aux = 0.20; r.guard2_thr_complete = 0.20;
+        r.tick_mask = "1110"; r.tick_missing = 2; r.window_complete = 0;
+        r.review_ms = 0;
+        diag25_format(line, sizeof line, &r);
+        expect_eq("diag.fmt.zero_not_null",
+            strstr(line, " aux=1.000 complete=0.000 cnn=0.000 cnn_skipped=0 peak_aux=0.500 peak_aux_off_ms=120 peak_complete=0.600 peak_complete_off_ms=0 guard2_thr_aux=0.20 guard2_thr_complete=0.20 tick_mask=1110 tick_missing=2 window_complete=0 review_ms=0") != NULL, 1);
+
+        diag25_record_init(&r);
+        r.aux = -0.5; r.complete = -1.0; r.cnn = -1.0;
+        r.reason = "bad reason\nx";
+        diag25_format(line, sizeof line, &r);
+        expect_eq("diag.fmt.neg_null",
+            strstr(line, " reason=bad_reason_x aux=null complete=null cnn=null cnn_skipped=0 ") != NULL, 1);
+        expect_eq("diag.fmt.null_tail",
+            strstr(line, " tick_mask=null tick_missing=null window_complete=null review_ms=null") != NULL, 1);
+        diag25_record_init(&r);
+        expect_eq("diag.fmt.default_reason", strcmp(r.reason, "-") == 0, 1);
+    }
+
+    /* 16.3 rate limiter: <=120 lines per fixed 1-hour monotonic window. */
+    {
+        Diag25 d; diag25_init(&d);
+        int ok = 0;
+        for (int i = 0; i < 120; i++) ok += diag25_allow(&d, 1000);
+        expect_eq("diag.rate.first120", ok, 120);
+        expect_eq("diag.rate.121st", diag25_allow(&d, 1000), 0);
+        expect_eq("diag.rate.before_rollover", diag25_allow(&d, 1000 + 3600000 - 1), 0);
+        expect_eq("diag.rate.rollover", diag25_allow(&d, 1000 + 3600000), 1);
+        int ok2 = 0;
+        for (int i = 0; i < 300; i++) ok2 += diag25_allow(&d, 1000 + 3600000);
+        expect_eq("diag.rate.second_window_remaining", ok2, 119);
+        expect_eq("diag.rate.suppressed_counted", d.suppressed, 183);
+        diag25_init(&d); ok = 0;
+        for (int i = 0; i < 120; i++) ok += diag25_allow(&d, (uint64_t)i * 1000);
+        expect_eq("diag.rate.sparse_120", ok, 120);
+        expect_eq("diag.rate.sparse_denied", diag25_allow(&d, 3599999), 0);
+        expect_eq("diag.rate.sparse_roll", diag25_allow(&d, 3600000), 1);
+    }
+
+    /* 16.4 OFF emits zero [diag] lines; ON emits one well-formed line per
+     * decision; decision outcomes are identical between OFF and ON. */
+    {
+        char path[64], first[1024];
+        int saved;
+        int dec_off[DIAG_NPROF], dec_on[DIAG_NPROF];
+
+        unsetenv("HM_DIAG_SCORES");
+        r2_env_set("1", NULL, NULL);
+        saved = diag_redirect_stderr(path, sizeof path);
+        gate_diag_init();
+        for (int i = 0; i < DIAG_NPROF; i++) {
+            DiagProfile p = diag_profiles[i];
+            dec_off[i] = diag_sim_one(p.route, p.cross24, p.cnn, p.aux, p.complete, p.skip);
+        }
+        diag_restore_stderr(saved);
+        expect_eq("diag.off.unset_flag", g_diag_on, 0);
+        expect_eq("diag.off.unset_zero_lines", diag_count_substr(path, "[diag]", first, sizeof first), 0);
+        unlink(path);
+
+        setenv("HM_DIAG_SCORES", "0", 1);
+        saved = diag_redirect_stderr(path, sizeof path);
+        gate_diag_init();
+        for (int i = 0; i < DIAG_NPROF; i++) {
+            DiagProfile p = diag_profiles[i];
+            diag_sim_one(p.route, p.cross24, p.cnn, p.aux, p.complete, p.skip);
+        }
+        diag_restore_stderr(saved);
+        expect_eq("diag.off.zero_flag", g_diag_on, 0);
+        expect_eq("diag.off.zero_zero_lines", diag_count_substr(path, "[diag]", first, sizeof first), 0);
+        unlink(path);
+
+        r2_env_set("1", NULL, NULL);
+        setenv("HM_DIAG_SCORES", "1", 1);
+        saved = diag_redirect_stderr(path, sizeof path);
+        gate_diag_init();
+        for (int i = 0; i < DIAG_NPROF; i++) {
+            DiagProfile p = diag_profiles[i];
+            dec_on[i] = diag_sim_one(p.route, p.cross24, p.cnn, p.aux, p.complete, p.skip);
+        }
+        diag_restore_stderr(saved);
+        expect_eq("diag.on.flag", g_diag_on, 1);
+        expect_eq("diag.on.one_line_per_decision",
+            diag_count_substr(path, "[diag] v=1 wall_ms=", first, sizeof first), DIAG_NPROF);
+        expect_eq("diag.on.total_diag_lines",
+            diag_count_substr(path, "[diag]", first, sizeof first), DIAG_NPROF);
+        expect_eq("diag.on.line_21_fields", diag_token_count(first), 22);
+        {
+            unsigned long long wms = 0, mms = 0;
+            sscanf(first, "[diag] v=1 wall_ms=%llu mono_ms=%llu", &wms, &mms);
+            expect_eq("diag.on.wall_ms_epoch", wms > 1600000000000ULL, 1);
+            expect_eq("diag.on.mono_ms_valid", mms > 0, 1);
+        }
+        expect_eq("diag.on.route2_low_both_line",
+            diag_file_contains(path, " route=2 cross24=1 decision=reject reason=route2_low_both aux=0.002 complete=0.044 cnn=null cnn_skipped=1 "), 1);
+        expect_eq("diag.on.route2_low_aux_line",
+            diag_file_contains(path, " route=2 cross24=0 decision=reject reason=route2_low_aux aux=0.001 complete=0.200 cnn=null cnn_skipped=1 "), 1);
+        expect_eq("diag.on.guard2_20_20",
+            diag_file_contains(path, " guard2_thr_aux=0.20 guard2_thr_complete=0.20 "), 1);
+        expect_eq("diag.on.route4_accept_cnn_null",
+            diag_file_contains(path, " route=4 cross24=0 decision=accept reason=accept aux=0.900 complete=0.500 cnn=null cnn_skipped=1 "), 1);
+        expect_eq("diag.on.route5_cnn_zero_not_null",
+            diag_file_contains(path, " route=5 cross24=0 decision=reject reason=rej|cnn<1e-6 aux=0.900 complete=0.500 cnn=0.000 cnn_skipped=0 "), 1);
+        expect_eq("diag.on.route7_rescue_accept",
+            diag_file_contains(path, " route=7 cross24=1 decision=accept reason=accept_c3 "), 1);
+        expect_eq("diag.on.tracked_unavailable_null",
+            diag_file_contains(path, " peak_aux=null peak_aux_off_ms=null peak_complete=null peak_complete_off_ms=null ") &&
+            diag_file_contains(path, " tick_mask=null tick_missing=null window_complete=null review_ms=87"), 1);
+        {
+            int same = 1;
+            for (int i = 0; i < DIAG_NPROF; i++) if (dec_on[i] != dec_off[i]) same = 0;
+            expect_eq("diag.decisions_identical_on_off", same, 1);
+        }
+        unlink(path);
+
+        /* 16.5 emit path rate limit: 125 decisions -> 120 lines. */
+        saved = diag_redirect_stderr(path, sizeof path);
+        gate_diag_init();
+        for (int i = 0; i < 125; i++) {
+            verify_diag_aux = 0.5f; verify_diag_complete = 0.5f;
+            verify_diag_cnn = -1.0f; verify_cnn_skipped = 1;
+            gate_diag_note_decision(2, 1, 0, 0, "route2_low_aux", 10);
+        }
+        diag_restore_stderr(saved);
+        expect_eq("diag.on.emit_capped_120",
+            diag_count_substr(path, "[diag]", first, sizeof first), 120);
+        unlink(path);
+
+        /* 16.6 guard thresholds are the active route2 config (factual). */
+        r2_env_set(NULL, NULL, NULL);
+        setenv("HM_DIAG_SCORES", "1", 1);
+        saved = diag_redirect_stderr(path, sizeof path);
+        gate_diag_init();
+        diag_sim_one(2, 1, -1.0f, 0.002f, 0.044f, 1);
+        diag_restore_stderr(saved);
+        expect_eq("diag.on.guard2_default_00",
+            diag_file_contains(path, " guard2_thr_aux=0.00 guard2_thr_complete=0.00 ") &&
+            diag_file_contains(path, " decision=accept reason=route2_consensus "), 1);
+        unlink(path);
+
+        unsetenv("HM_DIAG_SCORES");
+        r2_env_clear();
+        gate_diag_init();
     }
 
     if(failed){printf("%d of %d checks FAILED\n",failed,checks);return 1;}

@@ -47,6 +47,11 @@ int dispersed21=0;
  * 5 whole local_verify_cnn22_score call. */
 double verify_stage_ms[6];
 int verify_cnn_skipped=0;
+/* R25 [diag]: raw scores of the last review; negative = skipped/unavailable.
+ * Read-only exports for gate5.c's opt-in HM_DIAG_SCORES line (diag25.h). */
+float verify_diag_aux=-1.0f;
+float verify_diag_complete=-1.0f;
+float verify_diag_cnn=-1.0f;
 const char *verify11_reason="";
 static char g_verify_reason[96];
 static int g_cnn_threads = 3;
@@ -269,6 +274,9 @@ static float cnn_head_score(const float *enc, int64_t T) {
 
 float local_verify_cnn22_score(const int16_t *pcm, int n_samples,
                              double *out_ms, int *out_frames) {
+    verify_diag_aux=-1.0f;
+    verify_diag_complete=-1.0f;
+    verify_diag_cnn=-1.0f;
     if (!g_cnn_session || !g_cnn_ort || !pcm || n_samples < FBANK_FRAME_LEN) {
         return -1.0f;
     }
@@ -364,6 +372,7 @@ float local_verify_cnn22_score(const int16_t *pcm, int n_samples,
     float complete = -1.0f;
     double t_aux0 = cnn_now_ms();
     float aux = temporal10(enc, (int)t_enc);
+    verify_diag_aux = aux;
     verify_stage_ms[3] = cnn_now_ms() - t_aux0;
     if (aux < 0.0f) {
         fprintf(stderr, "[C11] cnn=skip aux=%.9g route=%d\n", aux, r);
@@ -372,11 +381,13 @@ float local_verify_cnn22_score(const int16_t *pcm, int n_samples,
     } else if (r == 4 || r == 5) {
         double tc0 = cnn_now_ms();
         complete = complete12(enc, (int)t_enc);
+        verify_diag_complete = complete;
         verify_stage_ms[4] = cnn_now_ms() - tc0;
         fprintf(stderr, "[C19] complete=%.6f aux=%.6f\n", complete, aux);
         if (r == 5 && complete >= 0.0f && aux >= 0.90f && complete >= 0.50f) {
             double tc = cnn_now_ms();
             cnn = cnn_head_score(enc, t_enc);
+            verify_diag_cnn = cnn;
             verify_stage_ms[2] = cnn_now_ms() - tc;
             fprintf(stderr, "[C11] cnn=%.9g aux=%.9g\n", cnn, aux);
         } else {
@@ -393,6 +404,7 @@ float local_verify_cnn22_score(const int16_t *pcm, int n_samples,
          * conditions stay in force so the promotion is additive. */
         double tc0 = cnn_now_ms();
         complete = complete12(enc, (int)t_enc);
+        verify_diag_complete = complete;
         verify_stage_ms[4] = cnn_now_ms() - tc0;
         fprintf(stderr, "[C23] background complete=%.8g%s\n", complete,
                 r == 7 ? " r24b" : "");
@@ -408,6 +420,7 @@ float local_verify_cnn22_score(const int16_t *pcm, int n_samples,
         } else if (complete >= 0.0f) {
             double tc = cnn_now_ms();
             cnn = cnn_head_score(enc, t_enc);
+            verify_diag_cnn = cnn;
             verify_stage_ms[2] = cnn_now_ms() - tc;
             fprintf(stderr, "[C11] cnn=%.9g aux=%.9g\n", cnn, aux);
         } else {
@@ -427,6 +440,7 @@ float local_verify_cnn22_score(const int16_t *pcm, int n_samples,
          * 08:46:56 TV false wake was route=2 aux=0.0017 complete=0.044. */
         double tc0 = cnn_now_ms();
         complete = complete12(enc, (int)t_enc);
+        verify_diag_complete = complete;
         verify_stage_ms[4] = cnn_now_ms() - tc0;
         fprintf(stderr, "[C12] complete=%.8g cutoff=route2\n", complete);
         verify_cnn_skipped = 1;
@@ -448,6 +462,7 @@ float local_verify_cnn22_score(const int16_t *pcm, int n_samples,
     } else {
         double tc = cnn_now_ms();
         cnn = cnn_head_score(enc, t_enc);
+        verify_diag_cnn = cnn;
         verify_stage_ms[2] = cnn_now_ms() - tc;
         fprintf(stderr, "[C11] cnn=%.9g aux=%.9g\n", cnn, aux);
         if (cnn < 0.0f) {
@@ -464,6 +479,7 @@ float local_verify_cnn22_score(const int16_t *pcm, int n_samples,
         } else {
             double tc0 = cnn_now_ms();
             complete = complete12(enc, (int)t_enc);
+            verify_diag_complete = complete;
             verify_stage_ms[4] = cnn_now_ms() - tc0;
             /* R24b: a long word gap (dispersed21 = max_gap_ms >= 500) raises
              * the main-path completeness cutoff from 0.30 to 0.85. */

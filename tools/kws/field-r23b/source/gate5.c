@@ -133,6 +133,8 @@
 
 #include "local_verify_cnn22.h"
 #include "gate25.h"
+#include "route25.h"
+#include "diag25.h"
 #include "pcmtee.h"
 /* R24b prep: cross24 rescue route 7 (verify11.c) and [lat] stage latency logs.
  * The forwarded JSON line and its shared lag_ms field are never modified.
@@ -142,6 +144,9 @@
 extern double verify_stage_ms[6]; /* fbank, ort run, cnn head, aux, complete, total */
 extern int verify_cnn_skipped;
 extern const char *verify11_reason;
+extern float verify_diag_aux;      /* [diag] raw scores, <0 = skipped/unavailable */
+extern float verify_diag_complete;
+extern float verify_diag_cnn;
 
 /* ---- config (env-overridable) ---- */
 static const char *g_onnx_path =
@@ -474,6 +479,57 @@ static int g_wake13_weak = 1;    /* WAKE13_WEAK: weak/spike wake13 ticket */
 static int g_dual_anchor = 1;    /* DUAL_ANCHOR: tail-anchor second review */
 static int g_verify_threads = 2; /* VERIFIER_THREADS: ORT intra-op threads */
 
+/* ---- R25 [diag] read-only diagnostic scores: start ---- */
+/* Opt-in HM_DIAG_SCORES=1: one single-line [diag] record after each gate
+ * decision (docs/R25-diag-scores.md). Read once at startup; when off
+ * (default) no [diag] line is emitted and the hot path only tests g_diag_on.
+ * Strictly read-only: no decision, threshold, route or timing is touched. */
+static int g_diag_on = 0;
+static Diag25 g_diag;
+
+static void gate_diag_init(void) {
+    g_diag_on = diag25_env_enabled(getenv("HM_DIAG_SCORES"));
+    diag25_init(&g_diag);
+}
+
+/* Called after a decision has been made (never before). aux/complete/cnn are
+ * the raw scores of the decision pass read from verify11.c; negative means
+ * skipped/unavailable and prints as null. Fields the gate does not track at
+ * decision time (peak_* offsets, tick_mask, tick_missing, window_complete)
+ * stay null -- nothing is fabricated and nothing blocks waiting for tail
+ * frames. guard2 thresholds are the active route25_route2_config values. */
+static void gate_diag_note_decision(int route, int cross24,
+                                    int accepted, int final_err,
+                                    const char *reason, int review_ms) {
+    if (!g_diag_on) return;
+    uint64_t mono = lat_mono_ms();
+    if (!diag25_allow(&g_diag, mono)) return;
+    Diag25Record r;
+    Route25Route2Guard g2;
+    char line[512];
+    diag25_record_init(&r);
+    r.wall_ms = lat_wall_ms();
+    r.mono_ms = mono;
+    r.route = route;
+    r.cross24 = cross24;
+    r.decision = (accepted && !final_err) ? "accept" : "reject";
+    if (reason && reason[0]) r.reason = reason;
+    else if (final_err) r.reason = "score_error";
+    else r.reason = "-";
+    r.aux = (double)verify_diag_aux;
+    r.complete = (double)verify_diag_complete;
+    r.cnn = (double)verify_diag_cnn;
+    r.cnn_skipped = verify_cnn_skipped ? 1 : 0;
+    /* Not tracked at decision time -> null (init defaults). */
+    route25_route2_config(&g2);
+    r.guard2_thr_aux = (double)g2.min_aux;
+    r.guard2_thr_complete = (double)g2.min_complete;
+    r.review_ms = review_ms;
+    diag25_format(line, sizeof line, &r);
+    log_msg("%s\n", line);
+}
+/* ---- R25 [diag] read-only diagnostic scores: end ---- */
+
 /* ---- audio pump thread: stdin -> both hm-kws stdin + ring buffer ---- */
 #include "watch13.inc"
 static void *audio_pump(void *arg) {
@@ -576,8 +632,9 @@ int main(int argc, char **argv) {
         int t = atoi(e);
         if (t > 0 && t <= 4) g_verify_threads = t;
     }
-    log_msg("[R25] wake13_weak=%d dual_anchor=%d verify_threads=%d\n",
-            g_wake13_weak, g_dual_anchor, g_verify_threads);
+    gate_diag_init();
+    log_msg("[R25] wake13_weak=%d dual_anchor=%d verify_threads=%d diag_scores=%d\n",
+            g_wake13_weak, g_dual_anchor, g_verify_threads, g_diag_on);
     /* R25 GATEWAY_PCM_TEE: opt-in read-only PCM tee; unset/0 = fully off. */
     {
         PcmTeeConfig tee_cfg;
@@ -977,6 +1034,10 @@ int main(int argc, char **argv) {
                                 verify_cnn_skipped,
                                 verify_stage_ms[0],verify_stage_ms[1],verify_stage_ms[2],
                                 verify_stage_ms[3],verify_stage_ms[4]);
+                            if (g_diag_on)
+                                gate_diag_note_decision(route_used,cross24,accepted,final_err,
+                                    final_err ? NULL : ((verify11_reason && verify11_reason[0]) ? verify11_reason : NULL),
+                                    (int)(t_rev1-t_rev0));
                         }
                     } else {
                         forward = 0;
