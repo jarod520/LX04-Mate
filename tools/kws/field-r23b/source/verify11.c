@@ -379,12 +379,14 @@ float local_verify_cnn22_score(const int16_t *pcm, int n_samples,
         prob = -1.0f;
         snprintf(g_verify_reason, sizeof g_verify_reason, "aux_neg");
     } else if (r == 4 || r == 5) {
+        float r4_min_cnn = route25_route4_min_cnn_eff();
         double tc0 = cnn_now_ms();
         complete = complete12(enc, (int)t_enc);
         verify_diag_complete = complete;
         verify_stage_ms[4] = cnn_now_ms() - tc0;
         fprintf(stderr, "[C19] complete=%.6f aux=%.6f\n", complete, aux);
-        if (r == 5 && complete >= 0.0f && aux >= 0.90f && complete >= 0.50f) {
+        if ((r == 5 || (r == 4 && r4_min_cnn > 0.0f)) &&
+            complete >= 0.0f && aux >= 0.90f && complete >= 0.50f) {
             double tc = cnn_now_ms();
             cnn = cnn_head_score(enc, t_enc);
             verify_diag_cnn = cnn;
@@ -394,14 +396,17 @@ float local_verify_cnn22_score(const int16_t *pcm, int n_samples,
             verify_cnn_skipped = 1;
             fprintf(stderr, "[C11] cnn=skip aux=%.9g route=%d\n", aux, r);
         }
-        prob = (cnn < 0.0f) ? -1.0f : route25_route45(r, cnn, aux, complete);
-        route25_route45_reason(r, cnn, aux, complete,
-                               g_verify_reason, sizeof g_verify_reason);
+        prob = (cnn < 0.0f) ? -1.0f : route25_route45_guarded(r, cnn, aux, complete, r4_min_cnn);
+        route25_route45_guarded_reason(r, cnn, aux, complete, r4_min_cnn,
+                                       g_verify_reason, sizeof g_verify_reason);
     } else if (r == 3 || r == 7) {
         /* Background is not permission to bypass phrase verification.
          * R24b: route 7 (background + cross24) adds a rescue path that
          * accepts aux >= 0.90 AND completeness >= 0.90; the R23b route-3
-         * conditions stay in force so the promotion is additive. */
+         * conditions stay in force so the promotion is additive.
+         * R25.1: optional ROUTE37_MIN_CNN / ROUTE_GUARD_STRICT forces cnn
+         * verification even when c1/c3 would otherwise skip it. */
+        float r37_min_cnn = route25_route3_min_cnn_eff();
         double tc0 = cnn_now_ms();
         complete = complete12(enc, (int)t_enc);
         verify_diag_complete = complete;
@@ -410,11 +415,11 @@ float local_verify_cnn22_score(const int16_t *pcm, int n_samples,
                 r == 7 ? " r24b" : "");
         int c1 = (complete >= 0.0f && aux >= .98f && complete >= .30f);
         int c3 = (complete >= 0.0f && r == 7 && aux >= .90f && complete >= .90f);
-        if (complete >= 0.0f && c1) {
+        if (r37_min_cnn <= 0.0f && complete >= 0.0f && c1) {
             /* clause 1 already passes: cnn cannot change the result */
             verify_cnn_skipped = 1;
             fprintf(stderr, "[C11] cnn=skip aux=%.9g route=%d\n", aux, r);
-        } else if (complete >= 0.0f && c3) {
+        } else if (r37_min_cnn <= 0.0f && complete >= 0.0f && c3) {
             verify_cnn_skipped = 1;
             fprintf(stderr, "[C11] cnn=skip aux=%.9g route=%d\n", aux, r);
         } else if (complete >= 0.0f) {
@@ -427,9 +432,13 @@ float local_verify_cnn22_score(const int16_t *pcm, int n_samples,
             verify_cnn_skipped = 1;
             fprintf(stderr, "[C11] cnn=skip aux=%.9g route=%d\n", aux, r);
         }
-        prob = (cnn < 0.0f) ? -1.0f : route25_route3(cnn, aux, complete, r == 7);
-        route25_route3_reason(cnn, aux, complete, r == 7,
-                              g_verify_reason, sizeof g_verify_reason);
+        prob = (cnn < 0.0f) ? -1.0f : route25_route3_guarded(cnn, aux, complete, r == 7, r37_min_cnn);
+        if (prob == 0.0f && r37_min_cnn > 0.0f && cnn < r37_min_cnn && (c1 || c3)) {
+            snprintf(g_verify_reason, sizeof g_verify_reason, "rej|r37_cnn");
+        } else {
+            route25_route3_reason(cnn, aux, complete, r == 7,
+                                  g_verify_reason, sizeof g_verify_reason);
+        }
         fprintf(stderr, "[C25] route3 r7=%d prob=%.9g reason=%s\n",
                 r == 7, prob, g_verify_reason);
     } else if (r == 2) {
@@ -460,6 +469,7 @@ float local_verify_cnn22_score(const int16_t *pcm, int n_samples,
                     g_verify_reason);
         }
     } else {
+        float r1_min_cnn = route25_route1_min_cnn_eff();
         double tc = cnn_now_ms();
         cnn = cnn_head_score(enc, t_enc);
         verify_diag_cnn = cnn;
@@ -468,6 +478,11 @@ float local_verify_cnn22_score(const int16_t *pcm, int n_samples,
         if (cnn < 0.0f) {
             prob = -1.0f;
             snprintf(g_verify_reason, sizeof g_verify_reason, "cnn_neg");
+        } else if (r == 1 && r1_min_cnn > 0.0f && cnn < r1_min_cnn) {
+            fprintf(stderr, "[C25] route1 cnn floor reject cnn=%.9g min=%.9g\n",
+                    cnn, r1_min_cnn);
+            prob = 0.0f;
+            snprintf(g_verify_reason, sizeof g_verify_reason, "rej|r1_cnn");
         } else if (r != 2 && ((cnn < .0001f && aux < (r ? .85f : .98f)) || (r && aux < .50f))) {
             fprintf(stderr, "[C23] weak agreement reject\n");
             prob = 0.0f;

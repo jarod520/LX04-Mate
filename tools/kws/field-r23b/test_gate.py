@@ -1224,6 +1224,74 @@ int main(void){
         gate_diag_init();
     }
 
+    /* ---- 17. R25.1 strict route guards (route25.h) ---- */
+    {
+        char rb[96];
+        unsetenv("ROUTE_GUARD_STRICT");
+        unsetenv("ROUTE4_CHECK_CNN");
+        unsetenv("ROUTE4_MIN_CNN");
+        unsetenv("ROUTE37_MIN_CNN");
+        unsetenv("ROUTE1_MIN_CNN");
+        r2_env_clear();
+
+        /* 17.1 default off preserves R25 behavior */
+        expect_eq("r251.default.r4_no_cnn", (long)route25_route45_guarded(4, 0.0f, .95f, .95f, route25_route4_min_cnn_eff()), 1);
+        expect_eq("r251.default.r7_c3_no_cnn", (long)route25_route3_guarded(0.0f, .95f, .95f, 1, route25_route3_min_cnn_eff()), 1);
+        expect_eq("r251.default.r1_min_zero", route25_route1_min_cnn_eff() == 0.0f, 1);
+
+        /* 17.2 ROUTE_GUARD_STRICT=1 activates all 4 route guards */
+        setenv("ROUTE_GUARD_STRICT", "1", 1);
+        {
+            Route25Route2Guard g;
+            route25_route2_config(&g);
+            expect_eq("r251.strict.r2_cfg", g.min_aux == 0.85f && g.min_complete == 0.50f, 1);
+            /* Both 72h route2 false wakes blocked */
+            expect_eq("r251.strict.r2_block_1228_2034", (long)route25_route2_guard(.761f, .801f, g.min_aux, g.min_complete), 0);
+            expect_eq("r251.strict.r2_block_1229_1238", (long)route25_route2_guard(.217f, .332f, g.min_aux, g.min_complete), 0);
+            /* Real wake 08:47:26 passes */
+            expect_eq("r251.strict.r2_pass_real", (long)route25_route2_guard(.987f, .996f, g.min_aux, g.min_complete), 1);
+        }
+        /* route4 requires cnn >= 1e-6 */
+        expect_eq("r251.strict.r4_block_zero", (long)route25_route45_guarded(4, 0.0f, .996f, .994f, route25_route4_min_cnn_eff()), 0);
+        route25_route45_guarded_reason(4, 0.0f, .996f, .994f, route25_route4_min_cnn_eff(), rb, sizeof rb);
+        expect_eq("r251.strict.r4_reason", strcmp(rb, "rej|r4_cnn") == 0, 1);
+        expect_eq("r251.strict.r4_pass_1e6", (long)route25_route45_guarded(4, 1e-6f, .996f, .994f, route25_route4_min_cnn_eff()), 1);
+        expect_eq("r251.strict.r4_neg_sentinel", (long)route25_route45_guarded(4, 0.0f, .996f, -1.0f, route25_route4_min_cnn_eff()), -1);
+
+        /* route3/route7 require cnn >= 1e-6 (closes c1/c3 cnn-skip bypass) */
+        expect_eq("r251.strict.r7_c3_block_zero", (long)route25_route3_guarded(0.0f, .956f, .997f, 1, route25_route3_min_cnn_eff()), 0);
+        expect_eq("r251.strict.r3_c1_block_zero", (long)route25_route3_guarded(0.0f, .990f, .600f, 0, route25_route3_min_cnn_eff()), 0);
+        expect_eq("r251.strict.r7_c3_pass_1e6", (long)route25_route3_guarded(1e-6f, .956f, .997f, 1, route25_route3_min_cnn_eff()), 1);
+
+        /* route1 floor = 1e-6 */
+        expect_eq("r251.strict.r1_min_1e6", route25_route1_min_cnn_eff() == 1e-6f, 1);
+
+        /* 17.3 explicit env overrides win over strict preset */
+        setenv("ROUTE4_MIN_CNN", "0", 1);
+        setenv("ROUTE37_MIN_CNN", "0", 1);
+        setenv("ROUTE1_MIN_CNN", "0", 1);
+        setenv("ROUTE2_MIN_AUX", "0.50", 1);
+        expect_eq("r251.override.r4_off", (long)route25_route45_guarded(4, 0.0f, .95f, .95f, route25_route4_min_cnn_eff()), 1);
+        expect_eq("r251.override.r37_off", (long)route25_route3_guarded(0.0f, .95f, .95f, 1, route25_route3_min_cnn_eff()), 1);
+        expect_eq("r251.override.r1_off", route25_route1_min_cnn_eff() == 0.0f, 1);
+        {
+            Route25Route2Guard g;
+            route25_route2_config(&g);
+            expect_eq("r251.override.r2_aux", g.min_aux == 0.50f && g.min_complete == 0.50f, 1);
+        }
+
+        /* 17.4 standalone ROUTE4_CHECK_CNN=1 works without strict */
+        unsetenv("ROUTE_GUARD_STRICT");
+        unsetenv("ROUTE4_MIN_CNN");
+        setenv("ROUTE4_CHECK_CNN", "1", 1);
+        expect_eq("r251.standalone.r4_check", route25_route4_min_cnn_eff() == 1e-6f, 1);
+
+        unsetenv("ROUTE4_CHECK_CNN");
+        unsetenv("ROUTE37_MIN_CNN");
+        unsetenv("ROUTE1_MIN_CNN");
+        r2_env_clear();
+    }
+
     if(failed){printf("%d of %d checks FAILED\n",failed,checks);return 1;}
     printf("%d checks passed\n",checks);
     return 0;
