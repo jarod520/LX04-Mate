@@ -1292,6 +1292,27 @@ int main(void){
         r2_env_clear();
     }
 
+    /* ---- 18. R25.2 route0 weak_agree env override (route25.h) ---- */
+    {
+        unsetenv("ROUTE0_WEAK_AUX");
+        unsetenv("ROUTE0_WEAK_MIN_COMPLETE");
+        expect_eq("r252.default.r0_weak_aux", route25_route0_weak_aux() == 0.98f, 1);
+        expect_eq("r252.default.r0_weak_comp", route25_route0_weak_min_complete() == 0.0f, 1);
+
+        setenv("ROUTE0_WEAK_AUX", "0.90", 1);
+        setenv("ROUTE0_WEAK_MIN_COMPLETE", "0.50", 1);
+        expect_eq("r252.override.r0_weak_aux", route25_route0_weak_aux() == 0.90f, 1);
+        expect_eq("r252.override.r0_weak_comp", route25_route0_weak_min_complete() == 0.50f, 1);
+
+        setenv("ROUTE0_WEAK_AUX", "bad", 1);
+        setenv("ROUTE0_WEAK_MIN_COMPLETE", "1.5", 1);
+        expect_eq("r252.invalid.r0_weak_aux", route25_route0_weak_aux() == 0.98f, 1);
+        expect_eq("r252.invalid.r0_weak_comp", route25_route0_weak_min_complete() == 0.0f, 1);
+
+        unsetenv("ROUTE0_WEAK_AUX");
+        unsetenv("ROUTE0_WEAK_MIN_COMPLETE");
+    }
+
     if(failed){printf("%d of %d checks FAILED\n",failed,checks);return 1;}
     printf("%d checks passed\n",checks);
     return 0;

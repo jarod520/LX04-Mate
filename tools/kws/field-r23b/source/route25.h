@@ -233,6 +233,21 @@ static float route25_route1_min_cnn_eff(void) {
     return v;
 }
 
+/* R25.2 route0 weak_agree override (default preserves R24b/R25: 0.98 / 0.0).
+ *   ROUTE0_WEAK_AUX=<p>           aux floor on route0 when cnn < 1e-4
+ *   ROUTE0_WEAK_MIN_COMPLETE=<p>  completeness floor on route0 when cnn < 1e-4 */
+static float route25_route0_weak_aux(void) {
+    float v = 0.98f;
+    if (route25_parse_prob01(getenv("ROUTE0_WEAK_AUX"), &v)) return v;
+    return 0.98f;
+}
+
+static float route25_route0_weak_min_complete(void) {
+    float v = 0.0f;
+    if (route25_parse_prob01(getenv("ROUTE0_WEAK_MIN_COMPLETE"), &v)) return v;
+    return 0.0f;
+}
+
 static float route25_route2_guard(float aux, float complete,
                                   float min_aux, float min_complete) {
     if (complete < 0.0f) return -1.0f;

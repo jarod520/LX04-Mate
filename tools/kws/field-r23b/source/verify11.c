@@ -470,6 +470,8 @@ float local_verify_cnn22_score(const int16_t *pcm, int n_samples,
         }
     } else {
         float r1_min_cnn = route25_route1_min_cnn_eff();
+        float r0_weak_aux = route25_route0_weak_aux();
+        float r0_weak_comp = route25_route0_weak_min_complete();
         double tc = cnn_now_ms();
         cnn = cnn_head_score(enc, t_enc);
         verify_diag_cnn = cnn;
@@ -483,12 +485,14 @@ float local_verify_cnn22_score(const int16_t *pcm, int n_samples,
                     cnn, r1_min_cnn);
             prob = 0.0f;
             snprintf(g_verify_reason, sizeof g_verify_reason, "rej|r1_cnn");
-        } else if (r != 2 && ((cnn < .0001f && aux < (r ? .85f : .98f)) || (r && aux < .50f))) {
+        } else if (r != 2 && ((cnn < .0001f && aux < (r ? .85f : r0_weak_aux)) || (r && aux < .50f))) {
             fprintf(stderr, "[C23] weak agreement reject\n");
             prob = 0.0f;
             snprintf(g_verify_reason, sizeof g_verify_reason, "weak_agree");
         } else if (!allow10(cnn, aux) && !(cnn >= 1e-8f && aux >= 0.995f) &&
-                   !(r && aux > .9f) && r != 2) {
+                   !(r && aux > .9f) &&
+                   !(r == 0 && r0_weak_aux < .98f && aux >= r0_weak_aux) &&
+                   r != 2) {
             prob = 0.0f;
             snprintf(g_verify_reason, sizeof g_verify_reason, "allow10");
         } else {
@@ -499,6 +503,7 @@ float local_verify_cnn22_score(const int16_t *pcm, int n_samples,
             /* R24b: a long word gap (dispersed21 = max_gap_ms >= 500) raises
              * the main-path completeness cutoff from 0.30 to 0.85. */
             float cutoff = allow10(cnn, aux) ? (dispersed21 ? 0.85f : 0.05f) : 0.50f;
+            if (r == 0 && cnn < .0001f && r0_weak_comp > cutoff) cutoff = r0_weak_comp;
             fprintf(stderr, "[C12] complete=%.8g cutoff=%.2f\n", complete, cutoff);
             prob = complete < 0 ? -1.0f : (float)(complete >= cutoff || r == 2);
             snprintf(g_verify_reason, sizeof g_verify_reason, "%s",
